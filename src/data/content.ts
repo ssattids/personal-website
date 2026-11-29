@@ -364,6 +364,15 @@ export type Post = {
 
 export const posts: Post[] = [
   {
+    slug: "layer-norm",
+    title: "Network normalization",
+    summary: "Why networks rescale the numbers between layers, how layer norm does it, and why transformers use it over batch norm.",
+    tags: ["ML fundamentals", "transformers"],
+    date: "Nov 2026",
+    readingTime: "5 min",
+    url: "/notes/layer-norm",
+  },
+  {
     slug: "bert-parameters",
     title: "Visualize BERT's 110 million parameters",
     summary: "Where every one of BERT-base's 110 million parameters lives, counted layer by layer.",
