@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react"
-import { motion, useInView, useReducedMotion } from "motion/react"
+import { motion, useInView, useReducedMotion, type UseInViewOptions } from "motion/react"
 import { ChevronLeft, ChevronRight, Hand, Pause, Play } from "lucide-react"
 
 import { cn } from "@/lib/utils"
@@ -402,17 +402,18 @@ const HOLD = 2.4
 
 // drives the step figures: reveals one item every `step` seconds, holds the finished figure, then starts over.
 // `shown` items are revealed; each new `cycle` clears the figure. It only ticks while not paused, and, unless `onLoad`,
-// while the figure is on screen.
+// while the figure is on screen: half of it, or with `margin`, any of it on the screen shrunk by that margin, for a group
+// of figures taller than the screen.
 // prev and next pause it and step between `stops` (every tick, unless given); next from the end starts a fresh cycle,
 // and, with `prevWraps`, prev from the start goes round to the end
-type StepLoopOptions = { stops?: number[]; onLoad?: boolean; prevWraps?: boolean }
+type StepLoopOptions = { stops?: number[]; onLoad?: boolean; prevWraps?: boolean; margin?: UseInViewOptions["margin"] }
 export function useStepLoop(
   ref: RefObject<Element | null>,
   count: number,
   step = STEP,
-  { stops, onLoad = false, prevWraps = false }: StepLoopOptions = {},
+  { stops, onLoad = false, prevWraps = false, margin }: StepLoopOptions = {},
 ) {
-  const inView = useInView(ref, { amount: 0.5 })
+  const inView = useInView(ref, margin ? { margin } : { amount: 0.5 })
   const reduce = useReducedMotion()
   const [paused, setPaused] = useState(false)
   const [{ cycle, shown }, setLoop] = useState({ cycle: 0, shown: 0 })
