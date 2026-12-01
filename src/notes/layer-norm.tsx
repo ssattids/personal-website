@@ -129,12 +129,20 @@ export function LayerNormNote() {
         <H3>It prevents saturated or dead neurons</H3>
         <Bullets
           items={[
+            "Activation functions carry forward the outputs of one layer as inputs into other layers.",
             <>
-              Typical activation functions between layers, like <NoteLink to="/notes/sigmoid">sigmoid</NoteLink> and
-              tanh, have a higher slope when the input is around 0, and a slope of about 0 when the input is very far
-              from 0. ReLU's slope is 1 above 0, but 0 for every input below it.
+              Normalizing centres the inputs to these functions on 0 with a spread of 1, the range where they still have
+              a slope, so the neurons keep learning.
+              <SubBullets
+                items={[
+                  <>
+                    <NoteLink to="/notes/sigmoid">Sigmoid</NoteLink> and tanh go flat far from 0, where the neuron
+                    stops learning: it's saturated. Centred on 0, most inputs stay on the steep part.
+                  </>,
+                  "ReLU is flat below 0, so a neuron whose inputs are all negative stops learning: it's dead. Centred on 0, about half the inputs are positive.",
+                ]}
+              />
             </>,
-            "Normalizing centres the inputs to these functions on 0 with a spread of 1, the range where they still have a slope, so the neurons keep learning.",
           ]}
         />
         <DeadNeurons />
@@ -1721,13 +1729,15 @@ const DN_CAPTIONS = [
   "normalized, the inputs centre on 0, where the slopes are big enough to learn",
 ]
 
-// viewBox units: the two functions side by side, each plotted from −DN_X to DN_X, with each input's slope under it
+// viewBox units: whether the inputs are normalized yet, over the two functions side by side, each plotted from −DN_X
+// to DN_X, with each input's slope under it
 const DN_W = 640
-const DN_H = 280
+const DN_H = 302
+const DN_TITLE = 12 // the middle of "without normalization", or "with normalization"
 const DN_PLOTS = [40, 350] // each plot's left edge
 const DN_PLOT_W = 250
-const DN_TOP = 34 // the plots' top edge; their names sit above it
-const DN_BOTTOM = 160
+const DN_TOP = 56 // the plots' top edge; their names sit above it
+const DN_BOTTOM = 182
 const DN_X = 8
 const DN_X_TICKS = [-8, -4, 0, 4, 8]
 const DN_SAMPLES = 160 // the curves are drawn through this many steps
@@ -1735,11 +1745,11 @@ const DN_DOT = 4.5
 const DN_TICK_Y = DN_BOTTOM + 14 // the inputs' numbers
 // each input's slope is a bar under it, standing on this line and DN_SLOPE_H tall at the most it can be; behind the
 // bars, the function's slope at every input, which falls to about 0 out where the function is flat
-const DN_SLOPE_BASE = 220
+const DN_SLOPE_BASE = 242
 const DN_SLOPE_H = 28
 const DN_SLOPE_W = 4 // thin enough that the bars of neighbouring inputs don't overlap
-const DN_SLOPE_Y = 238 // each plot's average slope, under its bars
-const DN_CAPTION = 270
+const DN_SLOPE_Y = 260 // each plot's average slope, under its bars
+const DN_CAPTION = 292
 
 function DeadNeurons() {
   const ref = useRef<SVGSVGElement>(null)
@@ -1754,6 +1764,24 @@ function DeadNeurons() {
   return (
     <Figure>
       <svg ref={ref} viewBox={`0 0 ${DN_W} ${DN_H}`} className="w-full select-none">
+        {/* pink without normalization, rising in again blue with it once the inputs are normalized */}
+        <motion.g
+          key={done ? "with" : "without"}
+          initial={live ? { opacity: 0, y: RISE } : false}
+          animate={{ opacity: 1, y: 0 }}
+          transition={FADE}
+        >
+          <text
+            x={DN_W / 2}
+            y={DN_TITLE}
+            dy="0.35em"
+            textAnchor="middle"
+            fill={done ? NORM : RAW}
+            className="font-mono text-[11px]"
+          >
+            {done ? "with normalization" : "without normalization"}
+          </text>
+        </motion.g>
         {FUNCTIONS.map((fn, p) => {
           const left = DN_PLOTS[p]
           const kx = DN_PLOT_W / (2 * DN_X) // viewBox units per unit of input
