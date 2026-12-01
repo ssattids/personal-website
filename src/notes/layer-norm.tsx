@@ -129,8 +129,12 @@ export function LayerNormNote() {
         <H3>It prevents saturated or dead neurons</H3>
         <Bullets
           items={[
-            "Typical activation functions between layers have a higher slope when the input is around 0, and have a slope of 0 when the input is very far from 0.",
-            "Normalizing centres the pre-activations on 0 with a spread of 1, the range where these functions still have a slope, so the neurons keep learning.",
+            <>
+              Typical activation functions between layers, like <NoteLink to="/notes/sigmoid">sigmoid</NoteLink> and
+              tanh, have a higher slope when the input is around 0, and a slope of about 0 when the input is very far
+              from 0. ReLU's slope is 1 above 0, but 0 for every input below it.
+            </>,
+            "Normalizing centres the inputs to these functions on 0 with a spread of 1, the range where they still have a slope, so the neurons keep learning.",
           ]}
         />
         <DeadNeurons />
