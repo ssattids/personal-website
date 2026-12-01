@@ -122,13 +122,34 @@ export function Tip({ tip, children }: { tip: ReactNode; children: ReactNode }) 
   )
 }
 
-export function Figure({ caption, children }: { caption?: ReactNode; children: ReactNode }) {
+// the caption sits in the card's bottom corner, or with `below`, centred under the card, as the attention note's
+// photos are named
+export function Figure({
+  caption,
+  below = false,
+  children,
+}: {
+  caption?: ReactNode
+  below?: boolean
+  children: ReactNode
+}) {
+  const figcaption = caption && (
+    <figcaption
+      className={cn(
+        "text-xs text-muted-foreground",
+        below ? "mt-2 text-center font-mono text-balance" : "mt-4 text-right",
+      )}
+    >
+      {caption}
+    </figcaption>
+  )
   return (
     <figure className="mt-6">
       <Card className="gap-0 p-5 sm:p-6">
         {children}
-        {caption && <figcaption className="mt-4 text-right text-xs text-muted-foreground">{caption}</figcaption>}
+        {!below && figcaption}
       </Card>
+      {below && figcaption}
     </figure>
   )
 }
