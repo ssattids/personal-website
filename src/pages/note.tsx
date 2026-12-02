@@ -39,7 +39,7 @@ export function NotePage() {
             transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
           >
             <p className="font-mono text-xs tracking-widest text-muted-foreground uppercase">
-              {post.date} · {post.readingTime}
+              {post.date ? `${post.date} · ${post.readingTime}` : "drafting"}
             </p>
             <h1 className="mt-3 text-4xl font-semibold tracking-tight text-balance sm:text-6xl">{post.title}</h1>
             <div className="mt-6 flex flex-wrap gap-1.5">

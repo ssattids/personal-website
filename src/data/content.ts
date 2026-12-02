@@ -481,6 +481,12 @@ export const posts: Post[] = [
     url: "/notes/cross-entropy-loss",
   },
   {
+    slug: "activation-functions",
+    title: "Activation functions",
+    summary: "What activation functions do between layers, and how sigmoid, tanh and ReLU differ.",
+    tags: ["ML fundamentals", "activation functions"],
+  },
+  {
     slug: "long-horizon-voice-agents",
     title: "Keeping voice agents on track for 20-minute calls",
     summary: "State, memory, and guardrails for agents that have to stay coherent long after the first turn.",
