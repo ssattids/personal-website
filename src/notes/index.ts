@@ -1,5 +1,6 @@
 import type { ComponentType } from "react"
 
+import { ActivationFunctionsNote } from "@/notes/activation-functions"
 import { AttentionNote } from "@/notes/attention"
 import { AttentionVariantsNote } from "@/notes/attention-variants"
 import { BertParametersNote } from "@/notes/bert-parameters"
@@ -16,6 +17,7 @@ import { TripletLossNote } from "@/notes/triplet-loss"
 
 // note bodies by post slug; each one also needs a matching entry in `posts`
 export const notes: Record<string, ComponentType> = {
+  "activation-functions": ActivationFunctionsNote,
   "attention": AttentionNote,
   "attention-variants": AttentionVariantsNote,
   "bert-parameters": BertParametersNote,

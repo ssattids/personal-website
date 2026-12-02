@@ -129,7 +129,10 @@ export function LayerNormNote() {
         <H3>It prevents saturated or dead neurons</H3>
         <Bullets
           items={[
-            "Activation functions carry forward the outputs of one layer as inputs into other layers.",
+            <>
+              <NoteLink to="/notes/activation-functions">Activation functions</NoteLink> carry forward the outputs of one
+              layer as inputs into other layers.
+            </>,
             <>
               Normalizing centres the inputs to these functions on 0 with a spread of 1, the range where they still have
               a slope, so the neurons keep learning.
