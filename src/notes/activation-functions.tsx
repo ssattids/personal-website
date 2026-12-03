@@ -252,14 +252,6 @@ export function ActivationFunctionsNote() {
           ]}
         />
         <WrapAround />
-        <H3>A layer bends the space the data lives in</H3>
-        <Bullets
-          items={[
-            "Another way to see it: each layer moves every point of its input.",
-            "The weights turn, stretch and shift the points, but every straight line stays straight. ReLU then sets every negative sum to 0, which folds the lines where they meet 0.",
-          ]}
-        />
-        <FoldSpace />
       </Section>
 
       <Section>
@@ -1869,19 +1861,25 @@ function BestLine() {
 
 // ---- how: one neuron's weighted sum, bent by ReLU where it crosses 0 ----
 
-// viewBox units: x across, the weighted sum and the activation up
+// viewBox units: x across, the weighted sum and the activation up. Each axis runs a little past the plot and is named
+// at that end, where nothing plotted reaches
 const BD_START: Layer = { w: 2, b: 1 } // it opens on 2x + 1, which bends at x = −0.5
 const BD_W = 640
-const BD_H = 262
+const BD_H = 272
 const BD_LEFT = 44
-const BD_RIGHT = 604
-const BD_TOP = 12
-const BD_BOTTOM = 230
+const BD_RIGHT = 572
+const BD_TOP = 22
+const BD_BOTTOM = 240
 const BD_X: [number, number] = [-3, 3]
 const BD_Y: [number, number] = [-3, 5]
 const BD_X_TICKS = [-3, -2, -1, 0, 1, 2, 3]
 const BD_Y_TICKS = [-2, 0, 2, 4]
 const BD_TICK_GAP = 8
+// how far the x axis runs past the plot's right edge, to hold its name under that end, clear of the bend's name
+// however far right the bend goes
+const BD_X_PAST = 64
+const BD_Y_PAST = 16 // and the up axis past its top, to hold its name beside that end
+const BD_NAME_GAP = 6 // between an axis and its name
 const BD_RING = 5 // the bend's ring
 const BD_BEND_GAP = 12 // between the bend's ring and its name
 
@@ -1932,7 +1930,7 @@ function OneBend() {
           <g key={v}>
             <line
               x1={BD_LEFT}
-              x2={BD_RIGHT}
+              x2={v === 0 ? BD_RIGHT + BD_X_PAST : BD_RIGHT}
               y1={bdy(v)}
               y2={bdy(v)}
               className={v === 0 ? "stroke-foreground/25" : "stroke-foreground/5"}
@@ -1947,7 +1945,14 @@ function OneBend() {
             {fmt(x)}
           </text>
         ))}
-        <line x1={bdx(0)} x2={bdx(0)} y1={BD_TOP} y2={BD_BOTTOM} className="stroke-foreground/10" />
+        <line x1={bdx(0)} x2={bdx(0)} y1={BD_TOP - BD_Y_PAST} y2={BD_BOTTOM} className="stroke-foreground/10" />
+        <text x={BD_RIGHT + BD_X_PAST} y={bdy(0) + BD_NAME_GAP} dy="0.8em" textAnchor="end" className={TICK}>
+          input x
+        </text>
+        {/* both lines share the up axis, so its name gives both, coloured as their lines */}
+        <text x={bdx(0) - BD_NAME_GAP} y={BD_TOP - BD_Y_PAST} dy="0.8em" textAnchor="end" className={TICK}>
+          <tspan fill={SUM}>z</tspan> and <tspan fill={ACT}>a</tspan>
+        </text>
 
         <g clipPath={`url(#${clip})`}>
           <path d={removed} fill={SUM} fillOpacity={0.18} />
@@ -2336,199 +2341,6 @@ function WrapAround() {
         format={(v) => String(v)}
         color={ACT}
       />
-    </Figure>
-  )
-}
-
-// ---- how, as space: a grid of inputs, turned and stretched by the weights, then folded by ReLU ----
-
-// the weights turn and stretch the plane, and the biases shift it
-const FS_WEIGHTS = [
-  [1, -0.5],
-  [0.6, 0.9],
-]
-const FS_BIASES = [0.4, -0.3]
-const FS_LINES = [-2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2] // the grid's lines, along x₁ and along x₂
-const FS_PICK = 1.5 // the line x₂ = 1.5 is picked out, to follow through
-const FS_SAMPLES = 48 // points along each line
-const weigh = ([x, y]: Point): Point => [
-  FS_WEIGHTS[0][0] * x + FS_WEIGHTS[0][1] * y + FS_BIASES[0],
-  FS_WEIGHTS[1][0] * x + FS_WEIGHTS[1][1] * y + FS_BIASES[1],
-]
-// where a point of the grid is at each step: as it is, after the weights, and after ReLU too
-const FS_STEPS: ((p: Point) => Point)[] = [(p) => p, weigh, (p) => weigh(p).map(relu) as Point]
-const FS_CAPTIONS = [
-  "a grid of inputs: every point is two numbers, x₁ and x₂",
-  "the weights turn, stretch and shift it: every line stays straight",
-  "ReLU sets negative sums to 0: lines fold where they meet 0",
-]
-// each step's name, what's become of the picked line, and the axes' names: the inputs, two neurons' weighted sums and
-// their activations, each in the colour of what it holds
-const FS_STAGES = [
-  { name: "inputs", note: "x₁ and x₂", axes: ["x₁", "x₂"], color: undefined },
-  { name: "× weights + biases", note: "z₁ and z₂: still straight", axes: ["z₁", "z₂"], color: SUM },
-  { name: "ReLU", note: "a₁ and a₂: folded at 0", axes: ["a₁", "a₂"], color: ACT },
-]
-const FS_STEP = 2.8 // seconds
-const FS_MORPH = { duration: 1.2, ease: EASE }
-
-// viewBox units: the steps down the left, each with a swatch of the picked line as it is then, and the plane, square,
-// on the right
-const FS_W = 640
-const FS_H = 314
-const FS_KEY_X = 73 // the steps' swatches; their names start FS_KEY_GAP past them
-const FS_KEY_GAP = 24
-const FS_KEY_Y = 92 // the first step's name, then one every FS_KEY_STEP
-const FS_KEY_STEP = 52
-const FS_NOTE_GAP = 15 // between a step's name and its note
-const FS_SWATCH = 16
-const FS_ARROW_GAP = 8 // between the arrow down from one step to the next and the words either end of it
-const FS_X = 287 // the plane's left and top edges
-const FS_Y = 8
-const FS_SIZE = 280
-const FS_RANGE = 3.6 // it shows each axis from −FS_RANGE to FS_RANGE
-const FS_AXIS_GAP = 6 // between an axis's end and its name
-const FS_RING = 5
-const FS_CAPTION = 306
-
-const fsx = (v: number) => FS_X + FS_SIZE / 2 + (v / FS_RANGE) * (FS_SIZE / 2)
-const fsy = (v: number) => FS_Y + FS_SIZE / 2 - (v / FS_RANGE) * (FS_SIZE / 2)
-// a grid line, across (x₂ fixed) or up (x₁ fixed), as it is at a step
-const fsLine = (at: number, across: boolean, step: number) =>
-  Array.from({ length: FS_SAMPLES + 1 }, (_, i) => {
-    const t = FS_LINES[0] + ((FS_LINES.at(-1)! - FS_LINES[0]) * i) / FS_SAMPLES
-    const [x, y] = FS_STEPS[step](across ? [t, at] : [at, t])
-    return `${i ? "L" : "M"}${fsx(x).toFixed(1)},${fsy(y).toFixed(1)}`
-  }).join("")
-// where ReLU folds the picked line: where its first weighted sum, z₁ = 1 · x₁ − 0.5 · 1.5 + 0.4, is 0
-const FS_FOLD = FS_STEPS[2]([-(FS_WEIGHTS[0][1] * FS_PICK + FS_BIASES[0]) / FS_WEIGHTS[0][0], FS_PICK])
-// a stage's colour as a stroke: its own, or the foreground
-const stroked = (color?: string) => ({
-  style: color ? { stroke: color } : undefined,
-  className: cn("transition-[stroke] duration-300", !color && "stroke-foreground"),
-})
-
-function FoldSpace() {
-  const ref = useRef<SVGSVGElement>(null)
-  const { cycle, shown, reduce, controls } = useStepLoop(ref, FS_STAGES.length - 1, FS_STEP)
-  // the step on show; with reduced motion the finished figure, nothing lit
-  const step = reduce ? FS_STAGES.length - 1 : Math.min(shown, FS_STAGES.length - 1)
-  const live = !reduce && shown < FS_STAGES.length
-  const stage = FS_STAGES[step]
-  // what moved shows once it's there
-  const settled = { ...FADE, delay: live ? FS_MORPH.duration : 0 }
-
-  return (
-    <Figure>
-      <svg ref={ref} viewBox={`0 0 ${FS_W} ${FS_H}`} className="w-full select-none">
-        {/* the steps, with the one on show lit, each with the picked line as it is then */}
-        {FS_STAGES.map(({ name, note, color }, i) => {
-          const y = FS_KEY_Y + i * FS_KEY_STEP
-          return (
-            <g key={name}>
-              <line x1={FS_KEY_X} x2={FS_KEY_X + FS_SWATCH} y1={y} y2={y} strokeWidth={3} {...stroked(color)} />
-              <text x={FS_KEY_X + FS_KEY_GAP} y={y} dy="0.35em" className={ink(live && i === step)}>
-                {name}
-              </text>
-              <text
-                x={FS_KEY_X + FS_KEY_GAP}
-                y={y + FS_NOTE_GAP}
-                dy="0.35em"
-                className="fill-muted-foreground font-mono text-[10px]"
-              >
-                {note}
-              </text>
-              {i > 0 && (
-                <path
-                  d={`M${FS_KEY_X + FS_SWATCH / 2},${y - FS_KEY_STEP + FS_NOTE_GAP + FS_ARROW_GAP} V${y - FS_ARROW_GAP} m-3,-4 l3,4 l3,-4`}
-                  fill="none"
-                  className="stroke-muted-foreground/60"
-                />
-              )}
-            </g>
-          )
-        })}
-
-        <rect x={FS_X} y={FS_Y} width={FS_SIZE} height={FS_SIZE} rx={8} fill="none" className="stroke-foreground/10" />
-        <line x1={fsx(-FS_RANGE)} x2={fsx(FS_RANGE)} y1={fsy(0)} y2={fsy(0)} className="stroke-foreground/30" />
-        <line x1={fsx(0)} x2={fsx(0)} y1={fsy(-FS_RANGE)} y2={fsy(FS_RANGE)} className="stroke-foreground/30" />
-        {/* the axes' names, coloured as what they hold */}
-        <motion.g key={step} initial={live ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={FADE}>
-          <text
-            x={fsx(FS_RANGE) - FS_AXIS_GAP}
-            y={fsy(0) - FS_AXIS_GAP}
-            textAnchor="end"
-            style={stage.color ? { fill: stage.color } : undefined}
-            className={cn("font-mono text-[11px]", !stage.color && "fill-muted-foreground")}
-          >
-            {stage.axes[0]}
-          </text>
-          <text
-            x={fsx(0) + FS_AXIS_GAP}
-            y={fsy(FS_RANGE) + FS_AXIS_GAP}
-            dy="0.8em"
-            style={stage.color ? { fill: stage.color } : undefined}
-            className={cn("font-mono text-[11px]", !stage.color && "fill-muted-foreground")}
-          >
-            {stage.axes[1]}
-          </text>
-        </motion.g>
-
-        {/* the grid, then the picked line over it, and once it's moved, a faint copy of where it was */}
-        {FS_LINES.flatMap((at) =>
-          [true, false].map((across) => (
-            <motion.path
-              key={`${at}-${across}`}
-              initial={false}
-              animate={{ d: fsLine(at, across, step) }}
-              transition={FS_MORPH}
-              fill="none"
-              strokeWidth={1}
-              className="stroke-foreground/25"
-            />
-          )),
-        )}
-        {step > 0 && (
-          <motion.path
-            key={`was-${step}-${cycle}`}
-            d={fsLine(FS_PICK, true, step - 1)}
-            initial={live ? { opacity: 0 } : false}
-            animate={{ opacity: 0.6 }}
-            transition={settled}
-            fill="none"
-            strokeWidth={1.5}
-            strokeDasharray="4 4"
-            {...stroked(FS_STAGES[step - 1].color)}
-          />
-        )}
-        <motion.path
-          initial={false}
-          animate={{ d: fsLine(FS_PICK, true, step) }}
-          transition={FS_MORPH}
-          fill="none"
-          strokeWidth={3}
-          strokeLinejoin="round"
-          {...stroked(stage.color)}
-        />
-        {step === FS_STAGES.length - 1 && (
-          <motion.circle
-            key={`fold-${cycle}`}
-            cx={fsx(FS_FOLD[0])}
-            cy={fsy(FS_FOLD[1])}
-            r={FS_RING}
-            strokeWidth={1.5}
-            className="fill-card stroke-foreground"
-            initial={live ? { opacity: 0 } : false}
-            animate={{ opacity: 1 }}
-            transition={settled}
-          />
-        )}
-
-        <text x={FS_W / 2} y={FS_CAPTION} textAnchor="middle" className={CAPTION}>
-          {FS_CAPTIONS[step]}
-        </text>
-      </svg>
-      {controls}
     </Figure>
   )
 }
