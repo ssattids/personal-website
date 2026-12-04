@@ -21,7 +21,6 @@ import {
   SubBullets,
   texColor,
   texNote,
-  Toggle,
 } from "@/notes/parts"
 
 // a weighted sum is pink, like sigmoid's input in its note, and so is anything that can only ever be a straight line;
@@ -71,11 +70,10 @@ export function ActivationFunctionsNote() {
         <Bullets
           items={[
             "A neural network passes numbers through a stack of layers. Each linear layer multiplies its inputs by weights, adds a bias, and passes the result through an activation function.",
-            "The activation function is a small, fixed function. The most common one, ReLU, keeps positive numbers and turns negative ones into 0.",
+            "Without an activation function, a network can only learn linear decision boundaries, however many layers it has; with an activation function, a network can learn much more complex boundaries.",
             <>
-              Without it, a network can only learn straight lines, however many layers it has. The activation function
-              adds the bends. That's all <strong className="text-foreground">non-linear</strong> means: not a straight
-              line.
+              The activation function adds the ability for the network to learn complex{" "}
+              <strong className="text-foreground">non-linear</strong> patterns and decision boundaries.
             </>,
           ]}
         />
@@ -83,6 +81,8 @@ export function ActivationFunctionsNote() {
 
       <Section>
         <H2>What an activation function is</H2>
+        <Bullets items={["An activation function sits between 2 layers."]} />
+        <BetweenLayers />
         <Bullets
           items={[
             <>
@@ -188,61 +188,38 @@ export function ActivationFunctionsNote() {
           ]}
         />
         <LinearCollapse />
+        <H3>Non-linearity allows us to learn non-linear decision boundaries</H3>
+        <Bullets
+          items={[
+            "Put an activation function between linear layers and they can no longer merge into one straight line.",
+            "Now the network can bend to follow the data: rising as the room warms up, peaking around 22°C, and falling again when it gets too hot.",
+          ]}
+        />
+        <BestCurve />
       </Section>
 
       <Section>
-        <H2>How it adds non-linearity</H2>
+        <H2>Example: How ReLU adds non-linearity</H2>
         <H3>One output makes one bend</H3>
         <Bullets
           items={[
             <>
-              A linear layer on its own traces a straight line, <M>{"wx + b"}</M>. ReLU flattens the negative half to 0,
-              putting a bend where the line crosses the x-axis.
-            </>,
-            "The weight sets how steep the line is, and which way it faces. The bias slides the bend left or right.",
-          ]}
-        />
-        <OneBend />
-        <Bullets
-          items={[
-            <>
-              Put ReLU after a linear layer like <M>{"2x + 1"}</M>, and it bends at <M>{"x = -0.5"}</M>. The next layer
-              can stretch and shift that bent line, but it can't straighten it, so the two layers no longer merge into
-              one.
-            </>,
-          ]}
-        />
-        <H3>Many bends add up to a curve</H3>
-        <Bullets
-          items={[
-            "A layer with multiple outputs produces multiple bent lines. The next linear layer multiplies each one by a weight, and adds them up.",
-            "Each output puts its bend where its bias says. With a wide enough layer, the bends can follow any curve.",
-            <>
-              Without the activation function, the same layer only produces straight lines, and straight lines only ever
-              add up to a straight line.
+              A linear layer on its own traces a straight line, <M>{"wx + b"}</M>.
+              <SubBullets
+                items={[
+                  "ReLU replaces all negative input values with 0.",
+                  "ReLU leaves positive values unaffected.",
+                ]}
+              />
               <div className="mt-3">
                 <Accordion title="Learn more">
                   <SubBullets
                     items={[
+                      "We start with a single input to keep the geometry easy to picture; the same idea carries over to any number of inputs.",
+                      "With two inputs, a linear output traces a tilted flat plane instead of a line, and ReLU creases it along the straight line where it crosses 0. With more inputs, it does the same in higher dimensions (a hyperplane).",
                       <>
-                        With a wide enough linear layer, a single layer followed by an activation function can get as
-                        close as you like to any smooth curve.
-                        <SubBullets
-                          items={[
-                            "This is the universal approximation theorem.",
-                            "It doesn't say how wide that layer has to be. For a wiggly curve, it can be very wide.",
-                          ]}
-                        />
-                      </>,
-                      <>
-                        Deep networks can need far fewer parameters, because each layer bends the bends of the layer
-                        before.
-                        <SubBullets
-                          items={[
-                            "A linear layer with ReLU can fold its input over, so the next layer's bends repeat on every fold.",
-                            "So the number of bends can multiply with every layer, while making a single layer wider only adds to them.",
-                          ]}
-                        />
+                        Edge case: if <M>{"w = 0"}</M>, the line is completely flat (<M>{"z = b"}</M>), so ReLU either
+                        leaves it untouched or flattens the whole line to 0—producing no bend.
                       </>,
                     ]}
                   />
@@ -251,16 +228,30 @@ export function ActivationFunctionsNote() {
             </>,
           ]}
         />
-        <BuildCurve />
-        <H3>With two inputs, the bends wrap around the data</H3>
+        <OneBend />
+        <H3>Many bends add up to a curve</H3>
         <Bullets
           items={[
-            "With two inputs, each output of a linear layer is 0 along a straight line across the plane. That's where ReLU bends it.",
-            "The network's boundary, where it switches from inside to outside, is made of straight pieces that turn at those lines. The wider the layer, the more turns, until the boundary is close to a circle.",
-            "Without an activation function, the boundary is one straight line, and no straight line can wrap around the points in the middle.",
+            "A layer with multiple outputs, followed by ReLU, gives you multiple bent lines—each bending at its own point.",
+            "The next layer scales or flips each bent line (below: + or −) and adds them up to follow the data.",
+            <>
+              Without ReLU, those outputs stay straight lines—and adding straight lines only ever gives another straight
+              line.
+              <div className="mt-3">
+                <Accordion title="Learn more">
+                  <SubBullets
+                    items={[
+                      "One wide enough hidden ReLU layer (plus an output layer) can get as close as you like to any continuous curve over a finite range. This is the universal approximation theorem.",
+                      "A single layer may need to be huge for a wiggly curve. Stacking layers can use far fewer parameters, because each layer bends the bends before it—multiplying bends instead of just adding them.",
+                    ]}
+                  />
+                </Accordion>
+              </div>
+            </>,
           ]}
         />
-        <WrapAround />
+        <BuildCurve mode={0} />
+        <BuildCurve mode={1} />
       </Section>
 
       <Section>
@@ -1069,6 +1060,190 @@ function LayerWiring() {
   )
 }
 
+// ---- what it is: an activation function sitting between two 3D weight matrices, connected by an animated line ----
+
+const BL3_W = 640
+const BL3_H = 204
+const BL3_COLS = 4
+const BL3_ROWS = 4
+const BL3_THICK = 10 // slab thickness along the flow axis
+const BL3_UX = 16 // per-column step into 3D depth (x and y)
+const BL3_UY = -8
+const BL3_VY = 22 // per-row step down
+const BL3_Y0 = 84 // top of each slab's front edge; the 4×4 grid center sits at y = 112
+const BL3_CY = BL3_Y0 + (BL3_ROWS / 2) * BL3_VY + (BL3_COLS / 2) * BL3_UY
+const BL3_X1 = 103 // left edge of layer 1's slab (spans 103..177, center 140)
+const BL3_X2 = 463 // left edge of layer 2's slab (spans 463..537, center 500)
+const BL3_SPAN = BL3_THICK + BL3_COLS * BL3_UX // total horizontal span of one 3D slab (74)
+const BL3_EXIT_DX = BL3_THICK + (BL3_COLS / 2) * BL3_UX // from slab left edge to the center of its front 4×4 face (42)
+const BL3_CIRCLE_X = 320
+const BL3_CIRCLE_R = 28
+const BL3_NAME_Y = 26
+const BL3_SHADES_1 = [
+  [0.85, 0.25, 0.6, 0.4],
+  [0.3, 0.9, 0.45, 0.75],
+  [0.65, 0.35, 0.8, 0.2],
+  [0.2, 0.7, 0.35, 0.9],
+]
+const BL3_SHADES_2 = [
+  [0.45, 0.8, 0.25, 0.7],
+  [0.85, 0.3, 0.75, 0.4],
+  [0.3, 0.65, 0.9, 0.35],
+  [0.75, 0.4, 0.25, 0.85],
+]
+
+const poly = (pts: [number, number][]) => pts.map(([px, py]) => `${px},${py}`).join(" ")
+
+// a 2D matrix drawn as a 3D slab in oblique projection: an opaque card backing hides any line passing behind it,
+// with a lit top face, shaded front thickness edge, and a 4×4 grid of shaded cells on its right-facing surface
+function Matrix3D({ x, y, color, shades }: { x: number; y: number; color: string; shades: number[][] }) {
+  const depthX = BL3_COLS * BL3_UX
+  const depthY = BL3_COLS * BL3_UY
+  const height = BL3_ROWS * BL3_VY
+  const flTop: [number, number] = [x, y]
+  const flBot: [number, number] = [x, y + height]
+  const frTop: [number, number] = [x + BL3_THICK, y]
+  const frBot: [number, number] = [x + BL3_THICK, y + height]
+  const blTop: [number, number] = [x + depthX, y + depthY]
+  const brTop: [number, number] = [x + BL3_THICK + depthX, y + depthY]
+  const brBot: [number, number] = [x + BL3_THICK + depthX, y + height + depthY]
+  const cellPt = (c: number, r: number): [number, number] => [
+    x + BL3_THICK + c * BL3_UX,
+    y + r * BL3_VY + c * BL3_UY,
+  ]
+
+  return (
+    <g>
+      {/* opaque silhouette matching the card background so incoming lines cleanly pass behind the slab */}
+      <polygon points={poly([flTop, blTop, brTop, brBot, frBot, flBot])} className="fill-card" />
+      {/* top 3D thickness face */}
+      <polygon
+        points={poly([flTop, blTop, brTop, frTop])}
+        fill={color}
+        fillOpacity={0.28}
+        stroke={color}
+        strokeOpacity={0.65}
+        strokeWidth={1}
+        strokeLinejoin="round"
+      />
+      {/* front-left 3D thickness edge */}
+      <polygon
+        points={poly([flTop, frTop, frBot, flBot])}
+        fill={color}
+        fillOpacity={0.18}
+        stroke={color}
+        strokeOpacity={0.65}
+        strokeWidth={1}
+        strokeLinejoin="round"
+      />
+      {/* 2D matrix grid on the visible face */}
+      {shades.map((row, r) =>
+        row.map((shade, c) => (
+          <polygon
+            key={`${r}-${c}`}
+            points={poly([cellPt(c, r), cellPt(c + 1, r), cellPt(c + 1, r + 1), cellPt(c, r + 1)])}
+            fill={color}
+            fillOpacity={0.07 + shade * 0.28}
+            stroke={color}
+            strokeOpacity={0.35}
+            strokeWidth={0.85}
+            strokeLinejoin="round"
+          />
+        )),
+      )}
+      <polygon
+        points={poly([frTop, brTop, brBot, frBot])}
+        fill="none"
+        stroke={color}
+        strokeOpacity={0.85}
+        strokeWidth={1.25}
+        strokeLinejoin="round"
+      />
+    </g>
+  )
+}
+
+function BetweenLayers() {
+  const moving = !useReducedMotion()
+  const m1Exit = BL3_X1 + BL3_EXIT_DX
+  const m2Exit = BL3_X2 + BL3_EXIT_DX
+  const circleLeft = BL3_CIRCLE_X - BL3_CIRCLE_R
+  const circleRight = BL3_CIRCLE_X + BL3_CIRCLE_R
+
+  return (
+    <Figure caption="An activation function sits between two linear layers: the first layer's outputs pass through it before reaching the next layer's weights.">
+      <svg viewBox={`0 0 ${BL3_W} ${BL3_H}`} className="w-full select-none">
+        <PartName x={BL3_X1 + BL3_SPAN / 2} y={BL3_NAME_Y} name="layer 1" letter="W^{(1)}" color={WEIGHT} />
+        <PartName x={BL3_CIRCLE_X} y={BL3_NAME_Y} name="activation" letter="f" color={ACT} />
+        <PartName x={BL3_X2 + BL3_SPAN / 2} y={BL3_NAME_Y} name="layer 2" letter="W^{(2)}" color={WEIGHT_2} />
+
+        {/* input line entering behind layer 1 */}
+        <text x={32} y={BL3_CY} dy="0.35em" textAnchor="middle" className="fill-foreground font-mono text-[12px]">
+          x
+        </text>
+        <FlowLine
+          flow={{ d: `M46,${BL3_CY} L${BL3_X1 - FLOW_GAP},${BL3_CY}`, arrow: { x: BL3_X1 - FLOW_GAP, y: BL3_CY } }}
+          color="var(--foreground)"
+          moving={moving}
+        />
+
+        {/* layer 1: 3D view of a 2D weight matrix */}
+        <Matrix3D x={BL3_X1} y={BL3_Y0} color={WEIGHT} shades={BL3_SHADES_1} />
+
+        {/* animated line emerging from layer 1's face into the activation circle */}
+        <circle cx={m1Exit} cy={BL3_CY} r={3.5} fill={SUM} className="stroke-card" strokeWidth={1.5} />
+        <FlowLine
+          flow={{ d: `M${m1Exit + 4},${BL3_CY} L${circleLeft - FLOW_GAP},${BL3_CY}`, arrow: { x: circleLeft - FLOW_GAP, y: BL3_CY } }}
+          color={SUM}
+          moving={moving}
+        />
+        <text x={(BL3_X1 + BL3_SPAN + circleLeft) / 2} y={BL3_CY - 12} textAnchor="middle" fill={SUM} className="font-mono text-[11px]">
+          z
+        </text>
+
+        {/* activation function circle in the middle */}
+        <circle cx={BL3_CIRCLE_X} cy={BL3_CY} r={BL3_CIRCLE_R} className="fill-card" />
+        <circle
+          cx={BL3_CIRCLE_X}
+          cy={BL3_CY}
+          r={BL3_CIRCLE_R}
+          fill={ACT}
+          fillOpacity={0.14}
+          stroke={ACT}
+          strokeWidth={1.75}
+        />
+        <text x={BL3_CIRCLE_X} y={BL3_CY} dy="0.35em" textAnchor="middle" fill={ACT} className="font-mono text-[13px]">
+          f(z)
+        </text>
+
+        {/* animated line leaving the circle and passing behind layer 2 */}
+        <FlowLine
+          flow={{ d: `M${circleRight + FLOW_GAP},${BL3_CY} L${BL3_X2 - FLOW_GAP},${BL3_CY}`, arrow: { x: BL3_X2 - FLOW_GAP, y: BL3_CY } }}
+          color={ACT}
+          moving={moving}
+        />
+        <text x={(circleRight + BL3_X2) / 2} y={BL3_CY - 12} textAnchor="middle" fill={ACT} className="font-mono text-[11px]">
+          a
+        </text>
+
+        {/* layer 2: 3D view of a 2D weight matrix */}
+        <Matrix3D x={BL3_X2} y={BL3_Y0} color={WEIGHT_2} shades={BL3_SHADES_2} />
+
+        {/* animated line emerging from layer 2's face to the output */}
+        <circle cx={m2Exit} cy={BL3_CY} r={3.5} fill={OUTPUT} className="stroke-card" strokeWidth={1.5} />
+        <FlowLine
+          flow={{ d: `M${m2Exit + 4},${BL3_CY} L592,${BL3_CY}`, arrow: { x: 592, y: BL3_CY } }}
+          color={OUTPUT}
+          moving={moving}
+        />
+        <text x={606} y={BL3_CY} dy="0.35em" textAnchor="middle" fill={OUTPUT} className="font-mono text-[12px]">
+          y
+        </text>
+      </svg>
+    </Figure>
+  )
+}
+
 // ---- why: two inputs through two linear layers, W⁽¹⁾, b⁽¹⁾ then W⁽²⁾, b⁽²⁾, with no activation function between them,
 // worked out a line at a time: it comes out as weights times x₁ and x₂ plus one bias, the same as one layer ----
 
@@ -1675,7 +1850,7 @@ const CF_Y_PAST = 18 // and the comfort axis past its top, to hold its name besi
 const CF_NAME_GAP = 6 // between an axis and its name
 const CF_DOT = 4
 const CF_WORD_GAP = 14 // between a point and the word over it
-const CF_SAMPLES = 96 // lines are drawn through this many steps
+const CF_SAMPLES = 104 // 26°C range × 4 steps/°C so integer bends (13, 19, 25, 31) hit exact vertices
 
 const cfx = (t: number) => CF_LEFT + ((t - CF_T[0]) / (CF_T[1] - CF_T[0])) * (CF_RIGHT - CF_LEFT)
 const cfy = (c: number) => CF_BOTTOM - ((c - CF_C[0]) / (CF_C[1] - CF_C[0])) * (CF_BOTTOM - CF_TOP)
@@ -1771,6 +1946,38 @@ function BestLine() {
           className="font-mono text-[11px]"
         >
           best straight line
+        </text>
+      </svg>
+    </Figure>
+  )
+}
+
+// a smooth non-linear fit through the same comfort data: the difference of two sigmoids rises into the comfortable
+// range and falls back out of it
+const bestCurve = (t: number) => 9.2 * (sigmoid(0.8 * (t - 16.1)) - sigmoid(0.8 * (t - 27.9)))
+
+function BestCurve() {
+  const clip = useClipId()
+  return (
+    <Figure caption="With a non-linear activation, the curve rises through the comfortable range and falls again when it gets too hot.">
+      <svg viewBox={`0 0 ${CF_W} ${BL_H}`} className="w-full select-none">
+        <ComfortPlot clip={clip}>
+          {/* how far each point is from the curve */}
+          {TEMPS.map((t, i) => (
+            <line
+              key={t}
+              x1={cfx(t)}
+              x2={cfx(t)}
+              y1={cfy(COMFORT[i])}
+              y2={cfy(bestCurve(t))}
+              strokeDasharray="2 3"
+              className="stroke-muted-foreground/60"
+            />
+          ))}
+          <path d={cfPath(bestCurve)} fill="none" stroke={SUM} strokeWidth={2.5} />
+        </ComfortPlot>
+        <text x={cfx(28.2)} y={cfy(6.2)} fill={SUM} className="font-mono text-[11px]">
+          non-linear fit
         </text>
       </svg>
     </Figure>
@@ -1927,30 +2134,107 @@ const NEURONS = [
 const BC_STEP = 2.6 // seconds
 const BC_CAPTIONS = {
   relu: [
-    "the network starts at 0, and adds one output at a time",
-    "the first bends at 13°C: from there, 1.5 more for every degree",
-    "the second bends at 19°C, 1.5 less a degree: the sum levels off at 9",
-    "the third bends at 25°C, another 1.5 less: the sum starts to fall",
-    "the fourth bends at 31°C, 1.5 back: the sum levels off at 0, like the data",
+    "start at 0, then add each bent line one by one",
+    "1st bends at 13°C: rises by 1.5 per degree",
+    "2nd bends at 19°C (−1.5 per degree): cancels the rise, flat at 9",
+    "3rd bends at 25°C (another −1.5 per degree): starts to fall",
+    "4th bends at 31°C (+1.5 per degree): levels off at 0, like the data",
   ],
   none: [
-    "the network starts at 0, and adds one output at a time",
-    "with no activation function, the first is a straight line",
-    "the second takes 1.5 a degree away everywhere: the sum is flat at 9",
-    "the third takes another 1.5 away: still a straight line, now falling",
-    "4 straight lines add up to a straight line: here, flat at 0",
+    "start at 0, then add the same four outputs—without ReLU",
+    "1st: without ReLU, it stays a straight line rising 1.5 per degree",
+    "2nd subtracts 1.5 per degree everywhere: slopes cancel, flat at 9",
+    "3rd subtracts another 1.5 per degree: still a straight line, falling",
+    "4th adds 1.5 per degree back: slopes cancel again—flat at 0",
   ],
 }
 type Mode = 0 | 1 // with ReLU, or with no activation function
-const MODES = [
-  { value: 0 as Mode, label: "ReLU", color: ACT },
-  { value: 1 as Mode, label: "no activation function", color: SUM },
-]
 // neuron k's line, times its weight, bent by ReLU or not
 const pieceOf = (k: number, mode: Mode) => (x: number) =>
   NEURONS[k].weight * (mode === 0 ? relu(x - NEURONS[k].bend) : x - NEURONS[k].bend)
-const pieceName = (k: number, mode: Mode) =>
-  `${fmt(NEURONS[k].weight)} × ${mode === 0 ? "ReLU" : ""}(x − ${NEURONS[k].bend})`
+// color-coded label for piece k: ReLU in orange, weight & bias in yellow, x in white
+function pieceLabel(k: number, mode: Mode) {
+  const { bend, weight } = NEURONS[k]
+  const neg = weight < 0
+  const slope = Math.abs(weight)
+  const bias = slope * bend
+  const inner = (
+    <>
+      <tspan fill={WEIGHT}>{fmt(slope)}</tspan>
+      <tspan className="fill-foreground">x</tspan>
+      {" − "}
+      <tspan fill={WEIGHT}>{fmt(bias)}</tspan>
+    </>
+  )
+  if (mode === 0) {
+    return (
+      <>
+        {neg && "−"}
+        <tspan fill={ACT}>ReLU</tspan>({inner})
+      </>
+    )
+  }
+  return neg ? <>−({inner})</> : inner
+}
+
+// what the hover tooltip explains for the section of the curve at temperature x
+function bcSection(mode: Mode, added: number, x: number): { heading: string; detail: string } {
+  if (added === 0) {
+    return { heading: "0 outputs added yet", detail: "The sum starts flat at 0 everywhere." }
+  }
+  if (mode === 1) {
+    if (added === 1) {
+      return {
+        heading: "Straight line (+1.5/°C everywhere)",
+        detail: "Without ReLU, output 1 never flattens—it climbs at +1.5 per °C across the whole plot.",
+      }
+    }
+    if (added === 2) {
+      return {
+        heading: "Flat at 9 (slope 0 everywhere)",
+        detail: "Output 1 (+1.5/°C) and output 2 (−1.5/°C) are both active everywhere, so their slopes cancel.",
+      }
+    }
+    if (added === 3) {
+      return {
+        heading: "Straight line (−1.5/°C everywhere)",
+        detail: "All 3 straight lines combine into one falling line (−1.5 per °C) with no bends.",
+      }
+    }
+    return {
+      heading: "Flat at 0 (slope 0 everywhere)",
+      detail: "All 4 straight lines are active everywhere—their slopes (+1.5 − 1.5 − 1.5 + 1.5) cancel out to 0.",
+    }
+  }
+  if (x <= NEURONS[0].bend) {
+    return {
+      heading: "Below 13°C · flat at 0",
+      detail: "None of the ReLUs have turned on yet, so every output is 0 here.",
+    }
+  }
+  if (added === 1 || x <= NEURONS[1].bend) {
+    return {
+      heading: added === 1 ? "Above 13°C · rising (+1.5/°C)" : "13°C – 19°C · rising (+1.5/°C)",
+      detail: "Output 1 turned on at 13°C (+1.5 per °C), so the line climbs.",
+    }
+  }
+  if (added === 2 || x <= NEURONS[2].bend) {
+    return {
+      heading: added === 2 ? "Above 19°C · flat at 9" : "19°C – 25°C · flat at 9",
+      detail: "Output 2 turned on at 19°C (−1.5/°C), cancelling output 1's rise.",
+    }
+  }
+  if (added === 3 || x <= NEURONS[3].bend) {
+    return {
+      heading: added === 3 ? "Above 25°C · falling (−1.5/°C)" : "25°C – 31°C · falling (−1.5/°C)",
+      detail: "Output 3 turned on at 25°C (−1.5/°C), pulling the line back down.",
+    }
+  }
+  return {
+    heading: "Above 31°C · flat at 0",
+    detail: "Output 4 turned on at 31°C (+1.5/°C), cancelling the fall so it levels off at 0.",
+  }
+}
 
 // viewBox units: the comfort plot, as in "Real data isn't a straight line", with each neuron's line in a small plot
 // under it, the four joined by + signs
@@ -1966,10 +2250,10 @@ const BC_BEND_Y = CF_TOP - 8 // a bend's temperature, just over the comfort plot
 const BC_DOT = 3
 const BC_CAPTION = 354
 
-function BuildCurve() {
+function BuildCurve({ mode }: { mode: Mode }) {
   const ref = useRef<SVGSVGElement>(null)
   const clip = useClipId()
-  const [mode, setMode] = useState<Mode>(0)
+  const [hoverX, setHoverX] = useState<number | null>(null)
   const { shown, reduce, controls } = useStepLoop(ref, NEURONS.length, BC_STEP)
   // how many neurons are added so far; with reduced motion all of them, nothing lit
   const added = reduce ? NEURONS.length : Math.min(shown, NEURONS.length)
@@ -1977,314 +2261,224 @@ function BuildCurve() {
   const color = mode === 0 ? ACT : SUM
   const total = (x: number) => NEURONS.slice(0, added).reduce((s, _, k) => s + pieceOf(k, mode)(x), 0)
 
+  const trackPointer = (e: React.PointerEvent<SVGRectElement>) => {
+    const svg = ref.current
+    if (!svg) return
+    const rect = svg.getBoundingClientRect()
+    const vx = ((e.clientX - rect.left) / rect.width) * CF_W
+    const raw = CF_T[0] + ((vx - CF_LEFT) / (CF_RIGHT - CF_LEFT)) * (CF_T[1] - CF_T[0])
+    const clamped = Math.min(Math.max(raw, CF_T[0]), CF_T[1])
+    setHoverX(Math.round(clamped * 10) / 10)
+  }
+
+  const hoverY = hoverX !== null ? total(hoverX) : null
+  const hoverInfo = hoverX !== null ? bcSection(mode, added, hoverX) : null
+  const hoverLeftPct = hoverX !== null ? (cfx(hoverX) / CF_W) * 100 : 0
+  const hoverTopPct =
+    hoverY !== null ? (Math.min(Math.max(cfy(hoverY), CF_TOP + 6), CF_BOTTOM - 40) / BC_H) * 100 : 0
+  const tooltipOnLeft = hoverX !== null && hoverX > (CF_T[0] + CF_T[1]) / 2
+
   return (
-    <Figure caption={<Hint>pick no activation function: the same four outputs only add up to straight lines</Hint>}>
-      <Toggle className="self-start" value={mode} onChange={setMode} options={MODES} />
-      <svg ref={ref} viewBox={`0 0 ${CF_W} ${BC_H}`} className="mt-3 w-full select-none">
-        <ComfortPlot clip={clip}>
-          {/* with ReLU, each neuron added so far marks its bend */}
+    <Figure
+      caption={
+        mode === 0
+          ? "With ReLU: four bent lines add up to follow the comfort curve."
+          : "Without ReLU, the same four weighted outputs stay straight lines—so their sum can only ever be one straight line (here, their slopes cancel out to 0)."
+      }
+    >
+      <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-muted-foreground">
+        <span className="flex items-center gap-2">
+          <span className="h-0.5 w-4 rounded-full" style={{ background: color }} />
+          {mode === 0 ? "With ReLU" : "No activation function"}
+        </span>
+        <span className="text-[10px] text-muted-foreground/70">hover plot to inspect</span>
+      </div>
+      <div className="relative mt-2">
+        <svg ref={ref} viewBox={`0 0 ${CF_W} ${BC_H}`} className="w-full select-none">
+          <ComfortPlot clip={clip}>
+            {/* with ReLU, each neuron added so far marks its bend */}
+            {mode === 0 &&
+              NEURONS.slice(0, added).map((n, k) => (
+                <line
+                  key={k}
+                  x1={cfx(n.bend)}
+                  x2={cfx(n.bend)}
+                  y1={CF_TOP}
+                  y2={CF_BOTTOM}
+                  strokeDasharray="3 4"
+                  className={cn("transition-colors duration-300", live && k === added - 1 ? "stroke-foreground/60" : "stroke-foreground/20")}
+                />
+              ))}
+            <motion.path
+              initial={false}
+              animate={{ d: cfPath(total) }}
+              transition={MOVE}
+              fill="none"
+              strokeWidth={3}
+              strokeLinejoin="round"
+              style={{ stroke: color }}
+              className="transition-[stroke] duration-300"
+            />
+            {hoverX !== null && hoverY !== null && (
+              <g className="pointer-events-none">
+                <line
+                  x1={cfx(hoverX)}
+                  x2={cfx(hoverX)}
+                  y1={CF_TOP}
+                  y2={CF_BOTTOM}
+                  strokeDasharray="2 3"
+                  className="stroke-foreground/45"
+                />
+                <circle
+                  cx={cfx(hoverX)}
+                  cy={cfy(hoverY)}
+                  r={4.5}
+                  fill={color}
+                  strokeWidth={2}
+                  className="stroke-card"
+                />
+              </g>
+            )}
+          </ComfortPlot>
           {mode === 0 &&
             NEURONS.slice(0, added).map((n, k) => (
-              <line
-                key={k}
-                x1={cfx(n.bend)}
-                x2={cfx(n.bend)}
-                y1={CF_TOP}
-                y2={CF_BOTTOM}
-                strokeDasharray="3 4"
-                className={cn("transition-colors duration-300", live && k === added - 1 ? "stroke-foreground/60" : "stroke-foreground/20")}
-              />
+              <text key={k} x={cfx(n.bend)} y={BC_BEND_Y} dy="0.35em" textAnchor="middle" className={ink(live && k === added - 1)}>
+                {n.bend}°
+              </text>
             ))}
-          <motion.path
-            initial={false}
-            animate={{ d: cfPath(total) }}
-            transition={MOVE}
-            fill="none"
-            strokeWidth={3}
-            strokeLinejoin="round"
-            style={{ stroke: color }}
-            className="transition-[stroke] duration-300"
-          />
-        </ComfortPlot>
-        {mode === 0 &&
-          NEURONS.slice(0, added).map((n, k) => (
-            <text key={k} x={cfx(n.bend)} y={BC_BEND_Y} dy="0.35em" textAnchor="middle" className={ink(live && k === added - 1)}>
-              {n.bend}°
-            </text>
-          ))}
 
-        <text x={BC_PIECE_X[0]} y={BC_HEAD_Y} className={TICK}>
-          each output's line, times its weight; added up, they make the line above
-        </text>
-        {NEURONS.map((n, k) => {
-          const left = BC_PIECE_X[k]
-          const px = (x: number) => left + ((x - CF_T[0]) / (CF_T[1] - CF_T[0])) * BC_PIECE_W
-          const py = (v: number) =>
-            BC_PIECE_TOP + BC_PIECE_H - ((v - BC_PIECE_C[0]) / (BC_PIECE_C[1] - BC_PIECE_C[0])) * BC_PIECE_H
-          const f = pieceOf(k, mode)
-          const xs = mode === 0 ? [CF_T[0], n.bend, CF_T[1]] : [CF_T[0], CF_T[1]]
-          const lit = live && k === added - 1
-          const there = k < added
-          return (
-            <g key={k}>
-              <clipPath id={`${clip}-${k}`}>
-                <rect x={left} y={BC_PIECE_TOP} width={BC_PIECE_W} height={BC_PIECE_H} />
-              </clipPath>
-              <rect
-                x={left}
-                y={BC_PIECE_TOP}
-                width={BC_PIECE_W}
-                height={BC_PIECE_H}
-                rx={4}
-                fill="none"
-                strokeDasharray={there ? undefined : "3 3"}
-                className={wire(lit)}
-              />
-              <line x1={left} x2={left + BC_PIECE_W} y1={py(0)} y2={py(0)} className="stroke-foreground/25" />
-              {k > 0 && (
-                <text
-                  x={(BC_PIECE_X[k - 1] + BC_PIECE_W + left) / 2}
-                  y={BC_PIECE_TOP + BC_PIECE_H / 2}
-                  dy="0.35em"
-                  textAnchor="middle"
-                  className="fill-muted-foreground font-mono text-[14px]"
-                >
-                  +
-                </text>
-              )}
-              {there && (
-                <motion.g
-                  key={`${mode}`}
-                  initial={live && k === added - 1 ? { opacity: 0, y: RISE } : false}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={FADE}
-                >
-                  <path
-                    d={xs.map((x, i) => `${i ? "L" : "M"}${px(x)},${py(f(x))}`).join("")}
-                    clipPath={`url(#${clip}-${k})`}
-                    fill="none"
-                    stroke={color}
-                    strokeWidth={2}
-                    strokeLinejoin="round"
-                  />
-                  {mode === 0 && <circle cx={px(n.bend)} cy={py(0)} r={BC_DOT} fill={color} />}
+          <text x={BC_PIECE_X[0]} y={BC_HEAD_Y} className={TICK}>
+            {mode === 0
+              ? "each bent line, added (or subtracted) to make the curve above"
+              : "each straight line, added (or subtracted) to make the line above"}
+          </text>
+          <text
+            x={BC_PIECE_X[0] - 6}
+            y={BC_PIECE_TOP + BC_PIECE_H / 2}
+            dy="0.35em"
+            textAnchor="end"
+            className={TICK}
+          >
+            0
+          </text>
+          {NEURONS.map((n, k) => {
+            const left = BC_PIECE_X[k]
+            const px = (x: number) => left + ((x - CF_T[0]) / (CF_T[1] - CF_T[0])) * BC_PIECE_W
+            const py = (v: number) =>
+              BC_PIECE_TOP + BC_PIECE_H - ((v - BC_PIECE_C[0]) / (BC_PIECE_C[1] - BC_PIECE_C[0])) * BC_PIECE_H
+            const f = pieceOf(k, mode)
+            const xs = mode === 0 ? [CF_T[0], n.bend, CF_T[1]] : [CF_T[0], CF_T[1]]
+            const lit = live && k === added - 1
+            const there = k < added
+            return (
+              <g key={k}>
+                <clipPath id={`${clip}-${k}`}>
+                  <rect x={left} y={BC_PIECE_TOP} width={BC_PIECE_W} height={BC_PIECE_H} />
+                </clipPath>
+                <rect
+                  x={left}
+                  y={BC_PIECE_TOP}
+                  width={BC_PIECE_W}
+                  height={BC_PIECE_H}
+                  rx={4}
+                  fill="none"
+                  strokeDasharray={there ? undefined : "3 3"}
+                  className={wire(lit)}
+                />
+                <line x1={left} x2={left + BC_PIECE_W} y1={py(0)} y2={py(0)} className="stroke-foreground/25" />
+                {k > 0 && (
                   <text
-                    x={left + BC_PIECE_W / 2}
-                    y={BC_FORMULA_Y}
+                    x={(BC_PIECE_X[k - 1] + BC_PIECE_W + left) / 2}
+                    y={BC_PIECE_TOP + BC_PIECE_H / 2}
+                    dy="0.35em"
                     textAnchor="middle"
-                    className={cn(ink(lit), "text-[10px]")}
+                    className="fill-muted-foreground font-mono text-[14px]"
                   >
-                    {pieceName(k, mode)}
+                    +
                   </text>
-                </motion.g>
-              )}
-            </g>
-          )
-        })}
+                )}
+                {there && (
+                  <motion.g
+                    initial={live && k === added - 1 ? { opacity: 0, y: RISE } : false}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={FADE}
+                  >
+                    <g clipPath={`url(#${clip}-${k})`}>
+                      <path
+                        d={xs.map((x, i) => `${i ? "L" : "M"}${px(x)},${py(f(x))}`).join("")}
+                        fill="none"
+                        stroke={color}
+                        strokeWidth={2}
+                        strokeLinejoin="round"
+                      />
+                      {hoverX !== null && (
+                        <>
+                          <line
+                            x1={px(hoverX)}
+                            x2={px(hoverX)}
+                            y1={BC_PIECE_TOP}
+                            y2={BC_PIECE_TOP + BC_PIECE_H}
+                            strokeDasharray="2 2"
+                            className="stroke-foreground/35"
+                          />
+                          <circle cx={px(hoverX)} cy={py(f(hoverX))} r={2.5} fill={color} className="stroke-card" strokeWidth={1} />
+                        </>
+                      )}
+                    </g>
+                    {mode === 0 && <circle cx={px(n.bend)} cy={py(0)} r={BC_DOT} fill={color} />}
+                    <text
+                      x={left + BC_PIECE_W / 2}
+                      y={BC_FORMULA_Y}
+                      textAnchor="middle"
+                      opacity={!live || lit ? 1 : 0.65}
+                      className="fill-muted-foreground font-mono text-[10px] transition-opacity duration-300"
+                    >
+                      {pieceLabel(k, mode)}
+                    </text>
+                  </motion.g>
+                )}
+              </g>
+            )
+          })}
 
-        <text x={CF_W / 2} y={BC_CAPTION} textAnchor="middle" className={CAPTION}>
-          {BC_CAPTIONS[mode === 0 ? "relu" : "none"][added]}
-        </text>
-      </svg>
-      {controls}
-    </Figure>
-  )
-}
+          <text x={CF_W / 2} y={BC_CAPTION} textAnchor="middle" className={CAPTION}>
+            {BC_CAPTIONS[mode === 0 ? "relu" : "none"][added]}
+          </text>
 
-// ---- how, with two inputs: each neuron's bend is a line, and enough of them wrap a boundary round the data ----
-
-type Point = [number, number]
-const polar = (r: number, angle: number): Point => [r * Math.cos(angle), r * Math.sin(angle)]
-const GOLDEN = Math.PI * (3 - Math.sqrt(5)) // turning by the golden angle spreads points evenly over a disc
-const frac = (v: number) => v - Math.floor(v)
-// 12 points inside a circle, and 20 in a ring around it: spread out, but not evenly, as real data would be
-const INSIDE = Array.from({ length: 12 }, (_, k) => polar(0.95 * Math.sqrt((k + 0.5) / 12), k * GOLDEN))
-const OUTSIDE = Array.from({ length: 20 }, (_, k) =>
-  polar(1.8 + 0.55 * frac(k * 0.618 + 0.1), (2 * Math.PI * k) / 20 + 0.25 * Math.sin(k * 2.3)),
-)
-// each neuron faces out from the middle, one every 360° ÷ n, and its weighted sum is 0 on a line WA_REACH out, where
-// ReLU bends it. The output adds up their activations, and the network says inside while they're under WA_LIMIT
-const WA_REACH = 1.1
-const WA_LIMIT = 0.45
-const facing = (k: number, n: number) => Math.PI / 2 + (2 * Math.PI * k) / n
-// with no activation function the neurons merge into one layer, so the boundary is a straight line: this one, found
-// by trying every angle and offset, gets the fewest points wrong. It says inside on the side its angle faces
-const WA_LINE = { angle: (23 * Math.PI) / 180, offset: -0.64 }
-// above 0, the network says inside
-const insideBy = (n: number | null, [x, y]: Point) => {
-  if (n === null) return Math.cos(WA_LINE.angle) * x + Math.sin(WA_LINE.angle) * y - WA_LINE.offset
-  let sum = 0
-  for (let k = 0; k < n; k++) sum += relu(Math.cos(facing(k, n)) * x + Math.sin(facing(k, n)) * y - WA_REACH)
-  return WA_LIMIT - sum
-}
-const WA_RAYS = 720 // the boundary is traced along this many rays out from the middle
-const WA_FAR = 6 // further out than any ray needs to go
-// along each ray, how far out the network still says inside: along a ray the sum only grows, so a halving search
-// finds where it reaches WA_LIMIT
-const boundary = (n: number) =>
-  Array.from({ length: WA_RAYS }, (_, i) => {
-    const angle = (2 * Math.PI * i) / WA_RAYS
-    let [lo, hi] = [0, WA_FAR]
-    for (let s = 0; s < 30; s++) {
-      const r = (lo + hi) / 2
-      if (insideBy(n, polar(r, angle)) > 0) lo = r
-      else hi = r
-    }
-    return polar(lo, angle)
-  })
-const WA_NEURONS: [number, number] = [3, 8] // the slider's range
-const WA_START = 4
-
-// viewBox units: the plane, square, on the left, with each axis running a little past it to hold its name; its key and
-// how many points end up on the wrong side on the right
-const WA_W = 640
-const WA_H = 316
-const WA_PLOT_X = 16 // the plane's left and top edges
-const WA_PLOT_Y = 22
-const WA_SIZE = 286
-const WA_X_PAST = 26 // how far the x₁ axis runs past the plane's right edge, to hold its name
-const WA_Y_PAST = 16 // and the x₂ axis past its top, to hold its name beside that end
-const WA_NAME_GAP = 6 // between an axis and its name
-const WA_RANGE = 2.75 // it shows x₁ and x₂ from −WA_RANGE to WA_RANGE
-const WA_DOT = 4
-const WA_WRONG = 8.5 // the dashed ring round a point on the wrong side
-const WA_KEY_X = 352 // the key's swatches; its words start WA_KEY_GAP past them
-const WA_KEY_GAP = 26
-const WA_KEY_Y = 44 // the key's first entry, then one every WA_KEY_STEP
-const WA_KEY_STEP = 26
-const WA_SWATCH = 16
-const WA_SCORE_Y = 250 // how many points are on the wrong side
-const WA_FAR_LINE = 10 // a straight line is drawn this far each way, and clipped
-
-const wax = (v: number) => WA_PLOT_X + WA_SIZE / 2 + (v / WA_RANGE) * (WA_SIZE / 2)
-const way = (v: number) => WA_PLOT_Y + WA_SIZE / 2 - (v / WA_RANGE) * (WA_SIZE / 2)
-const waPath = (points: Point[]) => points.map(([x, y], i) => `${i ? "L" : "M"}${wax(x).toFixed(1)},${way(y).toFixed(1)}`).join("") + "Z"
-// a line through the plane where `along` · p = offset, drawn as a long segment
-const waLine = (angle: number, offset: number) => {
-  const [nx, ny] = [Math.cos(angle), Math.sin(angle)]
-  const [cx, cy] = [nx * offset, ny * offset]
-  return `M${wax(cx - ny * WA_FAR_LINE)},${way(cy + nx * WA_FAR_LINE)} L${wax(cx + ny * WA_FAR_LINE)},${way(cy - nx * WA_FAR_LINE)}`
-}
-// the half of the plane on the side the line faces, as a big square clipped to the plot
-const waHalf = (angle: number, offset: number) => {
-  const [nx, ny] = [Math.cos(angle), Math.sin(angle)]
-  const [cx, cy] = [nx * offset, ny * offset]
-  const corners: Point[] = [
-    [cx - ny * WA_FAR_LINE, cy + nx * WA_FAR_LINE],
-    [cx - ny * WA_FAR_LINE + nx * WA_FAR_LINE, cy + nx * WA_FAR_LINE + ny * WA_FAR_LINE],
-    [cx + ny * WA_FAR_LINE + nx * WA_FAR_LINE, cy - nx * WA_FAR_LINE + ny * WA_FAR_LINE],
-    [cx + ny * WA_FAR_LINE, cy - nx * WA_FAR_LINE],
-  ]
-  return waPath(corners)
-}
-
-function WrapAround() {
-  const clip = useClipId()
-  const [mode, setMode] = useState<Mode>(0)
-  const [neurons, setNeurons] = useState(WA_START)
-  const n = mode === 0 ? neurons : null
-  const color = mode === 0 ? ACT : SUM
-  const region = n === null ? waHalf(WA_LINE.angle, WA_LINE.offset) : waPath(boundary(n))
-  const wrong = [...INSIDE.filter((p) => insideBy(n, p) <= 0), ...OUTSIDE.filter((p) => insideBy(n, p) > 0)]
-  const total = INSIDE.length + OUTSIDE.length
-  // an entry in the key; the neurons' bends fade from it when there are none to show
-  const key = (i: number, swatch: ReactNode, words: string, shown = true) => (
-    <g key={i} opacity={shown ? 1 : 0.35} className="transition-opacity duration-300">
-      <g transform={`translate(${WA_KEY_X}, ${WA_KEY_Y + i * WA_KEY_STEP})`}>{swatch}</g>
-      <text x={WA_KEY_X + WA_KEY_GAP} y={WA_KEY_Y + i * WA_KEY_STEP} dy="0.35em" className="fill-muted-foreground font-mono text-[11px]">
-        {words}
-      </text>
-    </g>
-  )
-
-  return (
-    <Figure caption={<Hint>slide the outputs: each one adds a bend, until the boundary closes round the inside</Hint>}>
-      <Toggle className="self-start" value={mode} onChange={setMode} options={MODES} />
-      <svg viewBox={`0 0 ${WA_W} ${WA_H}`} className="mt-3 w-full select-none">
-        <clipPath id={clip}>
-          <rect x={WA_PLOT_X} y={WA_PLOT_Y} width={WA_SIZE} height={WA_SIZE} rx={8} />
-        </clipPath>
-        <rect x={WA_PLOT_X} y={WA_PLOT_Y} width={WA_SIZE} height={WA_SIZE} rx={8} fill="none" className="stroke-foreground/10" />
-        <line
-          x1={WA_PLOT_X}
-          x2={WA_PLOT_X + WA_SIZE + WA_X_PAST}
-          y1={way(0)}
-          y2={way(0)}
-          className="stroke-foreground/25"
-        />
-        <line
-          x1={wax(0)}
-          x2={wax(0)}
-          y1={WA_PLOT_Y - WA_Y_PAST}
-          y2={WA_PLOT_Y + WA_SIZE}
-          className="stroke-foreground/25"
-        />
-        <text x={WA_PLOT_X + WA_SIZE + WA_X_PAST} y={way(0) + WA_NAME_GAP} dy="0.8em" textAnchor="end" className={TICK}>
-          x₁
-        </text>
-        <text x={wax(0) - WA_NAME_GAP} y={WA_PLOT_Y - WA_Y_PAST} dy="0.8em" textAnchor="end" className={TICK}>
-          x₂
-        </text>
-        <g clipPath={`url(#${clip})`}>
-          {/* each neuron's bend, where its weighted sum is 0 */}
-          {n !== null &&
-            Array.from({ length: n }, (_, k) => (
-              <path key={k} d={waLine(facing(k, n), WA_REACH)} strokeDasharray="3 4" className="stroke-foreground/35" />
-            ))}
-          {/* fading in when the activation function changes, and reshaping as the neurons do */}
-          <motion.path
-            key={n === null ? "line" : "bends"}
-            initial={{ opacity: 0, d: region }}
-            animate={{ opacity: 1, d: region }}
-            transition={{ opacity: FADE, d: { duration: 0.5, ease: EASE } }}
-            fillOpacity={0.14}
-            strokeWidth={2.5}
-            strokeLinejoin="round"
-            style={{ fill: color, stroke: color }}
+          {/* pointer hit area covering the main comfort plot */}
+          <rect
+            x={CF_LEFT}
+            y={CF_TOP}
+            width={CF_RIGHT - CF_LEFT}
+            height={CF_BOTTOM - CF_TOP}
+            fill="transparent"
+            className="cursor-crosshair"
+            onPointerMove={trackPointer}
+            onPointerDown={trackPointer}
+            onPointerLeave={() => setHoverX(null)}
           />
-        </g>
-        {INSIDE.map(([x, y], i) => (
-          <circle key={i} cx={wax(x)} cy={way(y)} r={WA_DOT} className="fill-foreground stroke-card" strokeWidth={1.5} />
-        ))}
-        {OUTSIDE.map(([x, y], i) => (
-          <circle key={i} cx={wax(x)} cy={way(y)} r={WA_DOT} strokeWidth={1.5} className="fill-card stroke-foreground" />
-        ))}
-        {wrong.map(([x, y], i) => (
-          <circle key={i} cx={wax(x)} cy={way(y)} r={WA_WRONG} fill="none" strokeDasharray="2 2" className="stroke-foreground" />
-        ))}
+        </svg>
 
-        {key(0, <circle cx={WA_SWATCH / 2} r={WA_DOT} className="fill-foreground" />, "a point inside the circle")}
-        {key(1, <circle cx={WA_SWATCH / 2} r={WA_DOT} strokeWidth={1.5} className="fill-card stroke-foreground" />, "a point outside it")}
-        {key(
-          2,
-          <line x2={WA_SWATCH} strokeDasharray="3 4" className="stroke-foreground/60" />,
-          "a bend: where a weighted sum is 0",
-          n !== null,
+        {hoverX !== null && hoverY !== null && hoverInfo && (
+          <div
+            role="tooltip"
+            style={
+              tooltipOnLeft
+                ? { right: `calc(${100 - hoverLeftPct}% + 12px)`, top: `${Math.max(2, Math.min(hoverTopPct - 4, 24))}%` }
+                : { left: `calc(${hoverLeftPct}% + 12px)`, top: `${Math.max(2, Math.min(hoverTopPct - 4, 24))}%` }
+            }
+            className="pointer-events-none absolute z-10 w-56 rounded-lg border bg-popover/95 px-3 py-2 text-xs text-popover-foreground shadow-md backdrop-blur-xs"
+          >
+            <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
+              <span className="text-muted-foreground">x = {fmt(hoverX)}°C</span>
+              <span style={{ color }}>sum = {fmt(hoverY)}</span>
+            </div>
+            <div className="mt-1 font-medium text-foreground">{hoverInfo.heading}</div>
+            <p className="mt-0.5 leading-snug text-muted-foreground">{hoverInfo.detail}</p>
+          </div>
         )}
-        {key(3, <line x2={WA_SWATCH} strokeWidth={2.5} style={{ stroke: color }} />, "the network's boundary")}
-        {key(
-          4,
-          <circle cx={WA_SWATCH / 2} r={WA_WRONG} fill="none" strokeDasharray="2 2" className="stroke-foreground" />,
-          "on the wrong side of it",
-        )}
-        <text x={WA_KEY_X} y={WA_SCORE_Y} className="fill-foreground font-mono text-[28px]">
-          {wrong.length}
-          <tspan className="fill-muted-foreground text-[12px]"> of {total} points on the wrong side</tspan>
-        </text>
-        <text x={WA_KEY_X} y={WA_SCORE_Y + 24} className="fill-muted-foreground font-mono text-[11px]">
-          {n === null ? "one straight line, however many outputs" : `${n} outputs, ${n} bends`}
-        </text>
-      </svg>
-      <Slider
-        value={neurons}
-        onChange={setNeurons}
-        label="outputs"
-        min={WA_NEURONS[0]}
-        max={WA_NEURONS[1]}
-        step={1}
-        format={(v) => String(v)}
-        color={ACT}
-      />
+      </div>
+      {controls}
     </Figure>
   )
 }
