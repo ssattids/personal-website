@@ -195,7 +195,10 @@ export function ActivationFunctionsNote() {
         <H3>One output makes one bend</H3>
         <Bullets
           items={[
-            "Each output of a linear layer is a straight line. ReLU turns the part below 0 into 0, so the line bends where the weighted sum crosses 0.",
+            <>
+              A linear layer on its own traces a straight line, <M>{"wx + b"}</M>. ReLU flattens the negative half to 0,
+              putting a bend where the line crosses the x-axis.
+            </>,
             "The weight sets how steep the line is, and which way it faces. The bias slides the bend left or right.",
           ]}
         />
@@ -1066,17 +1069,20 @@ function LayerWiring() {
   )
 }
 
-// ---- why: two inputs through two layers of weights, W⁽¹⁾ then W⁽²⁾, with no activation function between them, worked
-// out a line at a time: it comes out as a weight times x₁ plus a weight times x₂, the same as one layer ----
+// ---- why: two inputs through two linear layers, W⁽¹⁾, b⁽¹⁾ then W⁽²⁾, b⁽²⁾, with no activation function between them,
+// worked out a line at a time: it comes out as weights times x₁ and x₂ plus one bias, the same as one layer ----
 
-// a layer's weights are a matrix, a row for each neuron and a column for each input: W^{(1)}_{j,i} is layer 1's weight
-// from input i into neuron j. Everything is numbered from 1, as the inputs are
+// a layer's weights are a matrix, a row for each output and a column for each input: W^{(1)}_{j,i} is layer 1's weight
+// from input i into output j, and b^{(1)}_{j} its bias. Everything is numbered from 1, as the inputs are
 const lcWeight = (layer: number, j: number, i: number) => `W^{(${layer})}_{${j},${i}}`
+const lcBias = (layer: number, j?: number) => (j === undefined ? `b^{(${layer})}` : `b^{(${layer})}_{${j}}`)
 const lcInput = (i: number) => `x_{${i}}`
 const lcHidden = (j: number) => `h_{${j}}`
+const lcConst = (n: number) => `C_{${n}}`
 const LC_INPUTS = [1, 2]
-const LC_NEURONS = [1, 2] // layer 1's; layer 2 has one, which gives y
-// the one layer the two come to: a weight for each input, each made of both layers' weights, in their colours
+const LC_NEURONS = [1, 2] // layer 1's outputs; layer 2 has one, which gives y
+// the one layer the two come to: a weight for each input and one bias, each made of both layers' parameters, in their
+// colours
 type Part = [text: string, color?: string]
 const LC_MERGED = LC_INPUTS.map((i) =>
   LC_NEURONS.flatMap((j): Part[] => [
@@ -1085,12 +1091,23 @@ const LC_MERGED = LC_INPUTS.map((i) =>
     [lcWeight(1, j, i), WEIGHT],
   ]),
 )
+const LC_MERGED_BIAS: Part[] = [
+  ...LC_NEURONS.flatMap((j): Part[] => [
+    ...(j > 1 ? [[" + "] as Part] : []),
+    [lcWeight(2, 1, j), WEIGHT_2],
+    [lcBias(1, j), WEIGHT],
+  ]),
+  [" + "],
+  [lcBias(2), WEIGHT_2],
+]
 
-// it opens on the two layers. A step writes each line of the equation: each of layer 1's neurons, then layer 2, then
-// each h swapped for what it is, then that multiplied out. Last the two layers merge into one
+// it opens on the two layers. A step writes each line of the equation: each of layer 1's rows, then layer 2, then
+// each h swapped for what it is, then that multiplied out. Then the two layers merge into one, and finally the three
+// bracketed terms simplify to constants C₁, C₂ and C₃
 const SUBSTITUTING = 7 // beats
-const EXPANDING = 8 // beats
+const EXPANDING = 9 // beats
 const MERGING = 7 // beats
+const SIMPLIFYING = 8 // beats
 const LC_CLOCK = beatClock([
   OPENING,
   ...LC_NEURONS.map(() => NEURON_WORKING),
@@ -1098,30 +1115,35 @@ const LC_CLOCK = beatClock([
   SUBSTITUTING,
   EXPANDING,
   MERGING,
+  SIMPLIFYING,
 ])
 const LC_LAYER2 = LC_NEURONS.length + 1 // the step working out layer 2
 const LC_MERGE = LC_LAYER2 + 3 // and merging the layers
+const LC_CONSTANTS = LC_MERGE + 1 // and rewriting the bracketed terms as constants C₁, C₂, C₃
 const LC_CAPTIONS = [
-  "two layers, with no activation function between them",
-  "layer 1, first row: its weights times the inputs, added up",
-  "layer 1, second row: the same, with its own weights",
-  "layer 2: its weights times h₁ and h₂, added up",
+  "two linear layers, with no activation function between them",
+  "layer 1, first row: its weights times the inputs, plus its bias",
+  "layer 1, second row: the same, with its own weights and bias",
+  "layer 2: its weights times h₁ and h₂, plus its bias",
   "swap in what h₁ and h₂ are",
-  "multiply out the brackets, and gather the x₁ terms and the x₂ terms",
-  "so the two layers are one layer: a weight times x₁ plus a weight times x₂",
+  "multiply out and gather the x₁ terms, the x₂ terms, and the constants",
+  "so two layers merge into one: weights times x₁ and x₂, plus one bias",
+  "so the whole thing is just C₁x₁ + C₂x₂ + C₃: one linear layer",
 ]
-// over the figure, what it comes to, written as the note's formula is. C's note is wider than C, so it hangs out either
-// side rather than pushing x away
-const LC_FORMULA = `\\text{2 layers without activation} \\;=\\; \\underbrace{C}_{\\mathclap{${texNote("a constant")}}} x`
+// over the figure, what it comes to, written as the note's formula is. Each constant's note is wider than its letter,
+// so it hangs out either side rather than pushing the rest away
+const LC_FORMULA = `\\text{2 layers without activation} \\;=\\; \\underbrace{C}_{\\mathclap{${texNote("a constant")}}} x \\;+\\; \\underbrace{d}_{\\mathclap{${texNote("a constant")}}}`
 const LC_SLIDE_AT = 0.5 // seconds into the merging step that the layers start to slide together and fade
 const LC_MERGED_AT = 1.1 // and that the one layer they become shows
 const LC_SLIDE = 24 // how far each layer slides in towards the middle as it goes
+const LC_CONST_NOTE_AT = 2.5 // seconds into the final step, after C₃ lands, that the constants callout rises in
 
 // viewBox units, with the layer figure's cells and text: each part named over it, left to right: the inputs x, layer 1's
-// weights W⁽¹⁾, a row for each neuron, what they give h, layer 2's weights W⁽²⁾, one row, and the output y, each joined
-// to the next by lines. Under them the equation, a line for each step, its = signs one under the other
+// weights W⁽¹⁾ (with its biases b⁽¹⁾ under them), what they give h, layer 2's weights W⁽²⁾ (with its bias b⁽²⁾ under
+// them), and the output y, each joined to the next by lines. Under them the equation, a line for each step, its = signs
+// one under the other
 const LC_W = 640
-const LC_H = 252
+const LC_H = 416
 const LC_NAME_Y = 16 // the middle of the parts' names
 const LC_TEXT = 11 // the size of the names, and of the text in the cells
 const LC_TOP = 34 // the top of the first row of cells; the second is MM_ROW under it
@@ -1134,25 +1156,40 @@ const LC_W1_X = LC_X_X + MM_CELL_W + LC_CROSS // layer 1's weights'
 const LC_H_X = LC_W1_X + LC_ROW_W + LC_ARROW // what they give
 const LC_W2_X = LC_H_X + MM_CELL_W + LC_CROSS // layer 2's weights'
 const LC_Y_X = LC_W2_X + LC_ROW_W + LC_ARROW // and the output's
+const LC_B1_X = LC_W1_X + (LC_ROW_W - MM_CELL_W) / 2 // layer 1's biases, centred under its weights
+const LC_B2_X = LC_W2_X + (LC_ROW_W - MM_CELL_W) / 2 // and layer 2's bias, centred under its weights
+const LC_PLUS_Y = 104 // the + between each layer's weights and its bias under them
+const LC_B_NAME_Y = 122 // the biases' names
+const LC_B_TOP = 136 // the top of the bias cells; layer 1's second bias is MM_ROW below
 const LC_MERGED_W = 112 // a weight of the one layer the two merge into, wide enough for its sum
 const LC_MERGED_PITCH = LC_MERGED_W + MM_PITCH - MM_CELL_W
 const LC_MERGED_ROW = LC_MERGED_PITCH + LC_MERGED_W
 const LC_MERGED_X = (LC_W - LC_MERGED_ROW) / 2
+const LC_MERGED_B_W = 158 // the merged layer's bias cell, wide enough for its sum
+const LC_MERGED_B_X = (LC_W - LC_MERGED_B_W) / 2
 const LC_LINE_GAP = 6 // between a line and the cells at its ends
-const LC_EQ_TOP = 112 // the equation's first line; the rest follow LC_EQ_STEP under it
+const LC_EQ_TOP = 216 // the equation's first line; the rest follow LC_EQ_STEP under it
 const LC_EQ_STEP = 24
 const LC_EQ_DIM = 0.45 // the lines already written fade to this while the next is written
-const LC_CAPTION = 240
+const LC_BRACKET_TOP = 348 // the callout under C₁, C₂, C₃ on the last line
+const LC_BRACKET_MID = 356
+const LC_BRACKET_BOT = 363
+const LC_CONST_LABEL_Y = 374
+const LC_CAPTION = 404
 
 const lcRow = (j: number) => LC_TOP + (j - 1) * MM_ROW + MM_CELL_H / 2 // the middle of row j
+const lcBiasRow = (j: number) => LC_B_TOP + (j - 1) * MM_ROW + MM_CELL_H / 2 // the middle of bias row j
 const LC_MIDDLE = (lcRow(1) + lcRow(LC_NEURONS.length)) / 2
 const lcColumn = (left: number, i: number) => left + (i - 1) * MM_PITCH + MM_CELL_W / 2 // the middle of a row's cell i
 const lcX = (i: number): Spot => ({ x: LC_X_X + MM_CELL_W / 2, y: lcRow(i) })
 const lcW1 = (j: number, i: number): Spot => ({ x: lcColumn(LC_W1_X, i), y: lcRow(j) })
+const lcB1 = (j: number): Spot => ({ x: LC_B1_X + MM_CELL_W / 2, y: lcBiasRow(j) })
 const lcH = (j: number): Spot => ({ x: LC_H_X + MM_CELL_W / 2, y: lcRow(j) })
 const lcW2 = (j: number): Spot => ({ x: lcColumn(LC_W2_X, j), y: LC_MIDDLE })
+const LC_B2: Spot = { x: LC_B2_X + MM_CELL_W / 2, y: LC_B_TOP + MM_CELL_H / 2 }
 const LC_Y: Spot = { x: LC_Y_X + MM_CELL_W / 2, y: LC_MIDDLE }
 const lcMerged = (i: number): Spot => ({ x: LC_MERGED_X + (i - 1) * LC_MERGED_PITCH + LC_MERGED_W / 2, y: LC_MIDDLE })
+const LC_MERGED_B: Spot = { x: LC_W / 2, y: LC_B_TOP + MM_CELL_H / 2 }
 // the names over the parts, each with its letter in its colour; the layers' names go as they merge, and the one layer
 // they become gets its own
 const LC_NAMES = [
@@ -1165,11 +1202,12 @@ const LC_NAMES = [
 
 const lcLineY = (k: number) => LC_EQ_TOP + k * LC_EQ_STEP
 // the equation, a line a step, each starting where its = sits at `col`:
-//   h₁ = W⁽¹⁾₁,₁x₁ + W⁽¹⁾₁,₂x₂, and h₂ the same: the weights fly down first, then the inputs, and h goes up to its cell
-//   y = W⁽²⁾₁,₁h₁ + W⁽²⁾₁,₂h₂, the same way
-//     = W⁽²⁾₁,₁(W⁽¹⁾₁,₁x₁ + W⁽¹⁾₁,₂x₂) + …: each h swapped for what it is, flown down from its own line all at once
-//     = (W⁽²⁾₁,₁W⁽¹⁾₁,₁ + W⁽²⁾₁,₂W⁽¹⁾₂,₁) x₁ + …: multiplied out, each weight flown down from the line above, a
-//       product at a time
+//   h₁ = W⁽¹⁾₁,₁x₁ + W⁽¹⁾₁,₂x₂ + b⁽¹⁾₁, and h₂ the same: the weights fly down first, then the inputs, then the bias,
+//     and h goes up to its cell
+//   y = W⁽²⁾₁,₁h₁ + W⁽²⁾₁,₂h₂ + b⁽²⁾, the same way
+//     = W⁽²⁾₁,₁(W⁽¹⁾₁,₁x₁ + W⁽¹⁾₁,₂x₂ + b⁽¹⁾₁) + … + b⁽²⁾: each h swapped for what it is, flown down all at once
+//     = (W⁽²⁾₁,₁W⁽¹⁾₁,₁ + W⁽²⁾₁,₂W⁽¹⁾₂,₁) x₁ + … + (W⁽²⁾₁,₁b⁽¹⁾₁ + W⁽²⁾₁,₂b⁽¹⁾₂ + b⁽²⁾): multiplied out, each weight
+//       and bias flown down from the line above, a product at a time
 function lcEquation(col: number) {
   const lines: Piece[][] = []
   const starts: number[] = [] // where each line starts
@@ -1196,6 +1234,8 @@ function lcEquation(col: number) {
         { text: lcWeight(1, j, i), from: lcW1(j, i), color: WEIGHT, rank: i },
         { text: lcInput(i), from: lcX(i), rank: LC_INPUTS.length + i },
       ]),
+      " + ",
+      { text: lcBias(1, j), from: lcB1(j), color: WEIGHT, rank: 2 * LC_INPUTS.length + 1 },
     ])
   add([
     { text: "y", to: LC_Y, color: OUTPUT },
@@ -1205,6 +1245,8 @@ function lcEquation(col: number) {
       { text: lcWeight(2, 1, j), from: lcW2(j), color: WEIGHT_2, rank: j },
       { text: lcHidden(j), from: lcH(j), color: SUM, rank: LC_NEURONS.length + j },
     ]),
+    " + ",
+    { text: lcBias(2), from: LC_B2, color: WEIGHT_2, rank: 2 * LC_NEURONS.length + 1 },
   ])
   const layer2 = lines.length - 1
   add([
@@ -1216,8 +1258,11 @@ function lcEquation(col: number) {
       ...copied(j - 1, 2 * j + 1),
       ")",
     ]),
+    " + ",
+    { text: lcBias(2), from: at(layer2, lcBias(2)), color: WEIGHT_2, rank: 2 * LC_NEURONS.length + 2 },
   ])
   const swapped = lines.length - 1
+  const biasRank = 3 * (LC_INPUTS.length + 1)
   add([
     " = ",
     ...LC_INPUTS.flatMap((i): Piece[] => [
@@ -1231,6 +1276,34 @@ function lcEquation(col: number) {
       ") ",
       { text: lcInput(i), from: at(swapped, lcInput(i)), rank: 3 * i + 3 },
     ]),
+    " + ",
+    "(",
+    ...LC_NEURONS.flatMap((j): Piece[] => [
+      ...(j > 1 ? [" + "] : []),
+      { text: lcWeight(2, 1, j), from: at(swapped, lcWeight(2, 1, j)), color: WEIGHT_2, rank: biasRank + j },
+      { text: lcBias(1, j), from: at(swapped, lcBias(1, j)), color: WEIGHT, rank: biasRank + j },
+    ]),
+    " + ",
+    { text: lcBias(2), from: at(swapped, lcBias(2)), color: WEIGHT_2, rank: biasRank + LC_NEURONS.length + 1 },
+    ")",
+  ])
+  const expanded = lines.length - 1
+  const factorSpot = (n: number): Spot => {
+    const pieces = lines[expanded]
+    const { lefts } = lineLayout(pieces, starts[expanded], true)
+    const opens = pieces.flatMap((p, i) => (p === "(" ? [i] : []))
+    const closes = pieces.flatMap((p, i) => (p === ") " || p === ")" ? [i] : []))
+    return { x: (lefts[opens[n]] + lefts[closes[n]] + CALC_CHAR) / 2, y: lcLineY(expanded) }
+  }
+  add([
+    " = ",
+    { text: lcConst(1), from: factorSpot(0), color: WEIGHT, rank: 1 },
+    { text: lcInput(1), from: at(expanded, lcInput(1)), rank: 2 },
+    " + ",
+    { text: lcConst(2), from: factorSpot(1), color: WEIGHT, rank: 3 },
+    { text: lcInput(2), from: at(expanded, lcInput(2)), rank: 4 },
+    " + ",
+    { text: lcConst(3), from: factorSpot(2), color: WEIGHT, rank: 5 },
   ])
   return { lines, starts }
 }
@@ -1241,16 +1314,26 @@ const LC_EQ_COL = (() => {
   return (LC_W - Math.min(...starts) - Math.max(...ends)) / 2
 })()
 const LC_EQUATION = lcEquation(LC_EQ_COL)
-// on the last line, each bracket of weights in front of an input: one of the weights of the one layer
+const LC_EXPANDED = LC_EQUATION.lines.length - 2
+const LC_SIMPLIFIED = LC_EQUATION.lines.length - 1
+const lcLineStep = (k: number) => (k === LC_SIMPLIFIED ? LC_CONSTANTS : k + 1)
+// on the expanded line, each bracketed expression: the weights in front of each input, and the combined bias at the end
 const LC_FACTORS = (() => {
-  const k = LC_EQUATION.lines.length - 1
-  const pieces = LC_EQUATION.lines[k]
-  const { lefts } = lineLayout(pieces, LC_EQUATION.starts[k], true)
-  const closes = pieces.flatMap((p, i) => (p === ") " ? [i] : []))
+  const pieces = LC_EQUATION.lines[LC_EXPANDED]
+  const { lefts } = lineLayout(pieces, LC_EQUATION.starts[LC_EXPANDED], true)
+  const closes = pieces.flatMap((p, i) => (p === ") " || p === ")" ? [i] : []))
   return pieces
     .flatMap((p, i) => (p === "(" ? [i] : []))
-    .map((open, n) => ({ x: lefts[open], width: lefts[closes[n]] + CALC_CHAR - lefts[open], y: lcLineY(k) }))
+    .map((open, n) => ({ x: lefts[open], width: lefts[closes[n]] + CALC_CHAR - lefts[open], y: lcLineY(LC_EXPANDED) }))
 })()
+// on the last line, the horizontal middle of C₁, C₂ and C₃, so the callout bracket points straight at each
+const LC_CONST_XS = [1, 2, 3].map((n) => {
+  const pieces = LC_EQUATION.lines[LC_SIMPLIFIED]
+  const i = pieces.findIndex((p) => typeof p !== "string" && p.text === lcConst(n))
+  const { widths, lefts } = lineLayout(pieces, LC_EQUATION.starts[LC_SIMPLIFIED], true)
+  return lefts[i] + widths[i] / 2
+})
+const LC_CONST_MID = (LC_CONST_XS[0] + LC_CONST_XS[LC_CONST_XS.length - 1]) / 2
 
 // a cell holding a name rather than a number, in the colour of what it holds; or names in parts, each in its own
 // colour, on a plain cell. Under the colour it's solid, and a little bigger, so it covers the dashed outline of the cell
@@ -1301,14 +1384,14 @@ function Parts({ x, y, parts, size }: { x: number; y: number; parts: Part[]; siz
 }
 
 // a part's name, centred over it, with its letter in its colour
-function PartName({ x, name, letter, color }: { x: number; name: string; letter: string; color?: string }) {
+function PartName({ x, y = LC_NAME_Y, name, letter, color }: { x: number; y?: number; name: string; letter: string; color?: string }) {
   const words = `${name} `
   const wordsWidth = setText(words, LC_TEXT).width
   const left = x - (wordsWidth + setText(letter, LC_TEXT).width) / 2
   return (
     <g>
-      <MathText x={left} y={LC_NAME_Y} text={words} size={LC_TEXT} className="fill-muted-foreground" />
-      <MathText x={left + wordsWidth} y={LC_NAME_Y} text={letter} size={LC_TEXT} color={color} />
+      <MathText x={left} y={y} text={words} size={LC_TEXT} className="fill-muted-foreground" />
+      <MathText x={left + wordsWidth} y={y} text={letter} size={LC_TEXT} color={color} />
     </g>
   )
 }
@@ -1317,7 +1400,7 @@ function LinearCollapse() {
   const ref = useRef<SVGSVGElement>(null)
   const { cycle, tick, live, controls } = useBeatSteps(ref, LC_CLOCK)
   const now = (t: number) => live && tick === t
-  const merged = tick === LC_MERGE
+  const merged = tick >= LC_MERGE
   // the neuron of layer 1 being worked out, or 0, and the row its outlines wait on
   const neuron = LC_NEURONS.find((j) => now(j)) ?? 0
   const row = Math.max(neuron, 1)
@@ -1397,7 +1480,7 @@ function LinearCollapse() {
           </Landing>
         )}
 
-        {/* layer 1: every input into each neuron's row of weights, and each row on to what it gives */}
+        {/* layer 1: every input into each row of weights, its biases underneath, and each row on to what it gives */}
         <motion.g key={`w1-${cycle}`} {...going(LC_SLIDE)}>
           {LC_NEURONS.map((j) => (
             <g key={j}>
@@ -1408,8 +1491,13 @@ function LinearCollapse() {
               {LC_INPUTS.map((i) => (
                 <SymbolCell key={i} at={lcW1(j, i)} text={lcWeight(1, j, i)} color={WEIGHT} />
               ))}
+              <SymbolCell at={lcB1(j)} text={lcBias(1, j)} color={WEIGHT} />
             </g>
           ))}
+          <text x={lcB1(1).x} y={LC_PLUS_Y} dy="0.35em" textAnchor="middle" className="fill-muted-foreground font-mono text-[16px]">
+            +
+          </text>
+          <PartName x={lcB1(1).x} y={LC_B_NAME_Y} name="biases" letter="b^{(1)}" color={WEIGHT} />
         </motion.g>
         {/* what layer 1 gives, filled in as it's worked out */}
         <motion.g key={`h-${cycle}`} {...going(0)}>
@@ -1424,7 +1512,7 @@ function LinearCollapse() {
             </g>
           ))}
         </motion.g>
-        {/* layer 2: everything layer 1 gives into its one row of weights, and that on to the output */}
+        {/* layer 2: everything layer 1 gives into its one row of weights, its bias underneath, and that on to the output */}
         <motion.g key={`w2-${cycle}`} {...going(-LC_SLIDE)}>
           {LC_NEURONS.map((j) => (
             <g key={j}>{link(rightOf(lcH(j)), into(LC_W2_X, LC_MIDDLE), now(LC_LAYER2))}</g>
@@ -1433,6 +1521,11 @@ function LinearCollapse() {
           {LC_NEURONS.map((j) => (
             <SymbolCell key={j} at={lcW2(j)} text={lcWeight(2, 1, j)} color={WEIGHT_2} />
           ))}
+          <text x={LC_B2.x} y={LC_PLUS_Y} dy="0.35em" textAnchor="middle" className="fill-muted-foreground font-mono text-[16px]">
+            +
+          </text>
+          <PartName x={LC_B2.x} y={LC_B_NAME_Y} name="bias" letter="b^{(2)}" color={WEIGHT_2} />
+          <SymbolCell at={LC_B2} text={lcBias(2)} color={WEIGHT_2} />
         </motion.g>
 
         {/* the one layer the two merge into, between the inputs and the output */}
@@ -1450,34 +1543,83 @@ function LinearCollapse() {
             <SymbolCell key={i} at={lcMerged(i)} text={LC_MERGED[i - 1]} width={LC_MERGED_W} />
           ))}
           <MathText x={LC_W / 2} y={LC_NAME_Y} text="one layer" size={LC_TEXT} middle />
+          <text x={LC_W / 2} y={LC_PLUS_Y} dy="0.35em" textAnchor="middle" className="fill-muted-foreground font-mono text-[16px]">
+            +
+          </text>
+          <MathText x={LC_W / 2} y={LC_B_NAME_Y} text="one bias" size={LC_TEXT} middle className="fill-muted-foreground" />
+          <SymbolCell at={LC_MERGED_B} text={LC_MERGED_BIAS} width={LC_MERGED_B_W} />
         </motion.g>
 
         {/* the equation, a line at a time: the line being written comes in as its numbers fly down; the lines before it
             stay, faded while it's written */}
         {LC_EQUATION.lines.map((pieces, k) => {
-          if (tick < k + 1) return null
-          const writing = now(k + 1)
+          const step = lcLineStep(k)
+          if (tick < step) return null
+          const writing = now(step)
           const line = { x: LC_EQUATION.starts[k], y: lcLineY(k), pieces, start: true }
+          const dim = live && !writing && (tick < LC_MERGE || (tick === LC_CONSTANTS && k < LC_EXPANDED))
           return (
-            <g
-              key={k}
-              style={{ opacity: live && !writing && tick < LC_MERGE ? LC_EQ_DIM : 1 }}
-              className="transition-opacity duration-300"
-            >
+            <g key={k} style={{ opacity: dim ? LC_EQ_DIM : 1 }} className="transition-opacity duration-300">
               {writing ? <Calc key={`calc-${cycle}`} {...line} /> : <CalcLine {...line} />}
             </g>
           )
         })}
 
-        {/* what each step uses: a row of layer 1's weights, the inputs and what they give; layer 2's weights, what they
-            take and the output; or the one layer's weights, and what each is on the last line */}
+        {/* under the last line, a bracket pointing to C₁, C₂ and C₃, labelling them as constants */}
+        {tick >= LC_CONSTANTS && (
+          <motion.g
+            key={`const-note-${cycle}`}
+            initial={now(LC_CONSTANTS) ? { opacity: 0, y: RISE } : false}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ ...FADE, delay: now(LC_CONSTANTS) ? LC_CONST_NOTE_AT : 0 }}
+          >
+            {LC_CONST_XS.map((x, i) => (
+              <line key={i} x1={x} x2={x} y1={LC_BRACKET_TOP} y2={LC_BRACKET_MID} stroke={WEIGHT} strokeOpacity={0.75} strokeWidth={1.25} />
+            ))}
+            <line
+              x1={LC_CONST_XS[0]}
+              x2={LC_CONST_XS[LC_CONST_XS.length - 1]}
+              y1={LC_BRACKET_MID}
+              y2={LC_BRACKET_MID}
+              stroke={WEIGHT}
+              strokeOpacity={0.75}
+              strokeWidth={1.25}
+            />
+            <line
+              x1={LC_CONST_MID}
+              x2={LC_CONST_MID}
+              y1={LC_BRACKET_MID}
+              y2={LC_BRACKET_BOT}
+              stroke={WEIGHT}
+              strokeOpacity={0.75}
+              strokeWidth={1.25}
+            />
+            <text
+              x={LC_CONST_MID}
+              y={LC_CONST_LABEL_Y}
+              dy="0.35em"
+              textAnchor="middle"
+              fill={WEIGHT}
+              className="font-mono text-[11px]"
+            >
+              These are just constants
+            </text>
+          </motion.g>
+        )}
+
+        {/* what each step uses: a row of layer 1's weights, the inputs, its bias and what they give; layer 2's weights,
+            what they take, its bias and the output; or the one layer's weights and bias, and what each is on the last
+            line */}
         {ring(LC_W1_X, cellTop(lcRow(row)), LC_ROW_W, MM_CELL_H, neuron > 0, WEIGHT)}
         {ring(LC_X_X, LC_TOP, MM_CELL_W, column, neuron > 0)}
+        {ring(LC_B1_X, cellTop(lcBiasRow(row)), MM_CELL_W, MM_CELL_H, neuron > 0, WEIGHT)}
         {ring(LC_H_X, cellTop(lcRow(row)), MM_CELL_W, MM_CELL_H, neuron > 0, SUM)}
         {ring(LC_H_X, LC_TOP, MM_CELL_W, column, now(LC_LAYER2), SUM)}
         {ring(LC_W2_X, cellTop(LC_MIDDLE), LC_ROW_W, MM_CELL_H, now(LC_LAYER2), WEIGHT_2)}
+        {ring(LC_B2_X, LC_B_TOP, MM_CELL_W, MM_CELL_H, now(LC_LAYER2), WEIGHT_2)}
         {ring(LC_Y_X, cellTop(LC_MIDDLE), MM_CELL_W, MM_CELL_H, now(LC_LAYER2), OUTPUT)}
         {ring(LC_MERGED_X, cellTop(LC_MIDDLE), LC_MERGED_ROW, MM_CELL_H, now(LC_MERGE), undefined, LC_MERGED_AT)}
+        {ring(LC_MERGED_B_X, LC_B_TOP, LC_MERGED_B_W, MM_CELL_H, now(LC_MERGE), undefined, LC_MERGED_AT)}
         {LC_FACTORS.map(({ x, width, y }, n) => (
           <g key={n}>
             {ring(x, y - RING_H / 2 + MM_RING, width, RING_H - 2 * MM_RING, now(LC_MERGE), undefined, LC_MERGED_AT)}
@@ -1637,18 +1779,19 @@ function BestLine() {
 
 // ---- how: one neuron's weighted sum, bent by ReLU where it crosses 0 ----
 
-// viewBox units: x across, the weighted sum and the activation up. Each axis runs a little past the plot and is named
-// at that end, where nothing plotted reaches
+// viewBox units: x across, the weighted sum and the activation up, with the same distance per unit on both axes. Each
+// axis runs a little past the plot and is named at that end, where nothing plotted reaches
 const BD_START: Layer = { w: 2, b: 1 } // it opens on 2x + 1, which bends at x = −0.5
 const BD_W = 640
-const BD_H = 272
-const BD_LEFT = 44
-const BD_RIGHT = 572
-const BD_TOP = 22
-const BD_BOTTOM = 240
-const BD_X: [number, number] = [-3, 3]
+const BD_UNIT = 36 // viewBox units per step of 1 on both x and y
+const BD_X: [number, number] = [-7, 7]
 const BD_Y: [number, number] = [-3, 5]
-const BD_X_TICKS = [-3, -2, -1, 0, 1, 2, 3]
+const BD_LEFT = 56
+const BD_RIGHT = BD_LEFT + (BD_X[1] - BD_X[0]) * BD_UNIT
+const BD_TOP = 22
+const BD_BOTTOM = BD_TOP + (BD_Y[1] - BD_Y[0]) * BD_UNIT
+const BD_H = BD_BOTTOM + 32
+const BD_X_TICKS = [-6, -4, -2, 0, 2, 4, 6]
 const BD_Y_TICKS = [-2, 0, 2, 4]
 const BD_TICK_GAP = 8
 // how far the x axis runs past the plot's right edge, to hold its name under that end, clear of the bend's name
@@ -1717,9 +1860,12 @@ function OneBend() {
           </g>
         ))}
         {BD_X_TICKS.map((x) => (
-          <text key={x} x={bdx(x)} y={BD_BOTTOM + BD_TICK_GAP} dy="0.8em" textAnchor="middle" className={TICK}>
-            {fmt(x)}
-          </text>
+          <g key={x}>
+            {x !== 0 && <line x1={bdx(x)} x2={bdx(x)} y1={BD_TOP} y2={BD_BOTTOM} className="stroke-foreground/5" />}
+            <text x={bdx(x)} y={BD_BOTTOM + BD_TICK_GAP} dy="0.8em" textAnchor="middle" className={TICK}>
+              {fmt(x)}
+            </text>
+          </g>
         ))}
         <line x1={bdx(0)} x2={bdx(0)} y1={BD_TOP - BD_Y_PAST} y2={BD_BOTTOM} className="stroke-foreground/25" />
         <text x={BD_RIGHT + BD_X_PAST} y={bdy(0) + BD_NAME_GAP} dy="0.8em" textAnchor="end" className={TICK}>
