@@ -70,7 +70,7 @@ export function ActivationFunctionsNote() {
         <H2>Background</H2>
         <Bullets
           items={[
-            "A neural network passes numbers through layers of neurons. Each neuron multiplies its inputs by weights, adds them up with a bias, and passes the total through an activation function.",
+            "A neural network passes numbers through a stack of layers. Each linear layer multiplies its inputs by weights, adds a bias, and passes the result through an activation function.",
             "The activation function is a small, fixed function. The most common one, ReLU, keeps positive numbers and turns negative ones into 0.",
             <>
               Without it, a network can only learn straight lines, however many layers it has. The activation function
@@ -86,11 +86,11 @@ export function ActivationFunctionsNote() {
         <Bullets
           items={[
             <>
-              Every neuron works in two steps:
+              A layer works in two steps:
               <SubBullets
                 items={[
-                  "First, the weighted sum: multiply each input by its weight, add them up, and add the bias.",
-                  "Then the activation function: it takes that one number and gives back one number, the neuron's activation. That's what the neuron hands on to the next layer.",
+                  "First, the linear layer: multiply the inputs by a matrix of weights and add a vector of biases to get the weighted sums.",
+                  "Then the activation function: it takes each number on its own and gives back one number, its activation. That's what the layer hands on to the next layer.",
                 ]}
               />
             </>,
@@ -100,39 +100,38 @@ export function ActivationFunctionsNote() {
         <Components
           items={[
             <>
-              <M>{"x_1, x_2"}</M> = the inputs: numbers from the data, or from the layer before
+              <M>{"x"}</M> = the inputs: numbers from the data, or from the layer before
             </>,
             <>
-              <M>{"w_1, w_2"}</M> = the weights, one for each input, learned in training
+              <M>{"W"}</M> = the weights, a matrix with one row per output, learned in training
             </>,
             <>
-              <M>{"b"}</M> = the bias, learned too
+              <M>{"b"}</M> = the biases, one per output, learned too
             </>,
             <>
-              <M>{"z"}</M> = the weighted sum: on its own, only ever a straight line
+              <M>{"z"}</M> = the weighted sums from the linear layer: on their own, only ever straight lines
             </>,
             <>
-              <M>{"f"}</M> = the activation function, the same fixed function for every neuron in a layer: ReLU,
-              sigmoid, tanh and so on
+              <M>{"f"}</M> = the activation function, applied to every output of the layer: ReLU, sigmoid, tanh and so
+              on
             </>,
             <>
-              <M>{"a"}</M> = the activation, the number the neuron hands on to the next layer
+              <M>{"a"}</M> = the activations, the numbers the layer hands on to the next layer
             </>,
           ]}
         />
-        <NeuronSteps />
         <Bullets
           items={[
-            "A layer does this for all its neurons at once: their weights stack into a matrix, one row per neuron. Here the biases are left out, to keep the focus on ReLU.",
+            "A linear layer computes all of its outputs at once: each output has a row of weights in W and a bias in b.",
           ]}
         />
         <LayerMatrix />
         <Bullets
           items={[
             <>
-              A layer runs every neuron's weighted sum through the same activation function, each one on its own: one
-              number in, one number out.
-              <SubBullets items={["It never mixes neurons together. Only the weights do that."]} />
+              The activation function runs on every output of the linear layer independently: one number in, one number
+              out.
+              <SubBullets items={["It never mixes outputs together. Only the linear layer's weights do that."]} />
             </>,
           ]}
         />
@@ -144,33 +143,38 @@ export function ActivationFunctionsNote() {
         <H3>Real data isn't a straight line</H3>
         <Bullets
           items={[
-            'A straight line can only say "more is always better", or "more is always worse".',
-            "Most things don't work like that. A room feels best at around 22°C, and worse when it's colder or hotter.",
+            <>
+            A straight line can only say "more is always better", or "more is always worse".',
+            <SubBullets
+              items={[
+                "Most things don't work like that. A room feels best at around 22°C, and worse when it's colder or hotter."
+              ]}
+            />
+            </>
           ]}
         />
         <BestLine />
         <H3>Without an activation, we can only learn linear decision boundaries</H3>
         <Bullets
           items={[
-            "Without an activation function, a layer only multiplies and adds. Two layers in a row still only multiply and add, so they can be merged into one layer.",
+            "Without an activation function, a linear layer only multiplies and adds. Two linear layers in a row still only multiply and add, so they can be merged into one layer.",
             <>
-              Stack 100 layers, and the network can still do no more than one layer: draw a straight line.
+              Stack 100 linear layers, and the network can still do no more than one layer: draw a straight line.
               <div className="mt-3">
                 <Accordion title="Learn more">
                   <SubBullets
                     items={[
                       <>
-                        With many neurons, a layer's weights are a matrix <M>{"W"}</M>, and its biases a vector{" "}
-                        <M>{"b"}</M>.
+                        A linear layer's weights are a matrix <M>{"W"}</M>, and its biases a vector <M>{"b"}</M>.
                       </>,
                       <>
-                        Two layers with no activation function between them give{" "}
+                        Two linear layers with no activation function between them give{" "}
                         <M>{"W^{(2)}(W^{(1)} x + b^{(1)}) + b^{(2)}"}</M>.
                         <SubBullets
                           items={[
                             <>
                               That's <M>{"(W^{(2)} W^{(1)})\\,x + (W^{(2)} b^{(1)} + b^{(2)})"}</M>: one matrix of
-                              weights and one vector of biases, so one layer.
+                              weights and one vector of biases, so one linear layer.
                             </>,
                             "The same goes for any number of layers: they all merge into one.",
                           ]}
@@ -188,10 +192,10 @@ export function ActivationFunctionsNote() {
 
       <Section>
         <H2>How it adds non-linearity</H2>
-        <H3>One neuron makes one bend</H3>
+        <H3>One output makes one bend</H3>
         <Bullets
           items={[
-            "A neuron's weighted sum is a straight line. ReLU turns the part below 0 into 0, so the line bends where the weighted sum crosses 0.",
+            "Each output of a linear layer is a straight line. ReLU turns the part below 0 into 0, so the line bends where the weighted sum crosses 0.",
             "The weight sets how steep the line is, and which way it faces. The bias slides the bend left or right.",
           ]}
         />
@@ -199,39 +203,41 @@ export function ActivationFunctionsNote() {
         <Bullets
           items={[
             <>
-              Put ReLU after a layer like <M>{"2x + 1"}</M>, and it bends at <M>{"x = -0.5"}</M>. The next layer can
-              stretch and shift that bent line, but it can't straighten it, so the two layers no longer merge into
+              Put ReLU after a linear layer like <M>{"2x + 1"}</M>, and it bends at <M>{"x = -0.5"}</M>. The next layer
+              can stretch and shift that bent line, but it can't straighten it, so the two layers no longer merge into
               one.
             </>,
           ]}
         />
-        <H3>Many neurons add up to a curve</H3>
+        <H3>Many bends add up to a curve</H3>
         <Bullets
           items={[
-            "The next layer multiplies each neuron's bent line by a weight, and adds them up.",
-            "Each neuron puts its bend where its bias says. With enough neurons, the bends can follow any curve.",
+            "A layer with multiple outputs produces multiple bent lines. The next linear layer multiplies each one by a weight, and adds them up.",
+            "Each output puts its bend where its bias says. With a wide enough layer, the bends can follow any curve.",
             <>
-              Without the activation function, the same neurons are straight lines, and straight lines only ever add up
-              to a straight line.
+              Without the activation function, the same layer only produces straight lines, and straight lines only ever
+              add up to a straight line.
               <div className="mt-3">
                 <Accordion title="Learn more">
                   <SubBullets
                     items={[
                       <>
-                        With enough neurons, a single layer of them can get as close as you like to any smooth curve.
+                        With a wide enough linear layer, a single layer followed by an activation function can get as
+                        close as you like to any smooth curve.
                         <SubBullets
                           items={[
                             "This is the universal approximation theorem.",
-                            "It doesn't say how many neurons that takes. For a wiggly curve, it can be a lot.",
+                            "It doesn't say how wide that layer has to be. For a wiggly curve, it can be very wide.",
                           ]}
                         />
                       </>,
                       <>
-                        Deep networks can need far fewer, because each layer bends the bends of the layer before.
+                        Deep networks can need far fewer parameters, because each layer bends the bends of the layer
+                        before.
                         <SubBullets
                           items={[
-                            "A layer of ReLU neurons can fold its input over, so the next layer's bends repeat on every fold.",
-                            "So the number of bends can multiply with every layer, while more neurons in one layer only add to it.",
+                            "A linear layer with ReLU can fold its input over, so the next layer's bends repeat on every fold.",
+                            "So the number of bends can multiply with every layer, while making a single layer wider only adds to them.",
                           ]}
                         />
                       </>,
@@ -246,8 +252,8 @@ export function ActivationFunctionsNote() {
         <H3>With two inputs, the bends wrap around the data</H3>
         <Bullets
           items={[
-            "With two inputs, a neuron's weighted sum is 0 along a straight line across the plane. That's where ReLU bends it.",
-            "The network's boundary, where it switches from inside to outside, is made of straight pieces that turn at those lines. The more neurons, the more turns, until the boundary is close to a circle.",
+            "With two inputs, each output of a linear layer is 0 along a straight line across the plane. That's where ReLU bends it.",
+            "The network's boundary, where it switches from inside to outside, is made of straight pieces that turn at those lines. The wider the layer, the more turns, until the boundary is close to a circle.",
             "Without an activation function, the boundary is one straight line, and no straight line can wrap around the points in the middle.",
           ]}
         />
@@ -265,7 +271,7 @@ export function ActivationFunctionsNote() {
             </>,
             <>
               <strong className="text-foreground">Leaky ReLU</strong>: a small slope below 0 instead of flat, often
-              0.01, so a neuron never goes completely flat. The figure uses 0.1, so the slope is easy to see.
+              0.01, so negative values never go completely flat. The figure uses 0.1, so the slope is easy to see.
             </>,
             <>
               <strong className="text-foreground">GELU</strong> and <strong className="text-foreground">SiLU</strong>:
@@ -300,8 +306,8 @@ export function ActivationFunctionsNote() {
           <Accordion title="Is the activation function learned?">
             <SubBullets
               items={[
-                "No, it's fixed, and usually the same for every neuron in a layer.",
-                "The weights and biases are learned, and they decide where each neuron's bend goes and how steep it is.",
+                "No, it's fixed, and usually the same across the whole layer.",
+                "The linear layer's weights and biases are learned, and they decide where each bend goes and how steep it is.",
               ]}
             />
           </Accordion>
@@ -341,11 +347,13 @@ export function ActivationFunctionsNote() {
   )
 }
 
-// the activation function's note is wider than f, so it hangs out either side rather than pushing the bracket away
+// the activation function's note is wider than f, so it hangs out either side rather than pushing the bracket away.
+// The weighted sums' note goes on two lines, so it's no wider than Wx + b and leaves the brackets where they are; its
+// second line has no tall letters, so an invisible d holds it as far down as "function" sits under "activation"
 const FORMULA = [
-  `\\underbrace{${texColor(ACT, "a")}}_{${texNote("activation")}} \\;=\\;`,
+  `\\underbrace{${texColor(ACT, "a")}}_{${texNote("activations")}} \\;=\\;`,
   `\\underbrace{${texColor(ACT, "f")}}_{\\mathclap{${texNote("activation\nfunction")}}}`,
-  `\\big(\\underbrace{${texColor(WEIGHT, "w_1")} x_1 + ${texColor(WEIGHT, "w_2")} x_2 + ${texColor(WEIGHT, "b")}}_{${texNote("weighted sum, z")}}\\big)`,
+  `\\big(\\underbrace{${texColor(WEIGHT, "W")} x + ${texColor(WEIGHT, "b")}}_{${texNote("weighted\n\\vphantom{d}sums, z")}}\\big)`,
 ].join(" ")
 
 // the suggestion under an interactive figure: what to do, and what the reader will see
@@ -617,267 +625,30 @@ function Landing({ landing, terms, children }: { landing: boolean; terms: number
   )
 }
 
-// ---- what it is: one neuron's weighted sum, then ReLU, worked through step by step ----
+// ---- what it is: a layer of two neurons as one matrix multiplication plus biases, then ReLU on each weighted sum ----
 
-const NEURON_INPUTS = [2, 3]
-const NEURON_WEIGHTS = [0.5, -1]
-const NEURON_BIAS = 0.5
-const NEURON_PRODUCTS = NEURON_INPUTS.map((x, i) => x * NEURON_WEIGHTS[i]) // 1 and −3
-const NEURON_SUM = NEURON_PRODUCTS.reduce((sum, p) => sum + p, NEURON_BIAS) // −1.5
-const NEURON_ACT = relu(NEURON_SUM) // 0
-
-// it opens on the inputs, weights and bias; then a step multiplies each input by its weight, one adds them up with the
-// bias, and one runs the weighted sum through ReLU
-const NE_CLOCK = beatClock([OPENING, CALCULATING, CALCULATING, CALCULATING, CALCULATING])
-const NE_CAPTIONS = [
-  "a neuron with two inputs: each input has a weight, and the neuron has a bias",
-  "multiply the first input by its weight",
-  "then the second input by its weight",
-  "add them up with the bias: that's the weighted sum",
-  "ReLU turns the negative weighted sum into 0: that's the activation",
-]
-
-// viewBox units: the calculation along the top; under it the inputs on the left, wired to the Σ that adds them up, then
-// the activation function's box, and the activation heading off to the next layer
-const NE_W = 640
-const NE_H = 286
-const NE_CALC_Y = 22 // the calculation's middle
-const NE_IN_X = 84 // the inputs' middles
-const NE_IN_Y = [88, 188]
-const NE_NODE_R = 17
-const NE_SYMBOL_GAP = 8 // between a symbol, x₁ or w₁, and the circle or number it names
-const NE_SUM_X = 284 // the Σ, level between the inputs
-const NE_SUM_Y = 138
-const NE_SUM_R = 21
-const NE_WEIGHT_AT = 0.4 // how far along its wire, from the input, a weight sits
-const NE_PRODUCT_AT = 0.82 // and the product it gives
-const NE_OFF_WIRE = 14 // how far over its wire, or under it, a weight or a product sits
-const NE_BIAS_FROM = 214 // the bias's wire runs up from here into the Σ, with the bias under it
-const NE_BIAS_Y = 228
-const NE_BOX_X = 414 // the activation function's box: its left edge
-const NE_BOX_W = 84
-const NE_BOX_H = 58
-const NE_BOX_PAD = 10 // between the box's edges and the small plot of ReLU inside it
-const NE_PLOT_Z = 2 // the small plot runs from z = −NE_PLOT_Z to NE_PLOT_Z
-const NE_PLOT_FLOOR = 0.4 // and from a = −NE_PLOT_FLOOR up to NE_PLOT_Z
-const NE_FN_Y = NE_SUM_Y + NE_BOX_H / 2 + 16 // the function's name, under its box
-const NE_END_X = 606 // the activation's wire ends here, heading to the next layer
-const NE_VALUE_Y = NE_SUM_Y - 12 // the weighted sum's and the activation's numbers sit over their wires
-const NE_NAME_Y = NE_SUM_Y + 19 // and their names under them
-const NE_DOT = 3.5 // where the weighted sum lands on the small plot
-const NE_CAPTION = 274
-
-const neInput = (i: number): Spot => ({ x: NE_IN_X, y: NE_IN_Y[i] })
-// a point `t` of the way along input i's wire, from its circle's edge to the Σ's, lifted `lift` over it
-const neAlong = (i: number, t: number, lift = 0): Spot => {
-  const [a, b] = [neInput(i), { x: NE_SUM_X, y: NE_SUM_Y }]
-  const d = Math.hypot(b.x - a.x, b.y - a.y)
-  const s = NE_NODE_R / d + t * (1 - (NE_NODE_R + NE_SUM_R) / d)
-  return { x: a.x + (b.x - a.x) * s, y: a.y + (b.y - a.y) * s - lift }
-}
-// the first input's weight and product sit over its wire, the second's under, away from each other
-const neLift = (i: number) => (i === 0 ? NE_OFF_WIRE : -NE_OFF_WIRE)
-const NE_WEIGHT_SPOTS = [0, 1].map((i) => neAlong(i, NE_WEIGHT_AT, neLift(i)))
-const NE_PRODUCT_SPOTS = [0, 1].map((i) => neAlong(i, NE_PRODUCT_AT, neLift(i)))
-const NE_BIAS_SPOT: Spot = { x: NE_SUM_X, y: NE_BIAS_Y }
-const NE_Z_SPOT: Spot = { x: (NE_SUM_X + NE_SUM_R + NE_BOX_X) / 2, y: NE_VALUE_Y }
-const NE_A_SPOT: Spot = { x: (NE_BOX_X + NE_BOX_W + NE_END_X) / 2, y: NE_VALUE_Y }
-const NE_FN_SPOT: Spot = { x: NE_BOX_X + NE_BOX_W / 2, y: NE_FN_Y }
-// the small plot inside the box: z across, a up
-const nePlotX = (z: number) => NE_BOX_X + NE_BOX_PAD + ((z + NE_PLOT_Z) / (2 * NE_PLOT_Z)) * (NE_BOX_W - 2 * NE_BOX_PAD)
-const nePlotY = (a: number) =>
-  NE_SUM_Y + NE_BOX_H / 2 - NE_BOX_PAD - ((a + NE_PLOT_FLOOR) / (NE_PLOT_Z + NE_PLOT_FLOOR)) * (NE_BOX_H - 2 * NE_BOX_PAD)
-
-// what each step calculates: the numbers it takes, where they come from, and where the answer goes
-const NE_CALCS: Piece[][] = [
-  [],
-  ...[0, 1].map((i): Piece[] => [
-    { text: fmt(NEURON_INPUTS[i]), from: neInput(i) },
-    " × ",
-    ...bracketed(NEURON_WEIGHTS[i], { text: fmt(NEURON_WEIGHTS[i]), from: NE_WEIGHT_SPOTS[i], color: WEIGHT }),
-    " = ",
-    { text: fmt(NEURON_PRODUCTS[i]), to: NE_PRODUCT_SPOTS[i] },
-  ]),
-  [
-    { text: fmt(NEURON_PRODUCTS[0]), from: NE_PRODUCT_SPOTS[0] },
-    " + ",
-    ...bracketed(NEURON_PRODUCTS[1], { text: fmt(NEURON_PRODUCTS[1]), from: NE_PRODUCT_SPOTS[1] }),
-    " + ",
-    { text: fmt(NEURON_BIAS), from: NE_BIAS_SPOT, color: WEIGHT },
-    " = ",
-    { text: fmt(NEURON_SUM), to: NE_Z_SPOT, color: SUM },
-  ],
-  [
-    { text: "ReLU", from: NE_FN_SPOT, color: ACT },
-    "(",
-    { text: fmt(NEURON_SUM), from: NE_Z_SPOT, color: SUM },
-    ")",
-    " = ",
-    { text: fmt(NEURON_ACT), to: NE_A_SPOT, color: ACT },
-  ],
-]
-
-function NeuronSteps() {
-  const ref = useRef<SVGSVGElement>(null)
-  const { tick, live, controls } = useBeatSteps(ref, NE_CLOCK)
-  const now = (t: number) => live && tick === t
-  // a number lands on the step that calculates it
-  const lands = (t: number) => ({ landing: now(t), terms: termsOf(NE_CALCS[t]) })
-  const symbol = (at: Spot, text: string, width: number, lit: boolean) => (
-    <text x={at.x - width / 2 - NE_SYMBOL_GAP} y={at.y} dy="0.35em" textAnchor="end" className={ink(lit)}>
-      {text}
-    </text>
-  )
-  const sumLit = now(3) || now(4)
-
-  return (
-    <Figure>
-      <svg ref={ref} viewBox={`0 0 ${NE_W} ${NE_H}`} className="w-full select-none">
-        {/* the inputs, each wired to the Σ, with its weight on the wire and, once worked out, the product */}
-        {[0, 1].map((i) => {
-          const used = now(1 + i)
-          const [from, to] = [neAlong(i, 0), neAlong(i, 1)]
-          const weight = fmt(NEURON_WEIGHTS[i])
-          return (
-            <g key={i}>
-              <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} strokeWidth={1.5} className={wire(used || now(3))} />
-              <circle
-                cx={NE_IN_X}
-                cy={NE_IN_Y[i]}
-                r={NE_NODE_R}
-                strokeWidth={1.5}
-                className={cn(wire(now(0) || used), "fill-card")}
-              />
-              <Value at={neInput(i)} text={fmt(NEURON_INPUTS[i])} />
-              {symbol(neInput(i), `x${"₁₂"[i]}`, 2 * NE_NODE_R, now(0) || used)}
-              <Value at={NE_WEIGHT_SPOTS[i]} text={weight} color={WEIGHT} />
-              {symbol(NE_WEIGHT_SPOTS[i], `w${"₁₂"[i]}`, weight.length * CALC_CHAR, now(0) || used)}
-              {tick >= 1 + i && (
-                <Landing {...lands(1 + i)}>
-                  <text
-                    x={NE_PRODUCT_SPOTS[i].x}
-                    y={NE_PRODUCT_SPOTS[i].y}
-                    dy="0.35em"
-                    textAnchor="middle"
-                    className={cn(ink(used || now(3)), "text-[12px]")}
-                  >
-                    {fmt(NEURON_PRODUCTS[i])}
-                  </text>
-                </Landing>
-              )}
-            </g>
-          )
-        })}
-
-        {/* the bias, wired up into the Σ */}
-        <line
-          x1={NE_SUM_X}
-          x2={NE_SUM_X}
-          y1={NE_BIAS_FROM}
-          y2={NE_SUM_Y + NE_SUM_R}
-          strokeWidth={1.5}
-          className={wire(now(0) || now(3))}
-        />
-        <Value at={NE_BIAS_SPOT} text={fmt(NEURON_BIAS)} color={WEIGHT} />
-        {symbol(NE_BIAS_SPOT, "b", fmt(NEURON_BIAS).length * CALC_CHAR, now(0) || now(3))}
-
-        {/* the Σ, then the weighted sum's wire to the activation function, and the activation's on to the next layer */}
-        <circle cx={NE_SUM_X} cy={NE_SUM_Y} r={NE_SUM_R} strokeWidth={1.5} className={cn(wire(now(3)), "fill-card")} />
-        <text x={NE_SUM_X} y={NE_SUM_Y} dy="0.35em" textAnchor="middle" className="fill-foreground font-mono text-[15px]">
-          Σ
-        </text>
-        <line x1={NE_SUM_X + NE_SUM_R} x2={NE_BOX_X} y1={NE_SUM_Y} y2={NE_SUM_Y} strokeWidth={1.5} className={wire(sumLit)} />
-        <text x={NE_Z_SPOT.x} y={NE_NAME_Y} textAnchor="middle" fill={SUM} className="font-mono text-[10px]">
-          weighted sum z
-        </text>
-        {tick >= 3 && (
-          <Landing {...lands(3)}>
-            <Value at={NE_Z_SPOT} text={fmt(NEURON_SUM)} color={SUM} />
-          </Landing>
-        )}
-        <path
-          d={`M${NE_BOX_X + NE_BOX_W},${NE_SUM_Y} H${NE_END_X} ${arrowhead(NE_END_X, NE_SUM_Y)}`}
-          fill="none"
-          strokeWidth={1.5}
-          className={wire(now(4))}
-        />
-        <text x={NE_A_SPOT.x} y={NE_NAME_Y} textAnchor="middle" fill={ACT} className="font-mono text-[10px]">
-          activation a
-        </text>
-        {tick >= 4 && (
-          <Landing {...lands(4)}>
-            <Value at={NE_A_SPOT} text={fmt(NEURON_ACT)} color={ACT} />
-          </Landing>
-        )}
-
-        {/* the activation function: a small plot of ReLU, its name under it, and where the weighted sum lands on it */}
-        <rect
-          x={NE_BOX_X}
-          y={NE_SUM_Y - NE_BOX_H / 2}
-          width={NE_BOX_W}
-          height={NE_BOX_H}
-          rx={6}
-          strokeWidth={1.5}
-          className={cn(wire(now(4)), now(4) ? "fill-muted" : "fill-card")}
-        />
-        <line
-          x1={nePlotX(-NE_PLOT_Z)}
-          x2={nePlotX(NE_PLOT_Z)}
-          y1={nePlotY(0)}
-          y2={nePlotY(0)}
-          className="stroke-foreground/20"
-        />
-        <line x1={nePlotX(0)} x2={nePlotX(0)} y1={nePlotY(-NE_PLOT_FLOOR)} y2={nePlotY(NE_PLOT_Z)} className="stroke-foreground/20" />
-        <path
-          d={`M${nePlotX(-NE_PLOT_Z)},${nePlotY(0)} L${nePlotX(0)},${nePlotY(0)} L${nePlotX(NE_PLOT_Z)},${nePlotY(NE_PLOT_Z)}`}
-          fill="none"
-          stroke={ACT}
-          strokeWidth={2}
-          strokeLinejoin="round"
-        />
-        {tick >= 4 && (
-          <Landing {...lands(4)}>
-            <circle cx={nePlotX(NEURON_SUM)} cy={nePlotY(NEURON_ACT)} r={NE_DOT} fill={ACT} className="stroke-card" strokeWidth={1.5} />
-          </Landing>
-        )}
-        <text x={NE_FN_SPOT.x} y={NE_FN_SPOT.y} dy="0.35em" textAnchor="middle" fill={ACT} className="font-mono text-[11px]">
-          ReLU
-        </text>
-
-        {/* over the diagram, so what's picked up out of it covers where it was */}
-        {live && tick > 0 && <Calc key={tick} x={NE_W / 2} y={NE_CALC_Y} pieces={NE_CALCS[tick]} />}
-
-        <text x={NE_W / 2} y={NE_CAPTION} textAnchor="middle" className={CAPTION}>
-          {NE_CAPTIONS[tick]}
-        </text>
-      </svg>
-      {controls}
-    </Figure>
-  )
-}
-
-// ---- what it is: a layer of two neurons as one matrix multiplication, then ReLU on each weighted sum ----
-
-// one row of weights per neuron, both given the neuron above's inputs, and no biases, to keep the focus on ReLU: one
-// weighted sum comes out negative and one positive
+// two inputs, and for each neuron a row of weights and a bias: one weighted sum comes out negative and one positive
+const LAYER_INPUTS = [2, 3]
 const LAYER_WEIGHTS = [
   [1, -1],
   [0.5, 0.5],
 ]
-const LAYER_Z = LAYER_WEIGHTS.map((ws) => ws.reduce((sum, w, i) => sum + w * NEURON_INPUTS[i], 0)) // −1, 2.5
-const LAYER_A = LAYER_Z.map(relu) // 0, 2.5
-const [MM_NEURONS, MM_INPUTS] = [LAYER_WEIGHTS.length, NEURON_INPUTS.length]
+const LAYER_BIASES = [0.5, -0.5]
+// −0.5 and 2
+const LAYER_Z = LAYER_WEIGHTS.map((ws, j) => ws.reduce((sum, w, i) => sum + w * LAYER_INPUTS[i], LAYER_BIASES[j]))
+const LAYER_A = LAYER_Z.map(relu) // 0, 2
+const [MM_NEURONS, MM_INPUTS] = [LAYER_WEIGHTS.length, LAYER_INPUTS.length]
 
-// it opens on the weights and inputs. Then a step works out each neuron's weighted sum, its row of weights times the
-// inputs, and once both are out, a step runs each one through ReLU
-const NEURON_WORKING = 7 // beats: a neuron's four numbers take longer to fly up than two
+// it opens on the weights, biases and inputs. Then a step works out each neuron's weighted sum, its row of weights
+// times the inputs plus its bias, and once both are out, a step runs each one through ReLU
+const NEURON_WORKING = 7 // beats: a neuron's four or five numbers take longer to fly up than two
 const MM_CLOCK = beatClock([OPENING, ...LAYER_Z.map(() => NEURON_WORKING), ...LAYER_Z.map(() => CALCULATING)])
 const sumStep = (j: number) => 1 + j // the step working out neuron j's weighted sum
 const reluStep = (j: number) => 1 + MM_NEURONS + j // and the step running it through ReLU
 const MM_CAPTIONS = [
-  "a layer of 2 neurons: each row of W holds one neuron's weights",
-  "neuron 1: its weights times the inputs, added up",
-  "neuron 2 the same: so far only multiplying and adding, still straight lines",
+  "a linear layer with 2 outputs: each has a row of weights in W, and a bias in b",
+  "first row: its weights times the inputs, added up, plus its bias",
+  "second row the same: so far only multiplying and adding, still straight lines",
   "now the non-linearity: ReLU turns the negative weighted sum into 0",
   "a positive one passes through unchanged: ReLU takes each number on its own",
 ]
@@ -890,9 +661,10 @@ const FLOW_SPACE = 7
 const FLOW_SECONDS = 0.5 // for the dashes to move on by one dash and gap
 
 // viewBox units: the calculation along the top. Under it, flowing right along each neuron's row: its weights, the
-// inputs, its weighted sum, ReLU and its activation. Brackets under the rows mark the linear part and the non-linear part
+// inputs, its weighted sum, ReLU and its activation, with the biases in a column under the weights. Brackets along the
+// bottom mark the linear part and the non-linear part
 const MM_W = 640
-const MM_H = 220
+const MM_H = 326
 const MM_CALC_Y = 24
 const MM_CELL_W = 38 // narrow enough for the linear part to fit in half the width
 const MM_CELL_H = 22
@@ -900,15 +672,17 @@ const MM_PITCH = 42 // from one column of cells to the next
 const MM_ROW = 32 // from one neuron's row to the next
 const MM_NAME_Y = 66 // the parts' names, over them
 const MM_TOP = 80 // the first neuron's row
-const MM_NEURON_X = 92 // the rows' names end here
-const MM_W_X = 100 // the weights' first column
-const MM_X_X = 198 // the inputs' first cell: room for the × before it, and their name clear of the weighted sums'
-const MM_Z_X = 306 // the weighted sums, ending short of the middle
-const MM_A_X = 574 // the activations
+const MM_W_X = 64 // the weights' first column
+const MM_X_X = 162 // the inputs' first cell: room for the × before it, and their name clear of the weighted sums'
+const MM_Z_X = 270 // the weighted sums, ending short of the middle
+const MM_A_X = 538 // the activations
+const MM_PLUS_Y = 152 // the + between the weights and the biases under them
+const MM_B_NAME_Y = 172 // the biases' name
+const MM_B_TOP = 186 // the first neuron's bias; the second's is MM_ROW below
 const MM_RING = 3 // how far the outline round what a step uses sits outside its cells
-const MM_GROUP_Y = 152 // the brackets round the linear part and the non-linear part
+const MM_GROUP_Y = 258 // the brackets round the linear part and the non-linear part, under the biases
 const MM_GROUP_NAME = 22 // and their names, this far under them
-const MM_CAPTION = 208
+const MM_CAPTION = 314
 
 // the middle of the cell whose top left corner is at x, top
 const mmCell = (x: number, top: number): Spot => ({ x: x + MM_CELL_W / 2, y: top + MM_CELL_H / 2 })
@@ -928,30 +702,35 @@ const mmReluFlow = (j: number): Flow => {
 }
 const MM_W_RIGHT = MM_W_X + (MM_INPUTS - 1) * MM_PITCH + MM_CELL_W
 const MM_X_RIGHT = MM_X_X + (MM_INPUTS - 1) * MM_PITCH + MM_CELL_W
+const MM_B_X = (MM_W_X + MM_W_RIGHT - MM_CELL_W) / 2 // the biases' column, centred under the weights
+const mmBiasTop = (j: number) => MM_B_TOP + j * MM_ROW // neuron j's bias
+const mmBias = (j: number) => mmCell(MM_B_X, mmBiasTop(j))
 // the names over the parts, each with its letter in its colour
 const MM_NAMES = [
-  { x: (MM_W_X + MM_W_RIGHT) / 2, name: "weights", letter: "W", color: WEIGHT },
-  { x: (MM_X_X + MM_X_RIGHT) / 2, name: "inputs", letter: "x", color: undefined },
-  { x: mmSum(0).x, name: "weighted sums", letter: "z", color: SUM },
-  { x: mmAct(0).x, name: "activations", letter: "a", color: ACT },
+  { x: (MM_W_X + MM_W_RIGHT) / 2, y: MM_NAME_Y, name: "weights", letter: "W", color: WEIGHT },
+  { x: (MM_X_X + MM_X_RIGHT) / 2, y: MM_NAME_Y, name: "inputs", letter: "x", color: undefined },
+  { x: mmSum(0).x, y: MM_NAME_Y, name: "weighted sums", letter: "z", color: SUM },
+  { x: mmAct(0).x, y: MM_NAME_Y, name: "activations", letter: "a", color: ACT },
+  { x: mmBias(0).x, y: MM_B_NAME_Y, name: "biases", letter: "b", color: WEIGHT },
 ]
-// the signs between the parts, each midway across the gap it sits in
+// the signs between the parts, each midway across the gap it sits in: × and = across the rows, and + down to the biases
 const MM_SIGNS = [
-  { sign: "×", x: (MM_W_RIGHT + MM_X_X) / 2 },
-  { sign: "=", x: (MM_X_RIGHT + MM_Z_X) / 2 },
+  { sign: "×", x: (MM_W_RIGHT + MM_X_X) / 2, y: MM_MIDDLE },
+  { sign: "=", x: (MM_X_RIGHT + MM_Z_X) / 2, y: MM_MIDDLE },
+  { sign: "+", x: mmBias(0).x, y: MM_PLUS_Y },
 ]
 // the linear part and the non-linear part split the width evenly, their brackets meeting in the middle
 const MM_SPLIT = (MM_W_X + MM_A_X + MM_CELL_W) / 2
 const MM_GROUP_GAP = 12 // each part's bracket stops this far short of the middle, leaving room between them
 const MM_GROUPS = [
-  { name: "W × x: linear", from: MM_W_X, to: MM_SPLIT - MM_GROUP_GAP, color: SUM },
+  { name: "W × x + b: linear", from: MM_W_X, to: MM_SPLIT - MM_GROUP_GAP, color: SUM },
   { name: "ReLU: non-linear", from: MM_SPLIT + MM_GROUP_GAP, to: MM_A_X + MM_CELL_W, color: ACT },
 ]
 // the weighted sums and the activations are shaded against the same number, so what ReLU changes shows
 const MM_SUM_SCALE = Math.max(...LAYER_Z.map(Math.abs))
 
-// what each step calculates: a neuron's weights times the inputs, 1 × 2 + (−1) × 3 = −1, or a weighted sum through
-// ReLU, ReLU(−1) = 0. Both weights fly up first, then the inputs they multiply
+// what each step calculates: a neuron's weights times the inputs plus its bias, 1 × 2 + (−1) × 3 + 0.5 = −0.5, or a
+// weighted sum through ReLU, ReLU(−0.5) = 0. Both weights fly up first, then the inputs they multiply, then the bias
 const MM_CALCS: Piece[][] = [
   [],
   ...LAYER_WEIGHTS.map((weights, j): Piece[] => [
@@ -959,8 +738,10 @@ const MM_CALCS: Piece[][] = [
       ...(i > 0 ? [" + "] : []),
       ...bracketed(w, { text: fmt(w), from: mmWeight(j, i), color: WEIGHT, rank: i }),
       " × ",
-      { text: fmt(NEURON_INPUTS[i]), from: mmInput(i), rank: MM_INPUTS + i },
+      { text: fmt(LAYER_INPUTS[i]), from: mmInput(i), rank: MM_INPUTS + i },
     ]),
+    " + ",
+    ...bracketed(LAYER_BIASES[j], { text: fmt(LAYER_BIASES[j]), from: mmBias(j), color: WEIGHT, rank: 2 * MM_INPUTS }),
     " = ",
     { text: fmt(LAYER_Z[j]), to: mmSum(j), color: SUM },
   ]),
@@ -1069,16 +850,16 @@ function LayerMatrix() {
     <Figure>
       <svg ref={ref} viewBox={`0 0 ${MM_W} ${MM_H}`} className="w-full select-none">
         {/* each part's name over it, its letter in its colour, and the signs between the parts */}
-        {MM_NAMES.map(({ x, name, letter, color }) => (
-          <text key={letter} x={x} y={MM_NAME_Y} textAnchor="middle" className="fill-muted-foreground font-mono text-[11px]">
+        {MM_NAMES.map(({ x, y, name, letter, color }) => (
+          <text key={letter} x={x} y={y} textAnchor="middle" className="fill-muted-foreground font-mono text-[11px]">
             {name}{" "}
             <tspan style={color ? { fill: color } : undefined} className={cn(!color && "fill-foreground")}>
               {letter}
             </tspan>
           </text>
         ))}
-        {MM_SIGNS.map(({ sign, x }) => (
-          <text key={sign} x={x} y={MM_MIDDLE} dy="0.35em" textAnchor="middle" className="fill-muted-foreground font-mono text-[16px]">
+        {MM_SIGNS.map(({ sign, x, y }) => (
+          <text key={sign} x={x} y={y} dy="0.35em" textAnchor="middle" className="fill-muted-foreground font-mono text-[16px]">
             {sign}
           </text>
         ))}
@@ -1087,15 +868,6 @@ function LayerMatrix() {
             worked out */}
         {LAYER_WEIGHTS.map((weights, j) => (
           <g key={j}>
-            <text
-              x={MM_NEURON_X}
-              y={mmWeight(j, 0).y}
-              dy="0.35em"
-              textAnchor="end"
-              className={cn(ink(working === j || relued === j), "text-[12px]")}
-            >
-              neuron {j + 1}
-            </text>
             {weights.map((w, i) => (
               <MatrixCell key={i} at={mmWeight(j, i)} value={w} color={WEIGHT} scale={1} />
             ))}
@@ -1115,15 +887,18 @@ function LayerMatrix() {
             )}
           </g>
         ))}
-        {NEURON_INPUTS.map((x, i) => (
-          <MatrixCell key={i} at={mmInput(i)} value={x} scale={Math.max(...NEURON_INPUTS)} />
+        {LAYER_INPUTS.map((x, i) => (
+          <MatrixCell key={i} at={mmInput(i)} value={x} scale={Math.max(...LAYER_INPUTS)} />
+        ))}
+        {LAYER_BIASES.map((b, j) => (
+          <MatrixCell key={j} at={mmBias(j)} value={b} color={WEIGHT} scale={1} />
         ))}
         {/* ReLU's name, between its lines */}
         <text x={MM_RELU_SPOT.x} y={MM_RELU_SPOT.y} dy="0.35em" textAnchor="middle" fill={ACT} className="font-mono text-[11px]">
           ReLU
         </text>
 
-        {/* under the rows, the linear part and the non-linear part */}
+        {/* along the bottom, the linear part and the non-linear part */}
         {MM_GROUPS.map(({ name, from, to, color }) => (
           <g key={name}>
             <path d={`M${from},${MM_GROUP_Y} v5 H${to} v-5`} fill="none" stroke={color} strokeOpacity={0.5} />
@@ -1133,10 +908,11 @@ function LayerMatrix() {
           </g>
         ))}
 
-        {/* a neuron's weights, the inputs and the weighted sum they make; or a weighted sum and the activation ReLU makes
-            of it */}
+        {/* a neuron's weights, the inputs, its bias and the weighted sum they make; or a weighted sum and the
+            activation ReLU makes of it */}
         {ring(MM_W_X, mmTop(weightsRow), MM_W_RIGHT - MM_W_X, working >= 0, WEIGHT)}
         {ring(MM_X_X, MM_X_TOP, MM_X_RIGHT - MM_X_X, working >= 0)}
+        {ring(MM_B_X, mmBiasTop(weightsRow), MM_CELL_W, working >= 0, WEIGHT)}
         {ring(MM_Z_X, mmTop(sumRow), MM_CELL_W, working >= 0 || relued >= 0, SUM)}
         {ring(MM_A_X, mmTop(actRow), MM_CELL_W, relued >= 0, ACT)}
 
@@ -1162,11 +938,10 @@ const LW_H = 204
 const LW_NAME_Y = 70 // the parts' names, over them
 const LW_TOP = 84 // the first row's boxes; the second's are LW_ROW below
 const LW_ROW = 44
-const LW_NEURON_X = 92 // the rows' names end here
-const LW_W_X = 100 // the weights' first column; the second follows MM_PITCH on
-const LW_X_X = 236 // the inputs, far enough from the weights for their lines to cross, and from the outputs for their names
-const LW_Z_X = 306 // the outputs, ending short of the middle
-const LW_A_X = 574 // the activations
+const LW_W_X = 64 // the weights' first column; the second follows MM_PITCH on
+const LW_X_X = 200 // the inputs, far enough from the weights for their lines to cross, and from the outputs for their names
+const LW_Z_X = 270 // the outputs, ending short of the middle
+const LW_A_X = 538 // the activations
 const LW_GROUP_Y = 172 // the brackets round the linear part and the non-linear part
 const LW_GROUP_NAME = 22 // and their names, this far under them
 
@@ -1224,7 +999,7 @@ function LayerWiring() {
   const moving = !useReducedMotion()
 
   return (
-    <Figure caption="The weights cross every input into every neuron. ReLU sends each output straight to its own activation.">
+    <Figure caption="The weights cross every input into every output. ReLU sends each output straight to its own activation.">
       <svg viewBox={`0 0 ${LW_W} ${LW_H}`} className="w-full select-none">
         {/* each part's name over it, its letter in its colour */}
         {LW_NAMES.map(({ x, name, letter, color }) => (
@@ -1248,9 +1023,6 @@ function LayerWiring() {
         {/* the boxes, empty, each row a neuron's, and the inputs one to a row */}
         {LW_ROWS.map((r) => (
           <g key={r}>
-            <text x={LW_NEURON_X} y={lwMiddle(r)} dy="0.35em" textAnchor="end" className={cn(ink(false), "text-[12px]")}>
-              neuron {r + 1}
-            </text>
             {Array.from({ length: MM_INPUTS }, (_, i) => (
               <EmptyBox key={i} x={lwCol(i)} top={lwTop(r)} color={WEIGHT} />
             ))}
@@ -1331,8 +1103,8 @@ const LC_LAYER2 = LC_NEURONS.length + 1 // the step working out layer 2
 const LC_MERGE = LC_LAYER2 + 3 // and merging the layers
 const LC_CAPTIONS = [
   "two layers, with no activation function between them",
-  "layer 1, neuron 1: its weights times the inputs, added up",
-  "layer 1, neuron 2: the same, with its own weights",
+  "layer 1, first row: its weights times the inputs, added up",
+  "layer 1, second row: the same, with its own weights",
   "layer 2: its weights times h₁ and h₂, added up",
   "swap in what h₁ and h₂ are",
   "multiply out the brackets, and gather the x₁ terms and the x₂ terms",
@@ -1744,10 +1516,11 @@ const COMFORT_WORDS = [
   { word: "too hot", at: 12 },
 ]
 
-// viewBox units: comfort up the side, temperature along the bottom; the plots that share them line up
+// viewBox units: comfort up the side, temperature along the bottom; each axis runs a little past the plot to hold its
+// name, and the plots that share them line up
 const CF_W = 640
 const CF_LEFT = 60
-const CF_RIGHT = 600
+const CF_RIGHT = 524
 const CF_TOP = 28
 const CF_BOTTOM = 196
 const CF_T: [number, number] = [9, 35] // the temperature axis, a degree past the data either side
@@ -1755,7 +1528,9 @@ const CF_C: [number, number] = [-1, 11] // and the comfort axis, a little past 0
 const CF_T_TICKS = [10, 14, 18, 22, 26, 30, 34]
 const CF_C_TICKS = [0, 5, 10]
 const CF_TICK_GAP = 8 // between the plot's edge and its numbers
-const CF_TITLE_Y = 232 // the temperature axis's name
+const CF_X_PAST = 110 // how far the temperature axis runs past the plot to hold its name
+const CF_Y_PAST = 18 // and the comfort axis past its top, to hold its name beside that end
+const CF_NAME_GAP = 6 // between an axis and its name
 const CF_DOT = 4
 const CF_WORD_GAP = 14 // between a point and the word over it
 const CF_SAMPLES = 96 // lines are drawn through this many steps
@@ -1781,7 +1556,7 @@ function ComfortPlot({ clip, children }: { clip: string; children: ReactNode }) 
         <g key={c}>
           <line
             x1={CF_LEFT}
-            x2={CF_RIGHT}
+            x2={c === 0 ? CF_RIGHT + CF_X_PAST : CF_RIGHT}
             y1={cfy(c)}
             y2={cfy(c)}
             className={c === 0 ? "stroke-foreground/25" : "stroke-foreground/5"}
@@ -1791,17 +1566,18 @@ function ComfortPlot({ clip, children }: { clip: string; children: ReactNode }) 
           </text>
         </g>
       ))}
-      <text x={CF_LEFT - CF_TICK_GAP} y={CF_TOP - 14} className={TICK}>
+      <line x1={CF_LEFT} x2={CF_LEFT} y1={CF_TOP - CF_Y_PAST} y2={CF_BOTTOM} className="stroke-foreground/25" />
+      <text x={CF_LEFT - CF_NAME_GAP} y={CF_TOP - CF_Y_PAST} dy="0.8em" textAnchor="end" className={TICK}>
         comfort
+      </text>
+      <text x={CF_RIGHT + CF_X_PAST} y={cfy(0) + CF_NAME_GAP} dy="0.8em" textAnchor="end" className={TICK}>
+        temperature x, °C
       </text>
       {CF_T_TICKS.map((t) => (
         <text key={t} x={cfx(t)} y={CF_BOTTOM + CF_TICK_GAP} dy="0.8em" textAnchor="middle" className={TICK}>
           {t}
         </text>
       ))}
-      <text x={(CF_LEFT + CF_RIGHT) / 2} y={CF_TITLE_Y} textAnchor="middle" className={TICK}>
-        temperature x, °C
-      </text>
       <g clipPath={`url(#${clip})`}>{children}</g>
       {TEMPS.map((t, i) => (
         <circle key={t} cx={cfx(t)} cy={cfy(COMFORT[i])} r={CF_DOT} className="fill-foreground stroke-card" strokeWidth={1.5} />
@@ -1821,7 +1597,7 @@ function ComfortPlot({ clip, children }: { clip: string; children: ReactNode }) 
   )
 }
 
-const BL_H = 244
+const BL_H = 224
 const BL_NAME_GAP = 8 // between the line's end and its name
 
 function BestLine() {
@@ -1945,7 +1721,7 @@ function OneBend() {
             {fmt(x)}
           </text>
         ))}
-        <line x1={bdx(0)} x2={bdx(0)} y1={BD_TOP - BD_Y_PAST} y2={BD_BOTTOM} className="stroke-foreground/10" />
+        <line x1={bdx(0)} x2={bdx(0)} y1={BD_TOP - BD_Y_PAST} y2={BD_BOTTOM} className="stroke-foreground/25" />
         <text x={BD_RIGHT + BD_X_PAST} y={bdy(0) + BD_NAME_GAP} dy="0.8em" textAnchor="end" className={TICK}>
           input x
         </text>
@@ -2005,17 +1781,17 @@ const NEURONS = [
 const BC_STEP = 2.6 // seconds
 const BC_CAPTIONS = {
   relu: [
-    "the network starts at 0, and adds one neuron at a time",
-    "neuron 1 bends at 13°C: from there, 1.5 more for every degree",
-    "neuron 2 bends at 19°C, 1.5 less a degree: the sum levels off at 9",
-    "neuron 3 bends at 25°C, another 1.5 less: the sum starts to fall",
-    "neuron 4 bends at 31°C, 1.5 back: the sum levels off at 0, like the data",
+    "the network starts at 0, and adds one output at a time",
+    "the first bends at 13°C: from there, 1.5 more for every degree",
+    "the second bends at 19°C, 1.5 less a degree: the sum levels off at 9",
+    "the third bends at 25°C, another 1.5 less: the sum starts to fall",
+    "the fourth bends at 31°C, 1.5 back: the sum levels off at 0, like the data",
   ],
   none: [
-    "the network starts at 0, and adds one neuron at a time",
-    "with no activation function, neuron 1 is a straight line",
-    "neuron 2 takes 1.5 a degree away everywhere: the sum is flat at 9",
-    "neuron 3 takes another 1.5 away: still a straight line, now falling",
+    "the network starts at 0, and adds one output at a time",
+    "with no activation function, the first is a straight line",
+    "the second takes 1.5 a degree away everywhere: the sum is flat at 9",
+    "the third takes another 1.5 away: still a straight line, now falling",
     "4 straight lines add up to a straight line: here, flat at 0",
   ],
 }
@@ -2032,9 +1808,9 @@ const pieceName = (k: number, mode: Mode) =>
 
 // viewBox units: the comfort plot, as in "Real data isn't a straight line", with each neuron's line in a small plot
 // under it, the four joined by + signs
-const BC_H = 388
-const BC_HEAD_Y = 262 // the small plots' heading
-const BC_PIECE_TOP = 274 // the small plots' top edge
+const BC_H = 366
+const BC_HEAD_Y = 240 // the small plots' heading
+const BC_PIECE_TOP = 252 // the small plots' top edge
 const BC_PIECE_H = 54
 const BC_PIECE_W = 112
 const BC_PIECE_X = [60, 202, 344, 486] // each small plot's left edge; the + signs sit in the gaps between
@@ -2042,7 +1818,7 @@ const BC_PIECE_C: [number, number] = [-12, 12] // what the small plots show of e
 const BC_FORMULA_Y = BC_PIECE_TOP + BC_PIECE_H + 16
 const BC_BEND_Y = CF_TOP - 8 // a bend's temperature, just over the comfort plot, clear of the words in it
 const BC_DOT = 3
-const BC_CAPTION = 376
+const BC_CAPTION = 354
 
 function BuildCurve() {
   const ref = useRef<SVGSVGElement>(null)
@@ -2056,7 +1832,7 @@ function BuildCurve() {
   const total = (x: number) => NEURONS.slice(0, added).reduce((s, _, k) => s + pieceOf(k, mode)(x), 0)
 
   return (
-    <Figure caption={<Hint>pick no activation function: the same four neurons only add up to straight lines</Hint>}>
+    <Figure caption={<Hint>pick no activation function: the same four outputs only add up to straight lines</Hint>}>
       <Toggle className="self-start" value={mode} onChange={setMode} options={MODES} />
       <svg ref={ref} viewBox={`0 0 ${CF_W} ${BC_H}`} className="mt-3 w-full select-none">
         <ComfortPlot clip={clip}>
@@ -2092,7 +1868,7 @@ function BuildCurve() {
           ))}
 
         <text x={BC_PIECE_X[0]} y={BC_HEAD_Y} className={TICK}>
-          each neuron's line, times its weight; added up, they make the line above
+          each output's line, times its weight; added up, they make the line above
         </text>
         {NEURONS.map((n, k) => {
           const left = BC_PIECE_X[k]
@@ -2118,7 +1894,7 @@ function BuildCurve() {
                 strokeDasharray={there ? undefined : "3 3"}
                 className={wire(lit)}
               />
-              <line x1={left} x2={left + BC_PIECE_W} y1={py(0)} y2={py(0)} className="stroke-foreground/15" />
+              <line x1={left} x2={left + BC_PIECE_W} y1={py(0)} y2={py(0)} className="stroke-foreground/25" />
               {k > 0 && (
                 <text
                   x={(BC_PIECE_X[k - 1] + BC_PIECE_W + left) / 2}
@@ -2213,12 +1989,16 @@ const boundary = (n: number) =>
 const WA_NEURONS: [number, number] = [3, 8] // the slider's range
 const WA_START = 4
 
-// viewBox units: the plane, square, on the left; its key and how many points end up on the wrong side on the right
+// viewBox units: the plane, square, on the left, with each axis running a little past it to hold its name; its key and
+// how many points end up on the wrong side on the right
 const WA_W = 640
 const WA_H = 316
 const WA_PLOT_X = 16 // the plane's left and top edges
-const WA_PLOT_Y = 8
-const WA_SIZE = 300
+const WA_PLOT_Y = 22
+const WA_SIZE = 286
+const WA_X_PAST = 26 // how far the x₁ axis runs past the plane's right edge, to hold its name
+const WA_Y_PAST = 16 // and the x₂ axis past its top, to hold its name beside that end
+const WA_NAME_GAP = 6 // between an axis and its name
 const WA_RANGE = 2.75 // it shows x₁ and x₂ from −WA_RANGE to WA_RANGE
 const WA_DOT = 4
 const WA_WRONG = 8.5 // the dashed ring round a point on the wrong side
@@ -2272,16 +2052,34 @@ function WrapAround() {
   )
 
   return (
-    <Figure caption={<Hint>slide the neurons: each one adds a bend, until the boundary closes round the inside</Hint>}>
+    <Figure caption={<Hint>slide the outputs: each one adds a bend, until the boundary closes round the inside</Hint>}>
       <Toggle className="self-start" value={mode} onChange={setMode} options={MODES} />
       <svg viewBox={`0 0 ${WA_W} ${WA_H}`} className="mt-3 w-full select-none">
         <clipPath id={clip}>
           <rect x={WA_PLOT_X} y={WA_PLOT_Y} width={WA_SIZE} height={WA_SIZE} rx={8} />
         </clipPath>
         <rect x={WA_PLOT_X} y={WA_PLOT_Y} width={WA_SIZE} height={WA_SIZE} rx={8} fill="none" className="stroke-foreground/10" />
+        <line
+          x1={WA_PLOT_X}
+          x2={WA_PLOT_X + WA_SIZE + WA_X_PAST}
+          y1={way(0)}
+          y2={way(0)}
+          className="stroke-foreground/25"
+        />
+        <line
+          x1={wax(0)}
+          x2={wax(0)}
+          y1={WA_PLOT_Y - WA_Y_PAST}
+          y2={WA_PLOT_Y + WA_SIZE}
+          className="stroke-foreground/25"
+        />
+        <text x={WA_PLOT_X + WA_SIZE + WA_X_PAST} y={way(0) + WA_NAME_GAP} dy="0.8em" textAnchor="end" className={TICK}>
+          x₁
+        </text>
+        <text x={wax(0) - WA_NAME_GAP} y={WA_PLOT_Y - WA_Y_PAST} dy="0.8em" textAnchor="end" className={TICK}>
+          x₂
+        </text>
         <g clipPath={`url(#${clip})`}>
-          <line x1={wax(-WA_RANGE)} x2={wax(WA_RANGE)} y1={way(0)} y2={way(0)} className="stroke-foreground/10" />
-          <line x1={wax(0)} x2={wax(0)} y1={way(-WA_RANGE)} y2={way(WA_RANGE)} className="stroke-foreground/10" />
           {/* each neuron's bend, where its weighted sum is 0 */}
           {n !== null &&
             Array.from({ length: n }, (_, k) => (
@@ -2314,7 +2112,7 @@ function WrapAround() {
         {key(
           2,
           <line x2={WA_SWATCH} strokeDasharray="3 4" className="stroke-foreground/60" />,
-          "a neuron's bend: its weighted sum is 0",
+          "a bend: where a weighted sum is 0",
           n !== null,
         )}
         {key(3, <line x2={WA_SWATCH} strokeWidth={2.5} style={{ stroke: color }} />, "the network's boundary")}
@@ -2328,13 +2126,13 @@ function WrapAround() {
           <tspan className="fill-muted-foreground text-[12px]"> of {total} points on the wrong side</tspan>
         </text>
         <text x={WA_KEY_X} y={WA_SCORE_Y + 24} className="fill-muted-foreground font-mono text-[11px]">
-          {n === null ? "one straight line, however many neurons" : `${n} neurons, ${n} bends`}
+          {n === null ? "one straight line, however many outputs" : `${n} outputs, ${n} bends`}
         </text>
       </svg>
       <Slider
         value={neurons}
         onChange={setNeurons}
-        label="neurons"
+        label="outputs"
         min={WA_NEURONS[0]}
         max={WA_NEURONS[1]}
         step={1}
@@ -2357,15 +2155,20 @@ const GALLERY = [
   { name: "tanh", formula: "tanh(z)", f: Math.tanh },
 ]
 
-// viewBox units: a grid of small plots, z across from −GA_Z to GA_Z and a up from GA_A
+// viewBox units: a grid of small plots, z across from −GA_Z to GA_Z and a up from GA_A, each axis running a little
+// past its plot to hold its name
 const GA_W = 640
 const GA_COLS = 3
 const GA_CELL_W = 196
-const GA_CELL_H = 168
+const GA_CELL_H = 178
 const GA_GAP_X = 26 // between cells, across and down
 const GA_GAP_Y = 18
 const GA_TITLE = 12 // the middle of a cell's name and formula
-const GA_PLOT_TOP = 26 // the plot's top, below the name
+const GA_PLOT_TOP = 36 // the plot's top, below the name and the up axis's extension
+const GA_X_PAST = 12 // how far the z axis runs past each plot's right edge, to hold its name
+const GA_Y_PAST = 12 // and the a axis past its top, to hold its name beside that end
+const GA_NAME_GAP = 4 // between an axis and its name
+const GA_PLOT_W = GA_CELL_W - GA_X_PAST
 const GA_Z = 3
 const GA_A: [number, number] = [-1.5, 3]
 const GA_SAMPLES = 120
@@ -2379,7 +2182,8 @@ function Gallery() {
           const left = (i % GA_COLS) * (GA_CELL_W + GA_GAP_X) + (GA_W - GA_COLS * GA_CELL_W - (GA_COLS - 1) * GA_GAP_X) / 2
           const top = Math.floor(i / GA_COLS) * (GA_CELL_H + GA_GAP_Y)
           const [plotTop, plotBottom] = [top + GA_PLOT_TOP, top + GA_CELL_H]
-          const gx = (z: number) => left + ((z + GA_Z) / (2 * GA_Z)) * GA_CELL_W
+          const plotRight = left + GA_PLOT_W
+          const gx = (z: number) => left + ((z + GA_Z) / (2 * GA_Z)) * GA_PLOT_W
           const gy = (a: number) => plotBottom - ((a - GA_A[0]) / (GA_A[1] - GA_A[0])) * (plotBottom - plotTop)
           const curve = Array.from({ length: GA_SAMPLES + 1 }, (_, s) => {
             const z = -GA_Z + (2 * GA_Z * s) / GA_SAMPLES
@@ -2399,9 +2203,15 @@ function Gallery() {
               >
                 {formula}
               </text>
-              <rect x={left} y={plotTop} width={GA_CELL_W} height={plotBottom - plotTop} rx={6} fill="none" className="stroke-foreground/10" />
-              <line x1={left} x2={left + GA_CELL_W} y1={gy(0)} y2={gy(0)} className="stroke-foreground/20" />
-              <line x1={gx(0)} x2={gx(0)} y1={plotTop} y2={plotBottom} className="stroke-foreground/20" />
+              <rect x={left} y={plotTop} width={GA_PLOT_W} height={plotBottom - plotTop} rx={6} fill="none" className="stroke-foreground/10" />
+              <line x1={left} x2={plotRight + GA_X_PAST} y1={gy(0)} y2={gy(0)} className="stroke-foreground/25" />
+              <line x1={gx(0)} x2={gx(0)} y1={plotTop - GA_Y_PAST} y2={plotBottom} className="stroke-foreground/25" />
+              <text x={plotRight + GA_X_PAST} y={gy(0) + GA_NAME_GAP} dy="0.8em" textAnchor="end" className={TICK}>
+                z
+              </text>
+              <text x={gx(0) - GA_NAME_GAP} y={plotTop - GA_Y_PAST} dy="0.8em" textAnchor="end" className={TICK}>
+                a
+              </text>
               <line
                 x1={gx(Math.max(-GA_Z, GA_A[0]))}
                 x2={gx(Math.min(GA_Z, GA_A[1]))}

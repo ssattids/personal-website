@@ -20,7 +20,7 @@ A note's figure has to land for a skimmer: the point shows within a second, the 
 - **Endpoints stay still:** boxes, labels and axes are static; only values, highlights and tokens move.
 - **Room for text:** size the `viewBox` for the longest label and caption the figure ever shows, not the first frame.
 - **Labels:** a row of inputs gets a thin bracket underneath, with its name below it in the colour of whatever the row feeds.
-- **Axes:** when a figure plots against axes, read [axis-names.md](axis-names.md) for where each axis's name goes.
+- **Axes:** when a figure plots against axes, read [axes.md](axes.md) for drawing both axes and where each one's name goes.
 
 ## Played figures
 
