@@ -23,16 +23,16 @@ import {
   texNote,
 } from "@/notes/parts"
 
-// a weighted sum is pink, like sigmoid's input in its note, and so is anything that can only ever be a straight line;
-// what an activation function gives back is warm, like sigmoid's output, and so is anything it has bent. Weights and
-// biases are yellow, as in the attention and normalization notes
+// the attention note's colours. What goes into a layer is green, like its embeddings, and what a layer gives, its
+// weighted sums, is pink, like its scores; so is anything that can only ever be a straight line. A layer's weights and
+// biases are purple, like its queries, and where two layers are worked through, the second layer's are blue, like its
+// values. What an activation function gives back is yellow, like the attention weights softmax gives back, and so is
+// anything it has bent
+const INPUT = "oklch(0.74 0.15 150)"
 const SUM = "oklch(0.72 0.17 350)"
-const ACT = "var(--signal-1)"
-const WEIGHT = "oklch(0.85 0.16 95)"
-// where two layers are worked through, the second layer's weights are teal and what it gives is blue, apart from the
-// first's
-const WEIGHT_2 = "oklch(0.8 0.12 185)"
-const OUTPUT = "oklch(0.7 0.14 255)"
+const WEIGHT = "oklch(0.7 0.17 300)"
+const WEIGHT_2 = "oklch(0.7 0.14 240)"
+const ACT = "oklch(0.85 0.16 95)"
 
 const EASE = [0.16, 1, 0.3, 1] as const
 const RISE = 8 // how far below its place a new value starts before it rises in
@@ -347,7 +347,7 @@ export function ActivationFunctionsNote() {
 const FORMULA = [
   `\\underbrace{${texColor(ACT, "a")}}_{${texNote("activations")}} \\;=\\;`,
   `\\underbrace{${texColor(ACT, "f")}}_{\\mathclap{${texNote("activation\nfunction")}}}`,
-  `\\big(\\underbrace{${texColor(WEIGHT, "W")} x + ${texColor(WEIGHT, "b")}}_{${texNote("weighted\n\\vphantom{d}sums, z")}}\\big)`,
+  `\\big(\\underbrace{${texColor(WEIGHT, "W")} ${texColor(INPUT, "x")} + ${texColor(WEIGHT, "b")}}_{${texNote("weighted\n\\vphantom{d}sums, z")}}\\big)`,
 ].join(" ")
 
 // the suggestion under an interactive figure: what to do, and what the reader will see
@@ -702,7 +702,7 @@ const mmBias = (j: number) => mmCell(MM_B_X, mmBiasTop(j))
 // the names over the parts, each with its letter in its colour
 const MM_NAMES = [
   { x: (MM_W_X + MM_W_RIGHT) / 2, y: MM_NAME_Y, name: "weights", letter: "W", color: WEIGHT },
-  { x: (MM_X_X + MM_X_RIGHT) / 2, y: MM_NAME_Y, name: "inputs", letter: "x", color: undefined },
+  { x: (MM_X_X + MM_X_RIGHT) / 2, y: MM_NAME_Y, name: "inputs", letter: "x", color: INPUT },
   { x: mmSum(0).x, y: MM_NAME_Y, name: "weighted sums", letter: "z", color: SUM },
   { x: mmAct(0).x, y: MM_NAME_Y, name: "activations", letter: "a", color: ACT },
   { x: mmBias(0).x, y: MM_B_NAME_Y, name: "biases", letter: "b", color: WEIGHT },
@@ -732,7 +732,7 @@ const MM_CALCS: Piece[][] = [
       ...(i > 0 ? [" + "] : []),
       ...bracketed(w, { text: fmt(w), from: mmWeight(j, i), color: WEIGHT, rank: i }),
       " × ",
-      { text: fmt(LAYER_INPUTS[i]), from: mmInput(i), rank: MM_INPUTS + i },
+      { text: fmt(LAYER_INPUTS[i]), from: mmInput(i), color: INPUT, rank: MM_INPUTS + i },
     ]),
     " + ",
     ...bracketed(LAYER_BIASES[j], { text: fmt(LAYER_BIASES[j]), from: mmBias(j), color: WEIGHT, rank: 2 * MM_INPUTS }),
@@ -751,7 +751,7 @@ const MM_CALCS: Piece[][] = [
 
 // a cell, as the attention note draws them: shaded by the size of its number against `scale`, with the number on it.
 // Under the shading it's solid, and a little bigger, so it covers the dashed outline of the cell it fills in
-function MatrixCell({ at, value, color = "var(--foreground)", scale }: { at: Spot; value: number; color?: string; scale: number }) {
+function MatrixCell({ at, value, color, scale }: { at: Spot; value: number; color: string; scale: number }) {
   const shade = Math.min(Math.abs(value) / scale, 1)
   const box = { x: at.x - MM_CELL_W / 2, y: at.y - MM_CELL_H / 2, width: MM_CELL_W, height: MM_CELL_H, rx: 4 }
   return (
@@ -823,7 +823,7 @@ function LayerMatrix() {
   const sumRow = working >= 0 ? working : relued >= 0 ? relued : weightsRow
   const actRow = relued >= 0 ? relued : tick >= reluStep(last) ? last : 0
   // an outline round what a step uses, in the colour of what it holds, gliding from row to row as the attention note's do
-  const ring = (x: number, top: number, width: number, shown: boolean, color?: string) => (
+  const ring = (x: number, top: number, width: number, shown: boolean, color: string) => (
     <rect
       width={width + 2 * MM_RING}
       height={MM_CELL_H + 2 * MM_RING}
@@ -831,7 +831,7 @@ function LayerMatrix() {
       fill="none"
       strokeWidth={1.5}
       stroke={color}
-      className={cn("pointer-events-none", !color && "stroke-foreground")}
+      className="pointer-events-none"
       style={{
         transform: `translate(${x - MM_RING}px, ${top - MM_RING}px)`,
         opacity: shown ? 1 : 0,
@@ -846,10 +846,7 @@ function LayerMatrix() {
         {/* each part's name over it, its letter in its colour, and the signs between the parts */}
         {MM_NAMES.map(({ x, y, name, letter, color }) => (
           <text key={letter} x={x} y={y} textAnchor="middle" className="fill-muted-foreground font-mono text-[11px]">
-            {name}{" "}
-            <tspan style={color ? { fill: color } : undefined} className={cn(!color && "fill-foreground")}>
-              {letter}
-            </tspan>
+            {name} <tspan style={{ fill: color }}>{letter}</tspan>
           </text>
         ))}
         {MM_SIGNS.map(({ sign, x, y }) => (
@@ -882,7 +879,7 @@ function LayerMatrix() {
           </g>
         ))}
         {LAYER_INPUTS.map((x, i) => (
-          <MatrixCell key={i} at={mmInput(i)} value={x} scale={Math.max(...LAYER_INPUTS)} />
+          <MatrixCell key={i} at={mmInput(i)} value={x} color={INPUT} scale={Math.max(...LAYER_INPUTS)} />
         ))}
         {LAYER_BIASES.map((b, j) => (
           <MatrixCell key={j} at={mmBias(j)} value={b} color={WEIGHT} scale={1} />
@@ -905,7 +902,7 @@ function LayerMatrix() {
         {/* a neuron's weights, the inputs, its bias and the weighted sum they make; or a weighted sum and the
             activation ReLU makes of it */}
         {ring(MM_W_X, mmTop(weightsRow), MM_W_RIGHT - MM_W_X, working >= 0, WEIGHT)}
-        {ring(MM_X_X, MM_X_TOP, MM_X_RIGHT - MM_X_X, working >= 0)}
+        {ring(MM_X_X, MM_X_TOP, MM_X_RIGHT - MM_X_X, working >= 0, INPUT)}
         {ring(MM_B_X, mmBiasTop(weightsRow), MM_CELL_W, working >= 0, WEIGHT)}
         {ring(MM_Z_X, mmTop(sumRow), MM_CELL_W, working >= 0 || relued >= 0, SUM)}
         {ring(MM_A_X, mmTop(actRow), MM_CELL_W, relued >= 0, ACT)}
@@ -959,7 +956,7 @@ const LW_STRAIGHT = LW_ROWS.map((j) => lwStraight(LW_Z_X + MM_CELL_W, j, LW_A_X,
 const LW_RELU = [LW_Z_X + MM_CELL_W + FLOW_GAP, LW_A_X - FLOW_GAP] // where ReLU's lines start and end
 const LW_NAMES = [
   { x: (LW_W_X + LW_W_RIGHT) / 2, name: "weights", letter: "W", color: WEIGHT },
-  { x: LW_X_X + MM_CELL_W / 2, name: "inputs", letter: "x", color: undefined },
+  { x: LW_X_X + MM_CELL_W / 2, name: "inputs", letter: "x", color: INPUT },
   { x: LW_Z_X + MM_CELL_W / 2, name: "output", letter: "z", color: SUM },
   { x: LW_A_X + MM_CELL_W / 2, name: "activations", letter: "a", color: ACT },
 ]
@@ -971,7 +968,7 @@ const LW_GROUPS = [
 ]
 
 // an empty box, outlined and lightly tinted in the colour of what it would hold
-function EmptyBox({ x, top, color = "var(--foreground)" }: { x: number; top: number; color?: string }) {
+function EmptyBox({ x, top, color }: { x: number; top: number; color: string }) {
   return (
     <rect
       x={x}
@@ -998,10 +995,7 @@ function LayerWiring() {
         {/* each part's name over it, its letter in its colour */}
         {LW_NAMES.map(({ x, name, letter, color }) => (
           <text key={letter} x={x} y={LW_NAME_Y} textAnchor="middle" className="fill-muted-foreground font-mono text-[11px]">
-            {name}{" "}
-            <tspan style={color ? { fill: color } : undefined} className={cn(!color && "fill-foreground")}>
-              {letter}
-            </tspan>
+            {name} <tspan style={{ fill: color }}>{letter}</tspan>
           </text>
         ))}
         <text
@@ -1020,7 +1014,7 @@ function LayerWiring() {
             {Array.from({ length: MM_INPUTS }, (_, i) => (
               <EmptyBox key={i} x={lwCol(i)} top={lwTop(r)} color={WEIGHT} />
             ))}
-            <EmptyBox x={LW_X_X} top={lwTop(r)} />
+            <EmptyBox x={LW_X_X} top={lwTop(r)} color={INPUT} />
             <EmptyBox x={LW_Z_X} top={lwTop(r)} color={SUM} />
             <EmptyBox x={LW_A_X} top={lwTop(r)} color={ACT} />
           </g>
@@ -1070,6 +1064,8 @@ const BL3_THICK = 10 // slab thickness along the flow axis
 const BL3_UX = 16 // per-column step into 3D depth (x and y)
 const BL3_UY = -8
 const BL3_VY = 22 // per-row step down
+const BL3_CELL_GAP = 2.5 // between neighbouring cells on a slab's face
+const BL3_CELL_R = 2.5 // how round each cell's corners are
 const BL3_Y0 = 84 // top of each slab's front edge; the 4×4 grid center sits at y = 112
 const BL3_CY = BL3_Y0 + (BL3_ROWS / 2) * BL3_VY + (BL3_COLS / 2) * BL3_UY
 const BL3_X1 = 103 // left edge of layer 1's slab (spans 103..177, center 140)
@@ -1095,7 +1091,8 @@ const BL3_SHADES_2 = [
 const poly = (pts: [number, number][]) => pts.map(([px, py]) => `${px},${py}`).join(" ")
 
 // a 2D matrix drawn as a 3D slab in oblique projection: an opaque card backing hides any line passing behind it,
-// with a lit top face, shaded front thickness edge, and a 4×4 grid of shaded cells on its right-facing surface
+// with a lit top face, shaded front thickness edge, and on its right-facing surface a 4×4 grid of cells, each its own
+// rounded square, shaded as the attention note shades them
 function Matrix3D({ x, y, color, shades }: { x: number; y: number; color: string; shades: number[][] }) {
   const depthX = BL3_COLS * BL3_UX
   const depthY = BL3_COLS * BL3_UY
@@ -1107,10 +1104,10 @@ function Matrix3D({ x, y, color, shades }: { x: number; y: number; color: string
   const blTop: [number, number] = [x + depthX, y + depthY]
   const brTop: [number, number] = [x + BL3_THICK + depthX, y + depthY]
   const brBot: [number, number] = [x + BL3_THICK + depthX, y + height + depthY]
-  const cellPt = (c: number, r: number): [number, number] => [
-    x + BL3_THICK + c * BL3_UX,
-    y + r * BL3_VY + c * BL3_UY,
-  ]
+  // each cell is drawn as a unit square, a column across and a row down, then laid onto the face; in those units, how
+  // far in from its column's and row's edges it sits
+  const across = Math.hypot(BL3_UX, BL3_UY) // a column's width, along the face
+  const [insetX, insetY] = [BL3_CELL_GAP / 2 / across, BL3_CELL_GAP / 2 / BL3_VY]
 
   return (
     <g>
@@ -1136,21 +1133,24 @@ function Matrix3D({ x, y, color, shades }: { x: number; y: number; color: string
         strokeWidth={1}
         strokeLinejoin="round"
       />
-      {/* 2D matrix grid on the visible face */}
-      {shades.map((row, r) =>
-        row.map((shade, c) => (
-          <polygon
-            key={`${r}-${c}`}
-            points={poly([cellPt(c, r), cellPt(c + 1, r), cellPt(c + 1, r + 1), cellPt(c, r + 1)])}
-            fill={color}
-            fillOpacity={0.07 + shade * 0.28}
-            stroke={color}
-            strokeOpacity={0.35}
-            strokeWidth={0.85}
-            strokeLinejoin="round"
-          />
-        )),
-      )}
+      {/* the matrix on the visible face, an entry to a cell */}
+      <g transform={`matrix(${BL3_UX} ${BL3_UY} 0 ${BL3_VY} ${x + BL3_THICK} ${y})`}>
+        {shades.map((row, r) =>
+          row.map((shade, c) => (
+            <rect
+              key={`${r}-${c}`}
+              x={c + insetX}
+              y={r + insetY}
+              width={1 - 2 * insetX}
+              height={1 - 2 * insetY}
+              rx={BL3_CELL_R / across}
+              ry={BL3_CELL_R / BL3_VY}
+              fill={color}
+              fillOpacity={0.1 + shade * 0.75}
+            />
+          )),
+        )}
+      </g>
       <polygon
         points={poly([frTop, brTop, brBot, frBot])}
         fill="none"
@@ -1178,12 +1178,12 @@ function BetweenLayers() {
         <PartName x={BL3_X2 + BL3_SPAN / 2} y={BL3_NAME_Y} name="layer 2" letter="W^{(2)}" color={WEIGHT_2} />
 
         {/* input line entering behind layer 1 */}
-        <text x={32} y={BL3_CY} dy="0.35em" textAnchor="middle" className="fill-foreground font-mono text-[12px]">
+        <text x={32} y={BL3_CY} dy="0.35em" textAnchor="middle" fill={INPUT} className="font-mono text-[12px]">
           x
         </text>
         <FlowLine
           flow={{ d: `M46,${BL3_CY} L${BL3_X1 - FLOW_GAP},${BL3_CY}`, arrow: { x: BL3_X1 - FLOW_GAP, y: BL3_CY } }}
-          color="var(--foreground)"
+          color={INPUT}
           moving={moving}
         />
 
@@ -1230,13 +1230,13 @@ function BetweenLayers() {
         <Matrix3D x={BL3_X2} y={BL3_Y0} color={WEIGHT_2} shades={BL3_SHADES_2} />
 
         {/* animated line emerging from layer 2's face to the output */}
-        <circle cx={m2Exit} cy={BL3_CY} r={3.5} fill={OUTPUT} className="stroke-card" strokeWidth={1.5} />
+        <circle cx={m2Exit} cy={BL3_CY} r={3.5} fill={SUM} className="stroke-card" strokeWidth={1.5} />
         <FlowLine
           flow={{ d: `M${m2Exit + 4},${BL3_CY} L592,${BL3_CY}`, arrow: { x: 592, y: BL3_CY } }}
-          color={OUTPUT}
+          color={SUM}
           moving={moving}
         />
-        <text x={606} y={BL3_CY} dy="0.35em" textAnchor="middle" fill={OUTPUT} className="font-mono text-[12px]">
+        <text x={606} y={BL3_CY} dy="0.35em" textAnchor="middle" fill={SUM} className="font-mono text-[12px]">
           y
         </text>
       </svg>
@@ -1368,11 +1368,11 @@ const LC_MERGED_B: Spot = { x: LC_W / 2, y: LC_B_TOP + MM_CELL_H / 2 }
 // the names over the parts, each with its letter in its colour; the layers' names go as they merge, and the one layer
 // they become gets its own
 const LC_NAMES = [
-  { x: lcX(1).x, name: "inputs", letter: "x", color: undefined, merges: false },
+  { x: lcX(1).x, name: "inputs", letter: "x", color: INPUT, merges: false },
   { x: LC_W1_X + LC_ROW_W / 2, name: "weights", letter: "W^{(1)}", color: WEIGHT, merges: true },
-  { x: lcH(1).x, name: "hidden", letter: "h", color: SUM, merges: true },
+  { x: lcH(1).x, name: "hidden", letter: "h", color: INPUT, merges: true },
   { x: LC_W2_X + LC_ROW_W / 2, name: "weights", letter: "W^{(2)}", color: WEIGHT_2, merges: true },
-  { x: LC_Y.x, name: "output", letter: "y", color: OUTPUT, merges: false },
+  { x: LC_Y.x, name: "output", letter: "y", color: SUM, merges: false },
 ]
 
 const lcLineY = (k: number) => LC_EQ_TOP + k * LC_EQ_STEP
@@ -1402,23 +1402,23 @@ function lcEquation(col: number) {
 
   for (const j of LC_NEURONS)
     add([
-      { text: lcHidden(j), to: lcH(j), color: SUM },
+      { text: lcHidden(j), to: lcH(j), color: INPUT },
       " = ",
       ...LC_INPUTS.flatMap((i): Piece[] => [
         ...(i > 1 ? [" + "] : []),
         { text: lcWeight(1, j, i), from: lcW1(j, i), color: WEIGHT, rank: i },
-        { text: lcInput(i), from: lcX(i), rank: LC_INPUTS.length + i },
+        { text: lcInput(i), from: lcX(i), color: INPUT, rank: LC_INPUTS.length + i },
       ]),
       " + ",
       { text: lcBias(1, j), from: lcB1(j), color: WEIGHT, rank: 2 * LC_INPUTS.length + 1 },
     ])
   add([
-    { text: "y", to: LC_Y, color: OUTPUT },
+    { text: "y", to: LC_Y, color: SUM },
     " = ",
     ...LC_NEURONS.flatMap((j): Piece[] => [
       ...(j > 1 ? [" + "] : []),
       { text: lcWeight(2, 1, j), from: lcW2(j), color: WEIGHT_2, rank: j },
-      { text: lcHidden(j), from: lcH(j), color: SUM, rank: LC_NEURONS.length + j },
+      { text: lcHidden(j), from: lcH(j), color: INPUT, rank: LC_NEURONS.length + j },
     ]),
     " + ",
     { text: lcBias(2), from: LC_B2, color: WEIGHT_2, rank: 2 * LC_NEURONS.length + 1 },
@@ -1449,7 +1449,7 @@ function lcEquation(col: number) {
         { text: lcWeight(1, j, i), from: at(swapped, lcWeight(1, j, i)), color: WEIGHT, rank: 3 * i + j },
       ]),
       ") ",
-      { text: lcInput(i), from: at(swapped, lcInput(i)), rank: 3 * i + 3 },
+      { text: lcInput(i), from: at(swapped, lcInput(i)), color: INPUT, rank: 3 * i + 3 },
     ]),
     " + ",
     "(",
@@ -1472,13 +1472,13 @@ function lcEquation(col: number) {
   }
   add([
     " = ",
-    { text: lcConst(1), from: factorSpot(0), color: WEIGHT, rank: 1 },
-    { text: lcInput(1), from: at(expanded, lcInput(1)), rank: 2 },
+    { text: lcConst(1), from: factorSpot(0), rank: 1 },
+    { text: lcInput(1), from: at(expanded, lcInput(1)), color: INPUT, rank: 2 },
     " + ",
-    { text: lcConst(2), from: factorSpot(1), color: WEIGHT, rank: 3 },
-    { text: lcInput(2), from: at(expanded, lcInput(2)), rank: 4 },
+    { text: lcConst(2), from: factorSpot(1), rank: 3 },
+    { text: lcInput(2), from: at(expanded, lcInput(2)), color: INPUT, rank: 4 },
     " + ",
-    { text: lcConst(3), from: factorSpot(2), color: WEIGHT, rank: 5 },
+    { text: lcConst(3), from: factorSpot(2), rank: 5 },
   ])
   return { lines, starts }
 }
@@ -1646,12 +1646,12 @@ function LinearCollapse() {
 
         {/* the inputs and the output stay put */}
         {LC_INPUTS.map((i) => (
-          <SymbolCell key={i} at={lcX(i)} text={lcInput(i)} />
+          <SymbolCell key={i} at={lcX(i)} text={lcInput(i)} color={INPUT} />
         ))}
         <EmptyCell at={LC_Y} />
         {tick >= LC_LAYER2 && (
           <Landing {...lands(LC_LAYER2)}>
-            <SymbolCell at={LC_Y} text="y" color={OUTPUT} />
+            <SymbolCell at={LC_Y} text="y" color={SUM} />
           </Landing>
         )}
 
@@ -1681,7 +1681,7 @@ function LinearCollapse() {
               <EmptyCell at={lcH(j)} />
               {tick >= j && (
                 <Landing {...lands(j)}>
-                  <SymbolCell at={lcH(j)} text={lcHidden(j)} color={SUM} />
+                  <SymbolCell at={lcH(j)} text={lcHidden(j)} color={INPUT} />
                 </Landing>
               )}
             </g>
@@ -1749,33 +1749,30 @@ function LinearCollapse() {
             transition={{ ...FADE, delay: now(LC_CONSTANTS) ? LC_CONST_NOTE_AT : 0 }}
           >
             {LC_CONST_XS.map((x, i) => (
-              <line key={i} x1={x} x2={x} y1={LC_BRACKET_TOP} y2={LC_BRACKET_MID} stroke={WEIGHT} strokeOpacity={0.75} strokeWidth={1.25} />
+              <line key={i} x1={x} x2={x} y1={LC_BRACKET_TOP} y2={LC_BRACKET_MID} strokeWidth={1.25} className="stroke-muted-foreground" />
             ))}
             <line
               x1={LC_CONST_XS[0]}
               x2={LC_CONST_XS[LC_CONST_XS.length - 1]}
               y1={LC_BRACKET_MID}
               y2={LC_BRACKET_MID}
-              stroke={WEIGHT}
-              strokeOpacity={0.75}
               strokeWidth={1.25}
+              className="stroke-muted-foreground"
             />
             <line
               x1={LC_CONST_MID}
               x2={LC_CONST_MID}
               y1={LC_BRACKET_MID}
               y2={LC_BRACKET_BOT}
-              stroke={WEIGHT}
-              strokeOpacity={0.75}
               strokeWidth={1.25}
+              className="stroke-muted-foreground"
             />
             <text
               x={LC_CONST_MID}
               y={LC_CONST_LABEL_Y}
               dy="0.35em"
               textAnchor="middle"
-              fill={WEIGHT}
-              className="font-mono text-[11px]"
+              className="fill-foreground font-mono text-[11px]"
             >
               These are just constants
             </text>
@@ -1786,13 +1783,13 @@ function LinearCollapse() {
             what they take, its bias and the output; or the one layer's weights and bias, and what each is on the last
             line */}
         {ring(LC_W1_X, cellTop(lcRow(row)), LC_ROW_W, MM_CELL_H, neuron > 0, WEIGHT)}
-        {ring(LC_X_X, LC_TOP, MM_CELL_W, column, neuron > 0)}
+        {ring(LC_X_X, LC_TOP, MM_CELL_W, column, neuron > 0, INPUT)}
         {ring(LC_B1_X, cellTop(lcBiasRow(row)), MM_CELL_W, MM_CELL_H, neuron > 0, WEIGHT)}
-        {ring(LC_H_X, cellTop(lcRow(row)), MM_CELL_W, MM_CELL_H, neuron > 0, SUM)}
-        {ring(LC_H_X, LC_TOP, MM_CELL_W, column, now(LC_LAYER2), SUM)}
+        {ring(LC_H_X, cellTop(lcRow(row)), MM_CELL_W, MM_CELL_H, neuron > 0, INPUT)}
+        {ring(LC_H_X, LC_TOP, MM_CELL_W, column, now(LC_LAYER2), INPUT)}
         {ring(LC_W2_X, cellTop(LC_MIDDLE), LC_ROW_W, MM_CELL_H, now(LC_LAYER2), WEIGHT_2)}
         {ring(LC_B2_X, LC_B_TOP, MM_CELL_W, MM_CELL_H, now(LC_LAYER2), WEIGHT_2)}
-        {ring(LC_Y_X, cellTop(LC_MIDDLE), MM_CELL_W, MM_CELL_H, now(LC_LAYER2), OUTPUT)}
+        {ring(LC_Y_X, cellTop(LC_MIDDLE), MM_CELL_W, MM_CELL_H, now(LC_LAYER2), SUM)}
         {ring(LC_MERGED_X, cellTop(LC_MIDDLE), LC_MERGED_ROW, MM_CELL_H, now(LC_MERGE), undefined, LC_MERGED_AT)}
         {ring(LC_MERGED_B_X, LC_B_TOP, LC_MERGED_B_W, MM_CELL_H, now(LC_MERGE), undefined, LC_MERGED_AT)}
         {LC_FACTORS.map(({ x, width, y }, n) => (
@@ -1888,7 +1885,7 @@ function ComfortPlot({ clip, children }: { clip: string; children: ReactNode }) 
         comfort
       </text>
       <text x={CF_RIGHT + CF_X_PAST} y={cfy(0) + CF_NAME_GAP} dy="0.8em" textAnchor="end" className={TICK}>
-        temperature x, °C
+        temperature <tspan fill={INPUT}>x</tspan>, °C
       </text>
       {CF_T_TICKS.map((t) => (
         <text key={t} x={cfx(t)} y={CF_BOTTOM + CF_TICK_GAP} dy="0.8em" textAnchor="middle" className={TICK}>
@@ -2076,7 +2073,7 @@ function OneBend() {
         ))}
         <line x1={bdx(0)} x2={bdx(0)} y1={BD_TOP - BD_Y_PAST} y2={BD_BOTTOM} className="stroke-foreground/25" />
         <text x={BD_RIGHT + BD_X_PAST} y={bdy(0) + BD_NAME_GAP} dy="0.8em" textAnchor="end" className={TICK}>
-          input x
+          input <tspan fill={INPUT}>x</tspan>
         </text>
         {/* both lines share the up axis, so its name gives both, coloured as their lines */}
         <text x={bdx(0) - BD_NAME_GAP} y={BD_TOP - BD_Y_PAST} dy="0.8em" textAnchor="end" className={TICK}>
@@ -2152,7 +2149,7 @@ type Mode = 0 | 1 // with ReLU, or with no activation function
 // neuron k's line, times its weight, bent by ReLU or not
 const pieceOf = (k: number, mode: Mode) => (x: number) =>
   NEURONS[k].weight * (mode === 0 ? relu(x - NEURONS[k].bend) : x - NEURONS[k].bend)
-// color-coded label for piece k: ReLU in orange, weight & bias in yellow, x in white
+// color-coded label for piece k: ReLU in yellow, weight & bias in purple, x in green
 function pieceLabel(k: number, mode: Mode) {
   const { bend, weight } = NEURONS[k]
   const neg = weight < 0
@@ -2161,7 +2158,7 @@ function pieceLabel(k: number, mode: Mode) {
   const inner = (
     <>
       <tspan fill={WEIGHT}>{fmt(slope)}</tspan>
-      <tspan className="fill-foreground">x</tspan>
+      <tspan fill={INPUT}>x</tspan>
       {" − "}
       <tspan fill={WEIGHT}>{fmt(bias)}</tspan>
     </>
