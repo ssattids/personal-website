@@ -364,6 +364,15 @@ export type Post = {
 
 export const posts: Post[] = [
   {
+    slug: "activation-functions",
+    title: "Activation functions",
+    summary: "What an activation function does inside a neuron, why a network without one can only draw straight lines, and how its bends let it learn curves.",
+    tags: ["ML fundamentals", "activation functions"],
+    date: "Dec 2026",
+    readingTime: "8 min",
+    url: "/notes/activation-functions",
+  },
+  {
     slug: "layer-norm",
     title: "Network normalization",
     summary: "Why networks rescale the numbers between layers, how layer norm does it, and why transformers use it over batch norm.",
@@ -479,12 +488,6 @@ export const posts: Post[] = [
     date: "Nov 2026",
     readingTime: "5 min",
     url: "/notes/cross-entropy-loss",
-  },
-  {
-    slug: "activation-functions",
-    title: "Activation functions",
-    summary: "What activation functions do between layers, and how sigmoid, tanh and ReLU differ.",
-    tags: ["ML fundamentals", "activation functions"],
   },
   {
     slug: "long-horizon-voice-agents",
