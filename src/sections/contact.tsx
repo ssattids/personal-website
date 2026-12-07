@@ -4,6 +4,7 @@ import { Copy, Mail } from "lucide-react"
 import { toast } from "sonner"
 
 import { profile } from "@/data/content"
+import { Locator } from "@/components/locator"
 import { Panel } from "@/components/panel"
 import { SectionHeading } from "@/components/section-heading"
 import { SlideButton } from "@/components/slide-button"
@@ -59,39 +60,41 @@ export function Contact({ className }: { className?: string }) {
           }
         />
 
-        <Card ref={ref} className="overflow-hidden p-0">
-          <div className="flex items-center gap-2 border-b bg-muted/40 px-4 py-2.5">
-            <span className="size-3 rounded-full bg-red-400/80" />
-            <span className="size-3 rounded-full bg-yellow-400/80" />
-            <span className="size-3 rounded-full bg-green-400/80" />
-            <span className="ml-3 font-mono text-xs text-muted-foreground">salar@boston: ~</span>
-          </div>
-          <div className="min-h-64 p-5 font-mono text-sm">
-            {lines.slice(0, shown).map((l, i) => (
-              <motion.p
-                key={i}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                className={l.cmd ? "mt-3 first:mt-0" : "text-muted-foreground whitespace-pre"}
-              >
-                {l.cmd && <span className="text-signal-3">❯ </span>}
-                {l.text}
-              </motion.p>
-            ))}
-            {shown >= lines.length && (
-              <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-6 flex flex-wrap gap-3">
-                <SlideButton label="Send an email" href={`mailto:${profile.email}`} icon={<Mail />} />
-                <Button variant="outline" className="h-auto rounded-lg border-white/20 py-2" onClick={copyEmail}>
-                  <Copy /> Copy address
-                </Button>
-              </motion.div>
-            )}
-            <p className="mt-4">
-              <span className="text-signal-3">❯ </span>
-              <span className="inline-block h-4 w-2 translate-y-0.5 bg-foreground/70 [animation:caret-blink_1s_steps(1)_infinite]" />
-            </p>
-          </div>
-        </Card>
+        <Locator name="terminal">
+          <Card ref={ref} className="overflow-hidden p-0">
+            <div className="flex items-center gap-2 border-b bg-muted/40 px-4 py-2.5">
+              <span className="size-3 rounded-full bg-red-400/80" />
+              <span className="size-3 rounded-full bg-yellow-400/80" />
+              <span className="size-3 rounded-full bg-green-400/80" />
+              <span className="ml-3 font-mono text-xs text-muted-foreground">salar@boston: ~</span>
+            </div>
+            <div className="min-h-64 p-5 font-mono text-sm">
+              {lines.slice(0, shown).map((l, i) => (
+                <motion.p
+                  key={i}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className={l.cmd ? "mt-3 first:mt-0" : "text-muted-foreground whitespace-pre"}
+                >
+                  {l.cmd && <span className="text-signal-3">❯ </span>}
+                  {l.text}
+                </motion.p>
+              ))}
+              {shown >= lines.length && (
+                <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-6 flex flex-wrap gap-3">
+                  <SlideButton label="Send an email" href={`mailto:${profile.email}`} icon={<Mail />} />
+                  <Button variant="outline" className="h-auto rounded-lg border-white/20 py-2" onClick={copyEmail}>
+                    <Copy /> Copy address
+                  </Button>
+                </motion.div>
+              )}
+              <p className="mt-4">
+                <span className="text-signal-3">❯ </span>
+                <span className="inline-block h-4 w-2 translate-y-0.5 bg-foreground/70 [animation:caret-blink_1s_steps(1)_infinite]" />
+              </p>
+            </div>
+          </Card>
+        </Locator>
       </div>
     </Panel>
   )

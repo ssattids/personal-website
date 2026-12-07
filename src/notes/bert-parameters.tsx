@@ -1,6 +1,7 @@
 import { memo, useRef, type ReactNode } from "react"
 import { AnimatePresence, motion } from "motion/react"
 
+import { Locator } from "@/components/locator"
 import { Tex } from "@/components/tex"
 import { cn } from "@/lib/utils"
 import { useStepLoop } from "@/notes/attention"
@@ -509,14 +510,18 @@ export function BertParametersNote() {
     <>
       <Section>
         <H2>Background</H2>
-        <Bullets
-          items={["BERT-base has about 110 million parameters: let us visualize where all these parameters come from."]}
-        />
+        <Locator name="background">
+          <Bullets
+            items={["BERT-base has about 110 million parameters: let us visualize where all these parameters come from."]}
+          />
+        </Locator>
       </Section>
 
       <Section>
         <H2>Visually counting the parameters</H2>
-        <ParameterCount />
+        <Locator name="parameter-count">
+          <ParameterCount />
+        </Locator>
       </Section>
     </>
   )

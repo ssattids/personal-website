@@ -4,6 +4,7 @@ import { ChevronDown } from "lucide-react"
 import { Link } from "react-router"
 
 import { cn } from "@/lib/utils"
+import { Locator } from "@/components/locator"
 import { Tex } from "@/components/tex"
 import { Card } from "@/components/ui/card"
 
@@ -40,14 +41,17 @@ export function Section({ children }: { children: ReactNode }) {
   )
 }
 
+// each bullet is a Locator, named after the Locator around its list: "… › two-steps › bullet 1 › sub-bullet 2"
 export function Bullets({ items }: { items: ReactNode[] }) {
   return (
     <ul className="mt-4 space-y-3 text-muted-foreground">
       {items.map((t, i) => (
-        <li key={i} className="flex gap-3 leading-relaxed">
-          <span className="mt-2.5 size-1 shrink-0 rounded-full bg-foreground" />
-          <span className="min-w-0 flex-1">{t}</span>
-        </li>
+        <Locator key={i} name={`bullet ${i + 1}`}>
+          <li className="flex gap-3 leading-relaxed">
+            <span className="mt-2.5 size-1 shrink-0 rounded-full bg-foreground" />
+            <span className="min-w-0 flex-1">{t}</span>
+          </li>
+        </Locator>
       ))}
     </ul>
   )
@@ -57,10 +61,12 @@ export function SubBullets({ items }: { items: ReactNode[] }) {
   return (
     <ul className="mt-3 space-y-2">
       {items.map((t, i) => (
-        <li key={i} className="flex gap-3 leading-relaxed">
-          <span className="mt-2.5 size-1 shrink-0 rounded-full border border-foreground" />
-          <span className="min-w-0 flex-1">{t}</span>
-        </li>
+        <Locator key={i} name={`sub-bullet ${i + 1}`}>
+          <li className="flex gap-3 leading-relaxed">
+            <span className="mt-2.5 size-1 shrink-0 rounded-full border border-foreground" />
+            <span className="min-w-0 flex-1">{t}</span>
+          </li>
+        </Locator>
       ))}
     </ul>
   )

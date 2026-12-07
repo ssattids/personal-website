@@ -18,6 +18,7 @@ import {
   texNote,
   Tip,
 } from "@/notes/parts"
+import { Locator } from "@/components/locator"
 import { Tex } from "@/components/tex"
 
 // scores going in are orange, the same as the sliders; probabilities coming out are blue, everywhere on the page
@@ -41,229 +42,265 @@ export function SoftmaxNote() {
     <>
       <Section>
         <H2>Background</H2>
-        <Bullets
-          items={[
-            "A model often ends with a list of raw scores, one per option: one per class, or one per word in attention.",
-            "Scores can be any size and any sign, so they can't be read as chances directly.",
-            "Softmax turns them into probabilities: every one between 0 and 1, all adding up to 1, with the order kept.",
-          ]}
-        />
+        <Locator name="background">
+          <Bullets
+            items={[
+              "A model often ends with a list of raw scores, one per option: one per class, or one per word in attention.",
+              "Scores can be any size and any sign, so they can't be read as chances directly.",
+              "Softmax turns them into probabilities: every one between 0 and 1, all adding up to 1, with the order kept.",
+            ]}
+          />
+        </Locator>
       </Section>
 
       <Section>
         <H2>The formula</H2>
-        <Bullets
-          items={[
-            <>
-              Raise <M>{"e"}</M> to the power of each score, so every one is positive.
-            </>,
-            "Divide each by the total, so they add up to 1.",
-          ]}
-        />
-        <Formula tex={FORMULA} animate />
-        <Components
-          items={[
-            <>
-              <M>{"p_i"}</M> = the probability softmax gives option <M>{"i"}</M>
-            </>,
-            <>
-              <M>{"x_i"}</M> = the score for option <M>{"i"}</M>, any real number
-            </>,
-            <>
-              <M>{"e^{x_i}"}</M> = <M>{"e \\approx 2.718"}</M> raised to that score, always positive
-            </>,
-            <>
-              <M>{"n"}</M> = how many options there are
-            </>,
-          ]}
-        />
+        <Locator name="formula-intro">
+          <Bullets
+            items={[
+              <>
+                Raise <M>{"e"}</M> to the power of each score, so every one is positive.
+              </>,
+              "Divide each by the total, so they add up to 1.",
+            ]}
+          />
+        </Locator>
+        <Locator name="formula">
+          <Formula tex={FORMULA} animate />
+        </Locator>
+        <Locator name="components">
+          <Components
+            items={[
+              <>
+                <M>{"p_i"}</M> = the probability softmax gives option <M>{"i"}</M>
+              </>,
+              <>
+                <M>{"x_i"}</M> = the score for option <M>{"i"}</M>, any real number
+              </>,
+              <>
+                <M>{"e^{x_i}"}</M> = <M>{"e \\approx 2.718"}</M> raised to that score, always positive
+              </>,
+              <>
+                <M>{"n"}</M> = how many options there are
+              </>,
+            ]}
+          />
+        </Locator>
       </Section>
 
       <Section>
         <H2>Why eˣ for softmax?</H2>
-        <Bullets
-          items={["Softmax needs a function that turns each score into a weight. eˣ has everything that job asks for."]}
-        />
-        <div className="mt-4 space-y-3">
-          <Accordion title="Suitable for a probability function">
-            <SubBullets
-              items={[
-                <>
-                  Probabilities can't be negative and must add up to 1.
-                  <SubBullets
-                    items={[
-                      "Every negative input gets a positive input.",
-                      <>
-                        Dividing each weight by the total makes them add up to 1, and <M>{"e^x"}</M> is above 0 for every{" "}
-                        <M>{"x"}</M> (even <M>{"e^{-5}"}</M> is 0.007), so none is negative.
-                      </>,
-                    ]}
-                  />
-                </>,
-              ]}
-            />
-          </Accordion>
-          <Accordion title="Only the gaps matter">
-            <SubBullets
-              items={[
-                <>
-                  <M>{"e^{a + b} = e^a \\cdot e^b"}</M>: adding to the exponent multiplies the result. So adding 1 to a score
-                  multiplies its weight by <M>{"e \\approx 2.7"}</M>, and adding 2 multiplies it by 7.4.
-                </>,
-                <>
-                  Add the same <M>{"c"}</M> to every score, and every weight and the total get multiplied by{" "}
-                  <M>{"e^c"}</M>, which cancels:
-                  <Tex display>
-                    {"\\dfrac{e^{x_i + c}}{\\sum_j e^{x_j + c}} = \\dfrac{e^c \\, e^{x_i}}{e^c \\sum_j e^{x_j}} = \\dfrac{e^{x_i}}{\\sum_j e^{x_j}}"}
-                  </Tex>
-                </>,
-                <>
-                  So <M>{"[0, 1]"}</M> and <M>{"[100, 101]"}</M> give the same probabilities, 0.27 and 0.73. Only the gap of
-                  1 counts.
-                  <SubBullets
-                    items={[
-                      <>
-                        Scenario A, <M>{"x_0 = 0"}</M> and <M>{"x_1 = 1"}</M>:
-                        <Tex display>
-                          {[
-                            "\\begin{gathered}",
-                            "p_0 = \\dfrac{e^0}{e^0 + e^1} = \\dfrac{1}{1 + 2.72} = 0.27 \\\\[0.8em]",
-                            "p_1 = \\dfrac{e^1}{e^0 + e^1} = \\dfrac{2.72}{1 + 2.72} = 0.73",
-                            "\\end{gathered}",
-                          ].join(" ")}
-                        </Tex>
-                      </>,
-                      <>
-                        Scenario B, <M>{"x_0 = 100"}</M> and <M>{"x_1 = 101"}</M>: pull <M>{"e^{100}"}</M> out of the top and
-                        bottom, and it cancels.
-                        <Tex display>
-                          {[
-                            "\\begin{gathered}",
-                            "p_0 = \\dfrac{e^{100}}{e^{100} + e^{101}} = \\dfrac{e^{100} \\cdot 1}{e^{100} (1 + e)} = \\dfrac{1}{1 + 2.72} = 0.27 \\\\[0.8em]",
-                            "p_1 = \\dfrac{e^{101}}{e^{100} + e^{101}} = \\dfrac{e^{100} \\cdot e}{e^{100} (1 + e)} = \\dfrac{2.72}{1 + 2.72} = 0.73",
-                            "\\end{gathered}",
-                          ].join(" ")}
-                        </Tex>
-                      </>,
-                    ]}
-                  />
-                </>,
-                <>
-                  A gap of <M>{"d"}</M> between two scores makes one probability <M>{"e^d"}</M> times the other: a gap of 1
-                  is 2.7×, 2 is 7.4×, 5 is 148×.
-                </>,
-                <>
-                  It's what lets the code below subtract the largest score: <M>{"e^{1000}"}</M> overflows, but shifting
-                  every score down by 1000 changes nothing.
-                </>,
-              ]}
-            />
-          </Accordion>
-          <Accordion title="Easy to train">
-            <SubBullets
-              items={[
-                "A network learns by nudging its scores along their gradients, so the function needs to be smooth, with no jumps or corners. eˣ is smooth everywhere.",
-                <>
-                  Its gradient is itself,{" "}
-                  <span className="whitespace-nowrap">
-                    <Tip tip={<>gradient of <M>{"e^x"}</M> with respect to <M>{"x"}</M></>}>
-                      <M>{"\\tfrac{d}{dx} e^x"}</M>
-                    </Tip>{" "}
-                    <M>{"= e^x"}</M>
-                  </span>
-                  , so the gradient reuses values already worked
-                  out. For softmax,{" "}
-                  <span className="whitespace-nowrap">
-                    <Tip tip={<>gradient of <M>{"p_i"}</M> with respect to <M>{"x_i"}</M></>}>
-                      <M>{"\\tfrac{\\partial p_i}{\\partial x_i}"}</M>
-                    </Tip>{" "}
-                    <M>{"= p_i (1 - p_i)"}</M>
-                  </span>
-                  {" "}which is very simple to calculate.
-                </>,
-                "Compared to argmax: argmax is flat almost everywhere, so its gradient is 0 and there's nothing to learn from.",
-              ]}
-            />
-          </Accordion>
-        </div>
-        <ExpExplorer />
+        <Locator name="why-exp">
+          <Bullets
+            items={["Softmax needs a function that turns each score into a weight. eˣ has everything that job asks for."]}
+          />
+        </Locator>
+        <Locator name="reasons">
+          <div className="mt-4 space-y-3">
+            <Locator name="probability">
+              <Accordion title="Suitable for a probability function">
+                <SubBullets
+                  items={[
+                    <>
+                      Probabilities can't be negative and must add up to 1.
+                      <SubBullets
+                        items={[
+                          "Every negative input gets a positive input.",
+                          <>
+                            Dividing each weight by the total makes them add up to 1, and <M>{"e^x"}</M> is above 0 for every{" "}
+                            <M>{"x"}</M> (even <M>{"e^{-5}"}</M> is 0.007), so none is negative.
+                          </>,
+                        ]}
+                      />
+                    </>,
+                  ]}
+                />
+              </Accordion>
+            </Locator>
+            <Locator name="only-gaps-matter">
+              <Accordion title="Only the gaps matter">
+                <SubBullets
+                  items={[
+                    <>
+                      <M>{"e^{a + b} = e^a \\cdot e^b"}</M>: adding to the exponent multiplies the result. So adding 1 to a score
+                      multiplies its weight by <M>{"e \\approx 2.7"}</M>, and adding 2 multiplies it by 7.4.
+                    </>,
+                    <>
+                      Add the same <M>{"c"}</M> to every score, and every weight and the total get multiplied by{" "}
+                      <M>{"e^c"}</M>, which cancels:
+                      <Tex display>
+                        {"\\dfrac{e^{x_i + c}}{\\sum_j e^{x_j + c}} = \\dfrac{e^c \\, e^{x_i}}{e^c \\sum_j e^{x_j}} = \\dfrac{e^{x_i}}{\\sum_j e^{x_j}}"}
+                      </Tex>
+                    </>,
+                    <>
+                      So <M>{"[0, 1]"}</M> and <M>{"[100, 101]"}</M> give the same probabilities, 0.27 and 0.73. Only the gap of
+                      1 counts.
+                      <SubBullets
+                        items={[
+                          <>
+                            Scenario A, <M>{"x_0 = 0"}</M> and <M>{"x_1 = 1"}</M>:
+                            <Tex display>
+                              {[
+                                "\\begin{gathered}",
+                                "p_0 = \\dfrac{e^0}{e^0 + e^1} = \\dfrac{1}{1 + 2.72} = 0.27 \\\\[0.8em]",
+                                "p_1 = \\dfrac{e^1}{e^0 + e^1} = \\dfrac{2.72}{1 + 2.72} = 0.73",
+                                "\\end{gathered}",
+                              ].join(" ")}
+                            </Tex>
+                          </>,
+                          <>
+                            Scenario B, <M>{"x_0 = 100"}</M> and <M>{"x_1 = 101"}</M>: pull <M>{"e^{100}"}</M> out of the top and
+                            bottom, and it cancels.
+                            <Tex display>
+                              {[
+                                "\\begin{gathered}",
+                                "p_0 = \\dfrac{e^{100}}{e^{100} + e^{101}} = \\dfrac{e^{100} \\cdot 1}{e^{100} (1 + e)} = \\dfrac{1}{1 + 2.72} = 0.27 \\\\[0.8em]",
+                                "p_1 = \\dfrac{e^{101}}{e^{100} + e^{101}} = \\dfrac{e^{100} \\cdot e}{e^{100} (1 + e)} = \\dfrac{2.72}{1 + 2.72} = 0.73",
+                                "\\end{gathered}",
+                              ].join(" ")}
+                            </Tex>
+                          </>,
+                        ]}
+                      />
+                    </>,
+                    <>
+                      A gap of <M>{"d"}</M> between two scores makes one probability <M>{"e^d"}</M> times the other: a gap of 1
+                      is 2.7×, 2 is 7.4×, 5 is 148×.
+                    </>,
+                    <>
+                      It's what lets the code below subtract the largest score: <M>{"e^{1000}"}</M> overflows, but shifting
+                      every score down by 1000 changes nothing.
+                    </>,
+                  ]}
+                />
+              </Accordion>
+            </Locator>
+            <Locator name="easy-to-train">
+              <Accordion title="Easy to train">
+                <SubBullets
+                  items={[
+                    "A network learns by nudging its scores along their gradients, so the function needs to be smooth, with no jumps or corners. eˣ is smooth everywhere.",
+                    <>
+                      Its gradient is itself,{" "}
+                      <span className="whitespace-nowrap">
+                        <Tip tip={<>gradient of <M>{"e^x"}</M> with respect to <M>{"x"}</M></>}>
+                          <M>{"\\tfrac{d}{dx} e^x"}</M>
+                        </Tip>{" "}
+                        <M>{"= e^x"}</M>
+                      </span>
+                      , so the gradient reuses values already worked
+                      out. For softmax,{" "}
+                      <span className="whitespace-nowrap">
+                        <Tip tip={<>gradient of <M>{"p_i"}</M> with respect to <M>{"x_i"}</M></>}>
+                          <M>{"\\tfrac{\\partial p_i}{\\partial x_i}"}</M>
+                        </Tip>{" "}
+                        <M>{"= p_i (1 - p_i)"}</M>
+                      </span>
+                      {" "}which is very simple to calculate.
+                    </>,
+                    "Compared to argmax: argmax is flat almost everywhere, so its gradient is 0 and there's nothing to learn from.",
+                  ]}
+                />
+              </Accordion>
+            </Locator>
+          </div>
+        </Locator>
+        <Locator name="exp-explorer">
+          <ExpExplorer />
+        </Locator>
       </Section>
 
       <Section>
         <H2>Step by step</H2>
-        <Bullets
-          items={[
-            'Here "bank" has a score for four words in "I went to the bank to get out money".',
-            "Drag the scores. A score of 0 doesn't mean probability 0, and adding 1 to a score multiplies its eˣ by about 2.7.",
-          ]}
-        />
-        <StepExplorer />
+        <Locator name="step-by-step">
+          <Bullets
+            items={[
+              'Here "bank" has a score for four words in "I went to the bank to get out money".',
+              "Drag the scores. A score of 0 doesn't mean probability 0, and adding 1 to a score multiplies its eˣ by about 2.7.",
+            ]}
+          />
+        </Locator>
+        <Locator name="step-explorer">
+          <StepExplorer />
+        </Locator>
       </Section>
 
       <Section>
         <H2>Why "soft" max</H2>
-        <Bullets
-          items={[
-            "A hard max (argmax) puts all of the probability on the top score and none on the rest.",
-            "Softmax leans towards the top score but keeps some for the others, and small changes to the scores move the probabilities smoothly, so gradients can flow through it.",
-            <>
-              Dividing the scores by a temperature <M>{"T"}</M> first controls how soft: a small <M>{"T"}</M> heads
-              towards argmax, a large one towards an even split.
-              <SubBullets
-                items={[
-                  <>
-                    This is why <NoteLink to="/notes/attention">attention</NoteLink> divides its scores by{" "}
-                    <M>{"\\sqrt{d_k}"}</M>: long vectors give big scores, and big scores push softmax towards argmax.
-                  </>,
-                ]}
-              />
-            </>,
-          ]}
-        />
-        <TemperatureExplorer />
+        <Locator name="why-soft">
+          <Bullets
+            items={[
+              "A hard max (argmax) puts all of the probability on the top score and none on the rest.",
+              "Softmax leans towards the top score but keeps some for the others, and small changes to the scores move the probabilities smoothly, so gradients can flow through it.",
+              <>
+                Dividing the scores by a temperature <M>{"T"}</M> first controls how soft: a small <M>{"T"}</M> heads
+                towards argmax, a large one towards an even split.
+                <SubBullets
+                  items={[
+                    <>
+                      This is why <NoteLink to="/notes/attention">attention</NoteLink> divides its scores by{" "}
+                      <M>{"\\sqrt{d_k}"}</M>: long vectors give big scores, and big scores push softmax towards argmax.
+                    </>,
+                  ]}
+                />
+              </>,
+            ]}
+          />
+        </Locator>
+        <Locator name="temperature-explorer">
+          <TemperatureExplorer />
+        </Locator>
       </Section>
 
       <Section>
         <H2>In code</H2>
-        <Bullets
-          items={[
-            <>
-              <M>{"e^{1000}"}</M> overflows to infinity, so computing the formula as written breaks on big scores.
-            </>,
-            "Subtracting the largest score first fixes it. It doesn't change the answer, because the same factor cancels on the top and bottom.",
-          ]}
-        />
-        <Code>{CODE}</Code>
+        <Locator name="in-code">
+          <Bullets
+            items={[
+              <>
+                <M>{"e^{1000}"}</M> overflows to infinity, so computing the formula as written breaks on big scores.
+              </>,
+              "Subtracting the largest score first fixes it. It doesn't change the answer, because the same factor cancels on the top and bottom.",
+            ]}
+          />
+        </Locator>
+        <Locator name="code">
+          <Code>{CODE}</Code>
+        </Locator>
       </Section>
 
       <Section>
         <H2>Where it shows up</H2>
-        <Bullets
-          items={[
-            <>
-              Classification: the last layer's scores (logits) go through softmax, and the{" "}
-              <NoteLink to="/notes/cross-entropy-loss">cross entropy loss</NoteLink> is −ln of the probability it gives the
-              true class.
-            </>,
-            <>
-              <NoteLink to="/notes/attention">Attention</NoteLink>: each word's row of scores becomes the weights for
-              mixing the other words' values.
-            </>,
-            "Language models: the scores for every word in the vocabulary become the probabilities the next word is sampled from, often with a temperature.",
-          ]}
-        />
+        <Locator name="where-it-shows-up">
+          <Bullets
+            items={[
+              <>
+                Classification: the last layer's scores (logits) go through softmax, and the{" "}
+                <NoteLink to="/notes/cross-entropy-loss">cross entropy loss</NoteLink> is −ln of the probability it gives the
+                true class.
+              </>,
+              <>
+                <NoteLink to="/notes/attention">Attention</NoteLink>: each word's row of scores becomes the weights for
+                mixing the other words' values.
+              </>,
+              "Language models: the scores for every word in the vocabulary become the probabilities the next word is sampled from, often with a temperature.",
+            ]}
+          />
+        </Locator>
       </Section>
 
       <Section>
         <H2>Takeaways</H2>
-        <Bullets
-          items={[
-            "softmax(x)ᵢ = eˣⁱ / Σⱼ eˣʲ: make every score positive, then divide by the total.",
-            "The output is a set of probabilities that add up to 1, in the same order as the scores.",
-            "Only the differences between scores matter; scaling them changes how sharp the result is.",
-            "Subtract the max before exponentiating so it never overflows.",
-          ]}
-        />
+        <Locator name="takeaways">
+          <Bullets
+            items={[
+              "softmax(x)ᵢ = eˣⁱ / Σⱼ eˣʲ: make every score positive, then divide by the total.",
+              "The output is a set of probabilities that add up to 1, in the same order as the scores.",
+              "Only the differences between scores matter; scaling them changes how sharp the result is.",
+              "Subtract the max before exponentiating so it never overflows.",
+            ]}
+          />
+        </Locator>
       </Section>
     </>
   )

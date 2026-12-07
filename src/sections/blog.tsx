@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router"
 
 import { posts, type Post } from "@/data/content"
 import { cn } from "@/lib/utils"
+import { Locator } from "@/components/locator"
 import { Panel } from "@/components/panel"
 import { SectionHeading } from "@/components/section-heading"
 import { Badge } from "@/components/ui/badge"
@@ -39,28 +40,32 @@ export function Blog({ className }: { className?: string }) {
           Writing about agents, evals, and data at scale. Some of it is still in the oven.
         </SectionHeading>
 
-        <div className="mb-4 flex flex-wrap gap-1.5">
-          <TagChip label="all" count={posts.length} active={!tag} onClick={() => pick(null)} />
-          {[...tagCounts].map(([t, n]) => (
-            <TagChip key={t} label={t} count={n} active={tag === t} onClick={() => pick(tag === t ? null : t)} />
-          ))}
-        </div>
-
-        <Card className="overflow-hidden p-0">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 font-mono text-xs text-muted-foreground">
-            <span>
-              <span className="text-signal-3">$</span> ls -lt ~/blog/posts{tag && ` | grep "${tag}"`}
-            </span>
-            <span>
-              {published} published · {shown.length - published} drafting
-            </span>
-          </div>
-          <ul className="divide-y">
-            {shown.map((post, i) => (
-              <PostRow key={post.slug} post={post} index={i} />
+        <Locator name="tags">
+          <div className="mb-4 flex flex-wrap gap-1.5">
+            <TagChip label="all" count={posts.length} active={!tag} onClick={() => pick(null)} />
+            {[...tagCounts].map(([t, n]) => (
+              <TagChip key={t} label={t} count={n} active={tag === t} onClick={() => pick(tag === t ? null : t)} />
             ))}
-          </ul>
-        </Card>
+          </div>
+        </Locator>
+
+        <Locator name="posts">
+          <Card className="overflow-hidden p-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 font-mono text-xs text-muted-foreground">
+              <span>
+                <span className="text-signal-3">$</span> ls -lt ~/blog/posts{tag && ` | grep "${tag}"`}
+              </span>
+              <span>
+                {published} published · {shown.length - published} drafting
+              </span>
+            </div>
+            <ul className="divide-y">
+              {shown.map((post, i) => (
+                <PostRow key={post.slug} post={post} index={i} />
+              ))}
+            </ul>
+          </Card>
+        </Locator>
       </div>
     </Panel>
   )
@@ -94,49 +99,51 @@ function PostRow({ post, index }: { post: Post; index: number }) {
       : {}
 
   return (
-    <motion.li
-      initial={{ opacity: 0, y: 16 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-60px" }}
-      transition={{ delay: index * 0.08 }}
-    >
-      <Row
-        {...(linkProps as { to: string })}
-        className={cn(
-          "group grid gap-2 px-5 py-5 sm:grid-cols-[8rem_1fr_auto] sm:items-start sm:gap-6",
-          live && "transition-colors hover:bg-accent/50",
-        )}
+    <Locator name={post.slug}>
+      <motion.li
+        initial={{ opacity: 0, y: 16 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, margin: "-60px" }}
+        transition={{ delay: index * 0.08 }}
       >
-        <div className="font-mono text-xs text-muted-foreground sm:pt-1">
-          {live ? (
-            <>
-              <p className="text-foreground">{post.date}</p>
-              <p>{post.readingTime}</p>
-            </>
-          ) : (
-            <p className="flex items-center gap-1.5 text-signal-3">
-              <PenLine className="size-3" />
-              drafting
-            </p>
+        <Row
+          {...(linkProps as { to: string })}
+          className={cn(
+            "group grid gap-2 px-5 py-5 sm:grid-cols-[8rem_1fr_auto] sm:items-start sm:gap-6",
+            live && "transition-colors hover:bg-accent/50",
           )}
-        </div>
-        <div className="min-w-0">
-          <h3 className={cn("text-lg leading-tight font-medium tracking-[-0.02em]", !live && "text-foreground/80")}>
-            {post.title}
-          </h3>
-          <p className="mt-1 text-sm text-muted-foreground">{post.summary}</p>
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {post.tags.map((t) => (
-              <Badge key={t} variant="secondary" className="font-mono text-[11px]">
-                {t}
-              </Badge>
-            ))}
+        >
+          <div className="font-mono text-xs text-muted-foreground sm:pt-1">
+            {live ? (
+              <>
+                <p className="text-foreground">{post.date}</p>
+                <p>{post.readingTime}</p>
+              </>
+            ) : (
+              <p className="flex items-center gap-1.5 text-signal-3">
+                <PenLine className="size-3" />
+                drafting
+              </p>
+            )}
           </div>
-        </div>
-        {live && (
-          <ArrowUpRight className="hidden size-5 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground sm:block" />
-        )}
-      </Row>
-    </motion.li>
+          <div className="min-w-0">
+            <h3 className={cn("text-lg leading-tight font-medium tracking-[-0.02em]", !live && "text-foreground/80")}>
+              {post.title}
+            </h3>
+            <p className="mt-1 text-sm text-muted-foreground">{post.summary}</p>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {post.tags.map((t) => (
+                <Badge key={t} variant="secondary" className="font-mono text-[11px]">
+                  {t}
+                </Badge>
+              ))}
+            </div>
+          </div>
+          {live && (
+            <ArrowUpRight className="hidden size-5 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-foreground sm:block" />
+          )}
+        </Row>
+      </motion.li>
+    </Locator>
   )
 }

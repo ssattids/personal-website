@@ -2,6 +2,7 @@ import { useId, useRef, useState, type ReactNode, type RefObject } from "react"
 import { motion, useReducedMotion } from "motion/react"
 import { Hand } from "lucide-react"
 
+import { Locator } from "@/components/locator"
 import { Tex } from "@/components/tex"
 import { cn } from "@/lib/utils"
 import { useStepLoop } from "@/notes/attention"
@@ -67,275 +68,339 @@ export function ActivationFunctionsNote() {
     <>
       <Section>
         <H2>Background</H2>
-        <Bullets
-          items={[
-            "A neural network passes numbers through a stack of layers. Each linear layer multiplies its inputs by weights, adds a bias, and passes the result through an activation function.",
-            "Without an activation function, a network can only learn linear decision boundaries, however many layers it has; with an activation function, a network can learn much more complex boundaries.",
-            <>
-              The activation function adds the ability for the network to learn complex{" "}
-              <strong className="text-foreground">non-linear</strong> patterns and decision boundaries.
-            </>,
-          ]}
-        />
+        <Locator name="background">
+          <Bullets
+            items={[
+              "A neural network passes numbers through a stack of layers. Each linear layer multiplies its inputs by weights, adds a bias, and passes the result through an activation function.",
+              "Without an activation function, a network can only learn linear decision boundaries, however many layers it has; with an activation function, a network can learn much more complex boundaries.",
+              <>
+                The activation function adds the ability for the network to learn complex{" "}
+                <strong className="text-foreground">non-linear</strong> patterns and decision boundaries.
+              </>,
+            ]}
+          />
+        </Locator>
       </Section>
 
       <Section>
         <H2>What an activation function is</H2>
-        <Bullets items={["An activation function sits between 2 layers."]} />
-        <BetweenLayers />
-        <Bullets
-          items={[
-            <>
-              A layer works in two steps:
-              <SubBullets
-                items={[
-                  "First, the linear layer: multiply the inputs by a matrix of weights and add a vector of biases to get the weighted sums.",
-                  "Then the activation function: it takes each number on its own and gives back one number, its activation. That's what the layer hands on to the next layer.",
-                ]}
-              />
-            </>,
-          ]}
-        />
-        <Formula tex={FORMULA} animate />
-        <Components
-          items={[
-            <>
-              <M>{"x"}</M> = the inputs: numbers from the data, or from the layer before
-            </>,
-            <>
-              <M>{"W"}</M> = the weights, a matrix with one row per output, learned in training
-            </>,
-            <>
-              <M>{"b"}</M> = the biases, one per output, learned too
-            </>,
-            <>
-              <M>{"z"}</M> = the weighted sums from the linear layer: on their own, only ever straight lines
-            </>,
-            <>
-              <M>{"f"}</M> = the activation function, applied to every output of the layer: ReLU, sigmoid, tanh and so
-              on
-            </>,
-            <>
-              <M>{"a"}</M> = the activations, the numbers the layer hands on to the next layer
-            </>,
-          ]}
-        />
-        <Bullets
-          items={[
-            "A linear layer computes all of its outputs at once: each output has a row of weights in W and a bias in b.",
-          ]}
-        />
-        <LayerMatrix />
-        <Bullets
-          items={[
-            <>
-              The activation function runs on every output of the linear layer independently: one number in, one number
-              out.
-              <SubBullets items={["It never mixes outputs together. Only the linear layer's weights do that."]} />
-            </>,
-          ]}
-        />
-        <LayerWiring />
+        <Locator name="where-it-sits">
+          <Bullets items={["An activation function sits between 2 layers."]} />
+        </Locator>
+        <Locator name="between-layers">
+          <BetweenLayers />
+        </Locator>
+        <Locator name="two-steps">
+          <Bullets
+            items={[
+              <>
+                A layer works in two steps:
+                <SubBullets
+                  items={[
+                    "First, the linear layer: multiply the inputs by a matrix of weights and add a vector of biases to get the weighted sums.",
+                    "Then the activation function: it takes each number on its own and gives back one number, its activation. That's what the layer hands on to the next layer.",
+                  ]}
+                />
+              </>,
+            ]}
+          />
+        </Locator>
+        <Locator name="formula">
+          <Formula tex={FORMULA} animate />
+        </Locator>
+        <Locator name="components">
+          <Components
+            items={[
+              <>
+                <M>{"x"}</M> = the inputs: numbers from the data, or from the layer before
+              </>,
+              <>
+                <M>{"W"}</M> = the weights, a matrix with one row per output, learned in training
+              </>,
+              <>
+                <M>{"b"}</M> = the biases, one per output, learned too
+              </>,
+              <>
+                <M>{"z"}</M> = the weighted sums from the linear layer: on their own, only ever straight lines
+              </>,
+              <>
+                <M>{"f"}</M> = the activation function, applied to every output of the layer: ReLU, sigmoid, tanh and so
+                on
+              </>,
+              <>
+                <M>{"a"}</M> = the activations, the numbers the layer hands on to the next layer
+              </>,
+            ]}
+          />
+        </Locator>
+        <Locator name="all-outputs-at-once">
+          <Bullets
+            items={[
+              "A linear layer computes all of its outputs at once: each output has a row of weights in W and a bias in b.",
+            ]}
+          />
+        </Locator>
+        <Locator name="layer-matrix">
+          <LayerMatrix />
+        </Locator>
+        <Locator name="one-in-one-out">
+          <Bullets
+            items={[
+              <>
+                The activation function runs on every output of the linear layer independently: one number in, one number
+                out.
+                <SubBullets items={["It never mixes outputs together. Only the linear layer's weights do that."]} />
+              </>,
+            ]}
+          />
+        </Locator>
+        <Locator name="layer-wiring">
+          <LayerWiring />
+        </Locator>
       </Section>
 
       <Section>
         <H2>Why a network needs one</H2>
         <H3>Real data isn't a straight line</H3>
-        <Bullets
-          items={[
-            <>
-            A straight line can only say "more is always better", or "more is always worse".',
-            <SubBullets
-              items={[
-                "Most things don't work like that. A room feels best at around 22°C, and worse when it's colder or hotter."
-              ]}
-            />
-            </>
-          ]}
-        />
-        <BestLine />
+        <Locator name="straight-line">
+          <Bullets
+            items={[
+              <>
+              A straight line can only say "more is always better", or "more is always worse".',
+              <SubBullets
+                items={[
+                  "Most things don't work like that. A room feels best at around 22°C, and worse when it's colder or hotter."
+                ]}
+              />
+              </>
+            ]}
+          />
+        </Locator>
+        <Locator name="best-line">
+          <BestLine />
+        </Locator>
         <H3>Without an activation, we can only learn linear decision boundaries</H3>
-        <Bullets
-          items={[
-            "Without an activation function, a linear layer only multiplies and adds. Two linear layers in a row still only multiply and add, so they can be merged into one layer.",
-            <>
-              Stack 100 linear layers, and the network can still do no more than one layer: draw a straight line.
-              <div className="mt-3">
-                <Accordion title="Learn more">
-                  <SubBullets
-                    items={[
-                      <>
-                        A linear layer's weights are a matrix <M>{"W"}</M>, and its biases a vector <M>{"b"}</M>.
-                      </>,
-                      <>
-                        Two linear layers with no activation function between them give{" "}
-                        <M>{"W^{(2)}(W^{(1)} x + b^{(1)}) + b^{(2)}"}</M>.
-                        <SubBullets
-                          items={[
-                            <>
-                              That's <M>{"(W^{(2)} W^{(1)})\\,x + (W^{(2)} b^{(1)} + b^{(2)})"}</M>: one matrix of
-                              weights and one vector of biases, so one linear layer.
-                            </>,
-                            "The same goes for any number of layers: they all merge into one.",
-                          ]}
-                        />
-                      </>,
-                    ]}
-                  />
-                </Accordion>
-              </div>
-            </>,
-          ]}
-        />
-        <LinearCollapse />
+        <Locator name="layers-merge">
+          <Bullets
+            items={[
+              "Without an activation function, a linear layer only multiplies and adds. Two linear layers in a row still only multiply and add, so they can be merged into one layer.",
+              <>
+                Stack 100 linear layers, and the network can still do no more than one layer: draw a straight line.
+                <div className="mt-3">
+                  <Locator name="learn-more">
+                    <Accordion title="Learn more">
+                      <SubBullets
+                        items={[
+                          <>
+                            A linear layer's weights are a matrix <M>{"W"}</M>, and its biases a vector <M>{"b"}</M>.
+                          </>,
+                          <>
+                            Two linear layers with no activation function between them give{" "}
+                            <M>{"W^{(2)}(W^{(1)} x + b^{(1)}) + b^{(2)}"}</M>.
+                            <SubBullets
+                              items={[
+                                <>
+                                  That's <M>{"(W^{(2)} W^{(1)})\\,x + (W^{(2)} b^{(1)} + b^{(2)})"}</M>: one matrix of
+                                  weights and one vector of biases, so one linear layer.
+                                </>,
+                                "The same goes for any number of layers: they all merge into one.",
+                              ]}
+                            />
+                          </>,
+                        ]}
+                      />
+                    </Accordion>
+                  </Locator>
+                </div>
+              </>,
+            ]}
+          />
+        </Locator>
+        <Locator name="linear-collapse">
+          <LinearCollapse />
+        </Locator>
         <H3>Non-linearity allows us to learn non-linear decision boundaries</H3>
-        <Bullets
-          items={[
-            "Put an activation function between linear layers and they can no longer merge into one straight line.",
-            "Now the network can bend to follow the data: rising as the room warms up, peaking around 22°C, and falling again when it gets too hot.",
-          ]}
-        />
-        <BestCurve />
+        <Locator name="bends-to-fit">
+          <Bullets
+            items={[
+              "Put an activation function between linear layers and they can no longer merge into one straight line.",
+              "Now the network can bend to follow the data: rising as the room warms up, peaking around 22°C, and falling again when it gets too hot.",
+            ]}
+          />
+        </Locator>
+        <Locator name="best-curve">
+          <BestCurve />
+        </Locator>
       </Section>
 
       <Section>
         <H2>Example: How ReLU adds non-linearity</H2>
         <H3>One output makes one bend</H3>
-        <Bullets
-          items={[
-            <>
-              A linear layer on its own traces a straight line, <M>{"wx + b"}</M>.
-              <SubBullets
-                items={[
-                  "ReLU replaces all negative input values with 0.",
-                  "ReLU leaves positive values unaffected.",
-                ]}
-              />
-              <div className="mt-3">
-                <Accordion title="Learn more">
-                  <SubBullets
-                    items={[
-                      "We start with a single input to keep the geometry easy to picture; the same idea carries over to any number of inputs.",
-                      "With two inputs, a linear output traces a tilted flat plane instead of a line, and ReLU creases it along the straight line where it crosses 0. With more inputs, it does the same in higher dimensions (a hyperplane).",
-                      <>
-                        Edge case: if <M>{"w = 0"}</M>, the line is completely flat (<M>{"z = b"}</M>), so ReLU either
-                        leaves it untouched or flattens the whole line to 0—producing no bend.
-                      </>,
-                    ]}
-                  />
-                </Accordion>
-              </div>
-            </>,
-          ]}
-        />
-        <OneBend />
+        <Locator name="relu-on-a-line">
+          <Bullets
+            items={[
+              <>
+                A linear layer on its own traces a straight line, <M>{"wx + b"}</M>.
+                <SubBullets
+                  items={[
+                    "ReLU replaces all negative input values with 0.",
+                    "ReLU leaves positive values unaffected.",
+                  ]}
+                />
+                <div className="mt-3">
+                  <Locator name="learn-more">
+                    <Accordion title="Learn more">
+                      <SubBullets
+                        items={[
+                          "We start with a single input to keep the geometry easy to picture; the same idea carries over to any number of inputs.",
+                          "With two inputs, a linear output traces a tilted flat plane instead of a line, and ReLU creases it along the straight line where it crosses 0. With more inputs, it does the same in higher dimensions (a hyperplane).",
+                          <>
+                            Edge case: if <M>{"w = 0"}</M>, the line is completely flat (<M>{"z = b"}</M>), so ReLU either
+                            leaves it untouched or flattens the whole line to 0—producing no bend.
+                          </>,
+                        ]}
+                      />
+                    </Accordion>
+                  </Locator>
+                </div>
+              </>,
+            ]}
+          />
+        </Locator>
+        <Locator name="one-bend">
+          <OneBend />
+        </Locator>
         <H3>Many bends add up to a curve</H3>
-        <Bullets
-          items={[
-            "A layer with multiple outputs, followed by ReLU, gives you multiple bent lines—each bending at its own point.",
-            "The next layer scales or flips each bent line (below: + or −) and adds them up to follow the data.",
-            <>
-              Without ReLU, those outputs stay straight lines—and adding straight lines only ever gives another straight
-              line.
-              <div className="mt-3">
-                <Accordion title="Learn more">
-                  <SubBullets
-                    items={[
-                      "One wide enough hidden ReLU layer (plus an output layer) can get as close as you like to any continuous curve over a finite range. This is the universal approximation theorem.",
-                      "A single layer may need to be huge for a wiggly curve. Stacking layers can use far fewer parameters, because each layer bends the bends before it—multiplying bends instead of just adding them.",
-                    ]}
-                  />
-                </Accordion>
-              </div>
-            </>,
-          ]}
-        />
-        <BuildCurve mode={0} />
-        <BuildCurve mode={1} />
+        <Locator name="many-bends">
+          <Bullets
+            items={[
+              "A layer with multiple outputs, followed by ReLU, gives you multiple bent lines—each bending at its own point.",
+              "The next layer scales or flips each bent line (below: + or −) and adds them up to follow the data.",
+              <>
+                Without ReLU, those outputs stay straight lines—and adding straight lines only ever gives another straight
+                line.
+                <div className="mt-3">
+                  <Locator name="learn-more">
+                    <Accordion title="Learn more">
+                      <SubBullets
+                        items={[
+                          "One wide enough hidden ReLU layer (plus an output layer) can get as close as you like to any continuous curve over a finite range. This is the universal approximation theorem.",
+                          "A single layer may need to be huge for a wiggly curve. Stacking layers can use far fewer parameters, because each layer bends the bends before it—multiplying bends instead of just adding them.",
+                        ]}
+                      />
+                    </Accordion>
+                  </Locator>
+                </div>
+              </>,
+            ]}
+          />
+        </Locator>
+        <Locator name="build-curve-relu">
+          <BuildCurve mode={0} />
+        </Locator>
+        <Locator name="build-curve-no-activation">
+          <BuildCurve mode={1} />
+        </Locator>
       </Section>
 
       <Section>
         <H2>Common activation functions</H2>
-        <Bullets
-          items={[
-            "They all bend the line. They differ in where they bend it, and how smoothly.",
-            <>
-              <strong className="text-foreground">ReLU</strong>, <M>{"\\max(0, z)"}</M>: flat below 0 and straight
-              above. Simple, fast, and the default for most networks.
-            </>,
-            <>
-              <strong className="text-foreground">Leaky ReLU</strong>: a small slope below 0 instead of flat, often
-              0.01, so negative values never go completely flat. The figure uses 0.1, so the slope is easy to see.
-            </>,
-            <>
-              <strong className="text-foreground">GELU</strong> and <strong className="text-foreground">SiLU</strong>:
-              smooth versions of ReLU, with a small dip below 0. Transformers use them: GELU in BERT and GPT-2, SiLU in
-              LLaMA.
-            </>,
-            <>
-              <strong className="text-foreground">Sigmoid</strong> squashes any number into 0 to 1, and{" "}
-              <strong className="text-foreground">tanh</strong> into −1 to 1. Both were common in older networks; today
-              sigmoid mostly turns a final score into a probability (see{" "}
-              <NoteLink to="/notes/sigmoid">sigmoid</NoteLink>).
-            </>,
-          ]}
-        />
-        <Gallery />
+        <Locator name="common">
+          <Bullets
+            items={[
+              "They all bend the line. They differ in where they bend it, and how smoothly.",
+              <>
+                <strong className="text-foreground">ReLU</strong>, <M>{"\\max(0, z)"}</M>: flat below 0 and straight
+                above. Simple, fast, and the default for most networks.
+              </>,
+              <>
+                <strong className="text-foreground">Leaky ReLU</strong>: a small slope below 0 instead of flat, often
+                0.01, so negative values never go completely flat. The figure uses 0.1, so the slope is easy to see.
+              </>,
+              <>
+                <strong className="text-foreground">GELU</strong> and <strong className="text-foreground">SiLU</strong>:
+                smooth versions of ReLU, with a small dip below 0. Transformers use them: GELU in BERT and GPT-2, SiLU in
+                LLaMA.
+              </>,
+              <>
+                <strong className="text-foreground">Sigmoid</strong> squashes any number into 0 to 1, and{" "}
+                <strong className="text-foreground">tanh</strong> into −1 to 1. Both were common in older networks; today
+                sigmoid mostly turns a final score into a probability (see{" "}
+                <NoteLink to="/notes/sigmoid">sigmoid</NoteLink>).
+              </>,
+            ]}
+          />
+        </Locator>
+        <Locator name="gallery">
+          <Gallery />
+        </Locator>
       </Section>
 
       <Section>
         <H2>FAQ</H2>
-        <div className="mt-4 space-y-3">
-          <Accordion title="ReLU is made of two straight lines. Why isn't it linear?">
-            <SubBullets
-              items={[
-                "Each piece is straight, but they meet at a bend, so together they aren't one straight line.",
-                <>
-                  A straight line goes up by the same amount for every step. <M>{"2x + 1"}</M> gives −1, 1 and 3 at{" "}
-                  <M>{"x = -1, 0, 1"}</M>: up 2 each time. ReLU gives 0, 0 and 1: up 0, then up 1.
-                </>,
-              ]}
-            />
-          </Accordion>
-          <Accordion title="Is the activation function learned?">
-            <SubBullets
-              items={[
-                "No, it's fixed, and usually the same across the whole layer.",
-                "The linear layer's weights and biases are learned, and they decide where each bend goes and how steep it is.",
-              ]}
-            />
-          </Accordion>
-          <Accordion title="Does the last layer have one?">
-            <SubBullets
-              items={[
-                "To predict a number, like a price, the last layer has none, so it can give any number.",
-                <>
-                  To give the probability of yes or no, it uses <NoteLink to="/notes/sigmoid">sigmoid</NoteLink>, and to
-                  pick one of many classes, <NoteLink to="/notes/softmax">softmax</NoteLink>.
-                </>,
-              ]}
-            />
-          </Accordion>
-          <Accordion title="Why do the flat parts matter?">
-            <SubBullets
-              items={[
-                "A network learns by following slopes. Where an activation function is flat, its slope is 0, and nothing gets through to learn from.",
-                <>
-                  Sigmoid and tanh go flat far from 0, and ReLU is flat below 0. That's one reason networks normalize the
-                  numbers before them: see <NoteLink to="/notes/layer-norm">network normalization</NoteLink>.
-                </>,
-              ]}
-            />
-          </Accordion>
-          <Accordion title="Which one should I use?">
-            <SubBullets
-              items={[
-                "ReLU is a safe default for the layers inside a network.",
-                "Transformers mostly use GELU or SiLU, which tend to train a little better there.",
-              ]}
-            />
-          </Accordion>
-        </div>
+        <Locator name="faq">
+          <div className="mt-4 space-y-3">
+            <Locator name="relu-not-linear">
+              <Accordion title="ReLU is made of two straight lines. Why isn't it linear?">
+                <SubBullets
+                  items={[
+                    "Each piece is straight, but they meet at a bend, so together they aren't one straight line.",
+                    <>
+                      A straight line goes up by the same amount for every step. <M>{"2x + 1"}</M> gives −1, 1 and 3 at{" "}
+                      <M>{"x = -1, 0, 1"}</M>: up 2 each time. ReLU gives 0, 0 and 1: up 0, then up 1.
+                    </>,
+                  ]}
+                />
+              </Accordion>
+            </Locator>
+            <Locator name="learned">
+              <Accordion title="Is the activation function learned?">
+                <SubBullets
+                  items={[
+                    "No, it's fixed, and usually the same across the whole layer.",
+                    "The linear layer's weights and biases are learned, and they decide where each bend goes and how steep it is.",
+                  ]}
+                />
+              </Accordion>
+            </Locator>
+            <Locator name="last-layer">
+              <Accordion title="Does the last layer have one?">
+                <SubBullets
+                  items={[
+                    "To predict a number, like a price, the last layer has none, so it can give any number.",
+                    <>
+                      To give the probability of yes or no, it uses <NoteLink to="/notes/sigmoid">sigmoid</NoteLink>, and to
+                      pick one of many classes, <NoteLink to="/notes/softmax">softmax</NoteLink>.
+                    </>,
+                  ]}
+                />
+              </Accordion>
+            </Locator>
+            <Locator name="flat-parts">
+              <Accordion title="Why do the flat parts matter?">
+                <SubBullets
+                  items={[
+                    "A network learns by following slopes. Where an activation function is flat, its slope is 0, and nothing gets through to learn from.",
+                    <>
+                      Sigmoid and tanh go flat far from 0, and ReLU is flat below 0. That's one reason networks normalize the
+                      numbers before them: see <NoteLink to="/notes/layer-norm">network normalization</NoteLink>.
+                    </>,
+                  ]}
+                />
+              </Accordion>
+            </Locator>
+            <Locator name="which-one">
+              <Accordion title="Which one should I use?">
+                <SubBullets
+                  items={[
+                    "ReLU is a safe default for the layers inside a network.",
+                    "Transformers mostly use GELU or SiLU, which tend to train a little better there.",
+                  ]}
+                />
+              </Accordion>
+            </Locator>
+          </div>
+        </Locator>
       </Section>
     </>
   )

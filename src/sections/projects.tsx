@@ -3,6 +3,7 @@ import { motion, useMotionValue, useSpring, useTransform } from "motion/react"
 
 import { projects, type Project } from "@/data/content"
 import { cn } from "@/lib/utils"
+import { Locator } from "@/components/locator"
 import { ProjectVisual } from "@/components/project-visual"
 import { Panel } from "@/components/panel"
 import { SectionHeading } from "@/components/section-heading"
@@ -36,7 +37,9 @@ export function Projects() {
               viewport={{ once: true, margin: "-60px" }}
               transition={{ duration: 0.5, delay: (i % 3) * 0.1 }}
             >
-              <TiltCard project={p} />
+              <Locator name={p.id} className="h-full">
+                <TiltCard project={p} />
+              </Locator>
             </motion.div>
           ))}
         </div>

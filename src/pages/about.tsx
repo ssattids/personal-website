@@ -1,6 +1,7 @@
 import { useEffect } from "react"
 import { useLocation } from "react-router"
 
+import { Locator } from "@/components/locator"
 import { Education } from "@/sections/education"
 import { Experience } from "@/sections/experience"
 import { Hero } from "@/sections/hero"
@@ -24,13 +25,27 @@ export function AboutPage() {
 
   return (
     <main>
-      <Hero />
-      <Stats />
-      <Experience />
-      <TrainingRun />
-      <Skills />
-      <Projects />
-      <Education />
+      <Locator name="hero">
+        <Hero />
+      </Locator>
+      <Locator name="stats">
+        <Stats />
+      </Locator>
+      <Locator name="experience">
+        <Experience />
+      </Locator>
+      <Locator name="training-run">
+        <TrainingRun />
+      </Locator>
+      <Locator name="skills">
+        <Skills />
+      </Locator>
+      <Locator name="projects">
+        <Projects />
+      </Locator>
+      <Locator name="education">
+        <Education />
+      </Locator>
     </main>
   )
 }

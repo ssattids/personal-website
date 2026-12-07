@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import { motion, useReducedMotion } from "motion/react"
 import { Hand, Pause, Play } from "lucide-react"
 
+import { Locator } from "@/components/locator"
 import { cn } from "@/lib/utils"
 import { useStepLoop } from "@/notes/attention"
 import { Accordion, Bullets, Code, Figure, H2, H3, NoteLink, Section, Slider, SubBullets } from "@/notes/parts"
@@ -45,238 +46,292 @@ export function LayerNormNote() {
     <>
       <Section>
         <H2>Background</H2>
-        <Bullets
-          items={[
-            "A deep network passes numbers from layer to layer, and each layer learns from whatever the layer below hands it.",
-            "Normalization rescales those numbers to a mean of 0 and a spread of 1 before a layer uses them, which makes training faster and steadier.",
-          ]}
-        />
+        <Locator name="background">
+          <Bullets
+            items={[
+              "A deep network passes numbers from layer to layer, and each layer learns from whatever the layer below hands it.",
+              "Normalization rescales those numbers to a mean of 0 and a spread of 1 before a layer uses them, which makes training faster and steadier.",
+            ]}
+          />
+        </Locator>
       </Section>
 
       <Section>
         <H2>How normalization works</H2>
-        <Bullets items={["How normalization outputs are calculated:"]} />
-        <NormalizeSteps />
+        <Locator name="how-calculated">
+          <Bullets items={["How normalization outputs are calculated:"]} />
+        </Locator>
+        <Locator name="normalize-steps">
+          <NormalizeSteps />
+        </Locator>
       </Section>
 
       <Section>
         <H2>Why normalize?</H2>
         <H3>It keeps gradients healthy across depth</H3>
-        <Bullets
-          items={[
-            <>
-              Without normalization, activations get multiplied layer after layer and either blow up or shrink to zero,
-              and the gradients follow.
-              <div className="mt-3">
-                <Accordion title="Learn more">
-                  <SubBullets
-                    items={[
-                      <>
-                        In a deep network, the forward pass multiplies the inputs by a weight matrix at every layer, one
-                        stacked layer after another.
-                        <SubBullets
-                          items={[
-                            "If the weights push the output's scale even slightly above the input's, the repeated multiplication makes the activations grow exponentially.",
-                            "If the weights shrink the scale, the activations decay exponentially towards zero.",
-                          ]}
-                        />
-                      </>,
-                      <>
-                        During backpropagation, the chain rule computes the gradients by multiplying by the same weight
-                        matrices, transposed, and by the derivatives of the activation functions. So the gradients
-                        compound in exactly the same way:
-                        <SubBullets
-                          items={[
-                            "they explode, which causes numerical instability and NaN losses,",
-                            "or they vanish, which stops the earlier layers from updating and learning.",
-                          ]}
-                        />
-                      </>,
-                      <>
-                        Layer norm and batch norm step into this cycle directly.
-                        <SubBullets
-                          items={[
-                            "At checkpoints between layers, they re-centre the activations to a mean of 0 and scale them to a variance of 1.",
-                            "That breaks the exponential compounding before the signal reaches the next layer's weights.",
-                          ]}
-                        />
-                      </>,
-                    ]}
-                  />
-                </Accordion>
-              </div>
-            </>,
-            "Normalizing resets the scale at every layer, so very deep networks stay trainable.",
-          ]}
-        />
-        <DepthFigures />
+        <Locator name="healthy-gradients">
+          <Bullets
+            items={[
+              <>
+                Without normalization, activations get multiplied layer after layer and either blow up or shrink to zero,
+                and the gradients follow.
+                <div className="mt-3">
+                  <Locator name="learn-more">
+                    <Accordion title="Learn more">
+                      <SubBullets
+                        items={[
+                          <>
+                            In a deep network, the forward pass multiplies the inputs by a weight matrix at every layer, one
+                            stacked layer after another.
+                            <SubBullets
+                              items={[
+                                "If the weights push the output's scale even slightly above the input's, the repeated multiplication makes the activations grow exponentially.",
+                                "If the weights shrink the scale, the activations decay exponentially towards zero.",
+                              ]}
+                            />
+                          </>,
+                          <>
+                            During backpropagation, the chain rule computes the gradients by multiplying by the same weight
+                            matrices, transposed, and by the derivatives of the activation functions. So the gradients
+                            compound in exactly the same way:
+                            <SubBullets
+                              items={[
+                                "they explode, which causes numerical instability and NaN losses,",
+                                "or they vanish, which stops the earlier layers from updating and learning.",
+                              ]}
+                            />
+                          </>,
+                          <>
+                            Layer norm and batch norm step into this cycle directly.
+                            <SubBullets
+                              items={[
+                                "At checkpoints between layers, they re-centre the activations to a mean of 0 and scale them to a variance of 1.",
+                                "That breaks the exponential compounding before the signal reaches the next layer's weights.",
+                              ]}
+                            />
+                          </>,
+                        ]}
+                      />
+                    </Accordion>
+                  </Locator>
+                </div>
+              </>,
+              "Normalizing resets the scale at every layer, so very deep networks stay trainable.",
+            ]}
+          />
+        </Locator>
+        <Locator name="depth-figures">
+          <DepthFigures />
+        </Locator>
         <H3>It smooths the loss landscape, so you can use higher learning rates</H3>
-        <Bullets
-          items={[
-            "Normalized networks have a better-conditioned loss surface, with fewer sharp cliffs and narrow valleys.",
-            "You can take bigger steps without diverging, so training converges faster.",
-          ]}
-        />
-        <LossValleys />
+        <Locator name="smooth-landscape">
+          <Bullets
+            items={[
+              "Normalized networks have a better-conditioned loss surface, with fewer sharp cliffs and narrow valleys.",
+              "You can take bigger steps without diverging, so training converges faster.",
+            ]}
+          />
+        </Locator>
+        <Locator name="loss-valleys">
+          <LossValleys />
+        </Locator>
         <H3>It balances features against each other</H3>
-        <Bullets
-          items={[
-            "This is about features within a layer, not scale across depth.",
-            'If "age" runs 0–100 and "income" runs 0–1,000,000, the gradient is dominated by income. Putting them on the same scale lets the model learn from both evenly.',
-          ]}
-        />
-        <FeatureScales />
+        <Locator name="balanced-features">
+          <Bullets
+            items={[
+              "This is about features within a layer, not scale across depth.",
+              'If "age" runs 0–100 and "income" runs 0–1,000,000, the gradient is dominated by income. Putting them on the same scale lets the model learn from both evenly.',
+            ]}
+          />
+        </Locator>
+        <Locator name="feature-scales">
+          <FeatureScales />
+        </Locator>
         <H3>It prevents saturated or dead neurons</H3>
-        <Bullets
-          items={[
-            <>
-              <NoteLink to="/notes/activation-functions">Activation functions</NoteLink> carry forward the outputs of one
-              layer as inputs into other layers.
-            </>,
-            <>
-              Normalizing centres the inputs to these functions on 0 with a spread of 1, the range where they still have
-              a slope, so the neurons keep learning.
-              <SubBullets
-                items={[
-                  <>
-                    <NoteLink to="/notes/sigmoid">Sigmoid</NoteLink> and tanh go flat far from 0, where the neuron
-                    stops learning: it's saturated. Centred on 0, most inputs stay on the steep part.
-                  </>,
-                  "ReLU is flat below 0, so a neuron whose inputs are all negative stops learning: it's dead. Centred on 0, about half the inputs are positive.",
-                ]}
-              />
-            </>,
-          ]}
-        />
-        <DeadNeurons />
+        <Locator name="saturated-neurons">
+          <Bullets
+            items={[
+              <>
+                <NoteLink to="/notes/activation-functions">Activation functions</NoteLink> carry forward the outputs of one
+                layer as inputs into other layers.
+              </>,
+              <>
+                Normalizing centres the inputs to these functions on 0 with a spread of 1, the range where they still have
+                a slope, so the neurons keep learning.
+                <SubBullets
+                  items={[
+                    <>
+                      <NoteLink to="/notes/sigmoid">Sigmoid</NoteLink> and tanh go flat far from 0, where the neuron
+                      stops learning: it's saturated. Centred on 0, most inputs stay on the steep part.
+                    </>,
+                    "ReLU is flat below 0, so a neuron whose inputs are all negative stops learning: it's dead. Centred on 0, about half the inputs are positive.",
+                  ]}
+                />
+              </>,
+            ]}
+          />
+        </Locator>
+        <Locator name="dead-neurons">
+          <DeadNeurons />
+        </Locator>
         <H3>It makes the effective learning rate self-adjusting</H3>
-        <Bullets
-          items={[
-            "A normalized layer's output doesn't change if you rescale the weights feeding into it.",
-            "As the weights grow, each update changes them proportionally less, so in effect the network lowers its own learning rate as it trains.",
-          ]}
-        />
-        <ShrinkingSteps />
-        <Code>{SCALE_INVARIANCE}</Code>
+        <Locator name="self-adjusting-rate">
+          <Bullets
+            items={[
+              "A normalized layer's output doesn't change if you rescale the weights feeding into it.",
+              "As the weights grow, each update changes them proportionally less, so in effect the network lowers its own learning rate as it trains.",
+            ]}
+          />
+        </Locator>
+        <Locator name="shrinking-steps">
+          <ShrinkingSteps />
+        </Locator>
+        <Locator name="scale-invariance-code">
+          <Code>{SCALE_INVARIANCE}</Code>
+        </Locator>
         <H3>It keeps numbers safe in low precision</H3>
-        <Bullets
-          items={[
-            "fp16, or half precision, stores each number in 16 bits instead of the usual 32 (fp32). That halves the memory and speeds up the maths on GPUs, which is why large models are trained in 16 bits wherever possible.",
-            <>
-              The catch is range. fp16 overflows past about 65,504: anything bigger becomes inf (infinity), and maths on
-              inf soon gives NaN (not a number).
-              <div className="mt-3">
-                <Accordion title="Learn more">
-                  <SubBullets
-                    items={[
-                      <>
-                        fp16 splits its 16 bits three ways, and stores a number as ±1.f × 2ᵉ:
-                        <SubBullets
-                          items={[
-                            "1 sign bit: + or −.",
-                            "5 exponent bits: the power of 2, e, that scales the number, from 2⁻¹⁴ up to 2¹⁵.",
-                            "10 fraction bits: the digits f, where the number sits between one power of 2 and the next.",
-                          ]}
-                        />
-                      </>,
-                      <>
-                        The biggest number takes the biggest exponent and the biggest fraction:
-                        <SubBullets
-                          items={[
-                            "2¹⁵ = 32,768, times 1.1111111111 in binary, just under 2, is 65,504.",
-                            "Anything from 65,520 up rounds to inf; between 65,504 and 65,520 it rounds back down to 65,504.",
-                            "The exponent's last value, all 5 bits set, is kept for inf and NaN.",
-                          ]}
-                        />
-                      </>,
-                      <>
-                        10 fraction bits keep only about 3 significant digits:
-                        <SubBullets
-                          items={[
-                            "between 2,048 and 4,096 fp16 can only hold even numbers, so 2,049 is stored as 2,048,",
-                            "and between 32,768 and 65,504, only every 32nd number.",
-                          ]}
-                        />
-                      </>,
-                      <>
-                        At the small end, the smallest number with all its digits is 2⁻¹⁴, about 0.00006.
-                        <SubBullets
-                          items={[
-                            "Below it, fp16 gives up digits to reach about 0.00000006, and anything much smaller becomes 0.",
-                          ]}
-                        />
-                      </>,
-                      <>
-                        For comparison:
-                        <SubBullets
-                          items={[
-                            "fp32 has 8 exponent bits and 23 fraction bits: it reaches about 3.4 × 10³⁸, with about 7 significant digits.",
-                            "bf16 keeps fp32's 8 exponent bits, and so its range, but only 7 fraction bits: about 2 to 3 significant digits.",
-                          ]}
-                        />
-                      </>,
-                    ]}
-                  />
-                </Accordion>
-              </div>
-            </>,
-            "Keeping activations near unit scale is a big part of why fp16/bf16 mixed-precision training works without NaNs.",
-          ]}
-        />
-        <Fp16Overflow />
+        <Locator name="low-precision">
+          <Bullets
+            items={[
+              "fp16, or half precision, stores each number in 16 bits instead of the usual 32 (fp32). That halves the memory and speeds up the maths on GPUs, which is why large models are trained in 16 bits wherever possible.",
+              <>
+                The catch is range. fp16 overflows past about 65,504: anything bigger becomes inf (infinity), and maths on
+                inf soon gives NaN (not a number).
+                <div className="mt-3">
+                  <Locator name="learn-more">
+                    <Accordion title="Learn more">
+                      <SubBullets
+                        items={[
+                          <>
+                            fp16 splits its 16 bits three ways, and stores a number as ±1.f × 2ᵉ:
+                            <SubBullets
+                              items={[
+                                "1 sign bit: + or −.",
+                                "5 exponent bits: the power of 2, e, that scales the number, from 2⁻¹⁴ up to 2¹⁵.",
+                                "10 fraction bits: the digits f, where the number sits between one power of 2 and the next.",
+                              ]}
+                            />
+                          </>,
+                          <>
+                            The biggest number takes the biggest exponent and the biggest fraction:
+                            <SubBullets
+                              items={[
+                                "2¹⁵ = 32,768, times 1.1111111111 in binary, just under 2, is 65,504.",
+                                "Anything from 65,520 up rounds to inf; between 65,504 and 65,520 it rounds back down to 65,504.",
+                                "The exponent's last value, all 5 bits set, is kept for inf and NaN.",
+                              ]}
+                            />
+                          </>,
+                          <>
+                            10 fraction bits keep only about 3 significant digits:
+                            <SubBullets
+                              items={[
+                                "between 2,048 and 4,096 fp16 can only hold even numbers, so 2,049 is stored as 2,048,",
+                                "and between 32,768 and 65,504, only every 32nd number.",
+                              ]}
+                            />
+                          </>,
+                          <>
+                            At the small end, the smallest number with all its digits is 2⁻¹⁴, about 0.00006.
+                            <SubBullets
+                              items={[
+                                "Below it, fp16 gives up digits to reach about 0.00000006, and anything much smaller becomes 0.",
+                              ]}
+                            />
+                          </>,
+                          <>
+                            For comparison:
+                            <SubBullets
+                              items={[
+                                "fp32 has 8 exponent bits and 23 fraction bits: it reaches about 3.4 × 10³⁸, with about 7 significant digits.",
+                                "bf16 keeps fp32's 8 exponent bits, and so its range, but only 7 fraction bits: about 2 to 3 significant digits.",
+                              ]}
+                            />
+                          </>,
+                        ]}
+                      />
+                    </Accordion>
+                  </Locator>
+                </div>
+              </>,
+              "Keeping activations near unit scale is a big part of why fp16/bf16 mixed-precision training works without NaNs.",
+            ]}
+          />
+        </Locator>
+        <Locator name="fp16-overflow">
+          <Fp16Overflow />
+        </Locator>
         <H3>It stops attention from collapsing in transformers</H3>
-        <Bullets
-          items={[
-            <>
-              If query and key vectors grow large, <NoteLink to="/notes/softmax">softmax</NoteLink> turns nearly one-hot,
-              attention locks onto a single token, and training becomes unstable.
-            </>,
-            "Normalizing Q and K before the dot product (QK-norm) prevents this.",
-          ]}
-        />
-        <AttentionCollapse />
+        <Locator name="stops-collapse">
+          <Bullets
+            items={[
+              <>
+                If query and key vectors grow large, <NoteLink to="/notes/softmax">softmax</NoteLink> turns nearly one-hot,
+                attention locks onto a single token, and training becomes unstable.
+              </>,
+              "Normalizing Q and K before the dot product (QK-norm) prevents this.",
+            ]}
+          />
+        </Locator>
+        <Locator name="attention-collapse">
+          <AttentionCollapse />
+        </Locator>
       </Section>
 
       <Section>
         <H2>FAQ</H2>
-        <div className="mt-4 space-y-3">
-          <Accordion title="Why do transformers use layer norm instead of batch norm?">
-            <SubBullets
-              items={[
-                "With batch norm, the numbers an example comes out with depend on the other examples in its batch. Text makes this worse: batches are often small, sentences come in different lengths, and the averages jump around from batch to batch.",
-                "At test time batch norm swaps in averages saved during training, so it doesn't compute quite what it trained on. Layer norm does exactly the same thing in training and at test time, for a batch of any size, even 1.",
-              ]}
-            />
-            <BatchMates />
-          </Accordion>
-          <Accordion title="Where does layer norm go in a transformer?">
-            <SubBullets
-              items={[
-                <>
-                  BERT and the original transformer apply it after every attention and feed-forward block, as "add &
-                  norm" (see <NoteLink to="/notes/bert-parameters">BERT's parameters</NoteLink>).
-                </>,
-                "GPT-2 and most models since apply it before each block instead, which trains more stably.",
-              ]}
-            />
-          </Accordion>
-          <Accordion title="What's RMSNorm?">
-            <SubBullets
-              items={["A cheaper layer norm that skips subtracting the mean. LLaMA and many newer models use it."]}
-            />
-          </Accordion>
-          <Accordion title="What is conditional normalization?">
-            <SubBullets
-              items={[
-                "Layer norm and batch norm end by scaling each number by a learned γ and shifting it by a learned β, the same for every input.",
-                "Conditional normalization makes them depend on what you want instead: a small network reads a class label, a style or a timestep, and outputs the γ and β to use. A different label gives a different γ and β.",
-                'Right after normalizing, every feature is at the same scale, so γ and β work like volume knobs: a label can turn up the features it needs, like fur for "cat", and turn down the rest. Training learns each label\'s settings.',
-                "It's a specialized use, mostly in models that generate images: diffusion models (AdaLN), style transfer (AdaIN), GANs and FiLM layers steer a network this way. Language models and image classifiers keep γ and β fixed.",
-              ]}
-            />
-            <ConditionKnob />
-          </Accordion>
-        </div>
+        <Locator name="faq">
+          <div className="mt-4 space-y-3">
+            <Locator name="layer-vs-batch-norm">
+              <Accordion title="Why do transformers use layer norm instead of batch norm?">
+                <SubBullets
+                  items={[
+                    "With batch norm, the numbers an example comes out with depend on the other examples in its batch. Text makes this worse: batches are often small, sentences come in different lengths, and the averages jump around from batch to batch.",
+                    "At test time batch norm swaps in averages saved during training, so it doesn't compute quite what it trained on. Layer norm does exactly the same thing in training and at test time, for a batch of any size, even 1.",
+                  ]}
+                />
+                <Locator name="batch-mates">
+                  <BatchMates />
+                </Locator>
+              </Accordion>
+            </Locator>
+            <Locator name="where-in-transformer">
+              <Accordion title="Where does layer norm go in a transformer?">
+                <SubBullets
+                  items={[
+                    <>
+                      BERT and the original transformer apply it after every attention and feed-forward block, as "add &
+                      norm" (see <NoteLink to="/notes/bert-parameters">BERT's parameters</NoteLink>).
+                    </>,
+                    "GPT-2 and most models since apply it before each block instead, which trains more stably.",
+                  ]}
+                />
+              </Accordion>
+            </Locator>
+            <Locator name="rmsnorm">
+              <Accordion title="What's RMSNorm?">
+                <SubBullets
+                  items={["A cheaper layer norm that skips subtracting the mean. LLaMA and many newer models use it."]}
+                />
+              </Accordion>
+            </Locator>
+            <Locator name="conditional-normalization">
+              <Accordion title="What is conditional normalization?">
+                <SubBullets
+                  items={[
+                    "Layer norm and batch norm end by scaling each number by a learned γ and shifting it by a learned β, the same for every input.",
+                    "Conditional normalization makes them depend on what you want instead: a small network reads a class label, a style or a timestep, and outputs the γ and β to use. A different label gives a different γ and β.",
+                    'Right after normalizing, every feature is at the same scale, so γ and β work like volume knobs: a label can turn up the features it needs, like fur for "cat", and turn down the rest. Training learns each label\'s settings.',
+                    "It's a specialized use, mostly in models that generate images: diffusion models (AdaLN), style transfer (AdaIN), GANs and FiLM layers steer a network this way. Language models and image classifiers keep γ and β fixed.",
+                  ]}
+                />
+                <Locator name="condition-knob">
+                  <ConditionKnob />
+                </Locator>
+              </Accordion>
+            </Locator>
+          </div>
+        </Locator>
       </Section>
     </>
   )

@@ -1,5 +1,6 @@
 import { useEffect } from "react"
 
+import { Locator } from "@/components/locator"
 import { Contact } from "@/sections/contact"
 
 export function ContactPage() {
@@ -10,7 +11,9 @@ export function ContactPage() {
 
   return (
     <main>
-      <Contact className="min-h-svh" />
+      <Locator name="contact">
+        <Contact className="min-h-svh" />
+      </Locator>
     </main>
   )
 }

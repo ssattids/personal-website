@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from "react"
 import { motion } from "motion/react"
 import { Hand } from "lucide-react"
 
+import { Locator } from "@/components/locator"
 import { cn } from "@/lib/utils"
 import { useStepLoop } from "@/notes/attention"
 import {
@@ -88,189 +89,227 @@ export function AttentionVariantsNote() {
     <>
       <Section>
         <H2>Background</H2>
-        <Bullets
-          items={[
-            <>
-              Attention lets each word update itself using the words around it.
-              <SubBullets
-                items={[
-                  <>
-                    Make sure you read this note on <NoteLink to="/notes/attention">Attention</NoteLink> first.
-                  </>,
-                ]}
-              />
-            </>,
-            "Transformers use it in three ways: self-attention, masked self-attention and cross-attention.",
-            "The maths is the same in all three. They differ in where the queries, keys and values come from, and which words each word may look at.",
-          ]}
-        />
+        <Locator name="background">
+          <Bullets
+            items={[
+              <>
+                Attention lets each word update itself using the words around it.
+                <SubBullets
+                  items={[
+                    <>
+                      Make sure you read this note on <NoteLink to="/notes/attention">Attention</NoteLink> first.
+                    </>,
+                  ]}
+                />
+              </>,
+              "Transformers use it in three ways: self-attention, masked self-attention and cross-attention.",
+              "The maths is the same in all three. They differ in where the queries, keys and values come from, and which words each word may look at.",
+            ]}
+          />
+        </Locator>
       </Section>
 
       <Section>
         <H2>Query, key and value, intuitively</H2>
-        <Bullets
-          items={[
-            <>
-              Attention is a soft lookup, like searching a library. Every word plays three roles:
-              <SubBullets
-                items={[
-                  <>
-                    <Query>Query</Query>: what this word is looking for. "bank" asks: is anything here about money?
-                  </>,
-                  <>
-                    <Key>Key</Key>: the label each word can be found by. "money" is labelled as about money.
-                  </>,
-                  <>
-                    <Value>Value</Value>: what a word hands over once it's found: what "money" means here.
-                  </>,
-                ]}
-              />
-            </>,
-            <>
-              A <Query /> is scored against every <Key /> with a dot product, and{" "}
-              <NoteLink to="/notes/softmax">softmax</NoteLink> turns the scores into <C c={WEIGHT}>weights</C> that add up
-              to 1. The word's output is the <Value>values</Value> mixed by those weights.
-            </>,
-          ]}
-        />
+        <Locator name="query-key-value">
+          <Bullets
+            items={[
+              <>
+                Attention is a soft lookup, like searching a library. Every word plays three roles:
+                <SubBullets
+                  items={[
+                    <>
+                      <Query>Query</Query>: what this word is looking for. "bank" asks: is anything here about money?
+                    </>,
+                    <>
+                      <Key>Key</Key>: the label each word can be found by. "money" is labelled as about money.
+                    </>,
+                    <>
+                      <Value>Value</Value>: what a word hands over once it's found: what "money" means here.
+                    </>,
+                  ]}
+                />
+              </>,
+              <>
+                A <Query /> is scored against every <Key /> with a dot product, and{" "}
+                <NoteLink to="/notes/softmax">softmax</NoteLink> turns the scores into <C c={WEIGHT}>weights</C> that add up
+                to 1. The word's output is the <Value>values</Value> mixed by those weights.
+              </>,
+            ]}
+          />
+        </Locator>
       </Section>
 
       <Section>
         <H2>Self-attention</H2>
-        <Bullets
-          items={[
-            <>
-              The <Query>queries</Query>, <Key>keys</Key> and <Value>values</Value> all come from the same sentence, so
-              every word looks at every word, itself included.
-            </>,
-            '"bank" looks both ways and finds "money" further on, so it learns this is the money kind of bank.',
-            "Encoders like BERT use it: they read a whole sentence at once to understand it.",
-          ]}
-        />
-        <Figure caption={<ClickHint />}>
-          <AttentionMap queries={WORDS} keys={WORDS} scores={SELF_SCORES} start={BANK} />
-        </Figure>
+        <Locator name="self-attention">
+          <Bullets
+            items={[
+              <>
+                The <Query>queries</Query>, <Key>keys</Key> and <Value>values</Value> all come from the same sentence, so
+                every word looks at every word, itself included.
+              </>,
+              '"bank" looks both ways and finds "money" further on, so it learns this is the money kind of bank.',
+              "Encoders like BERT use it: they read a whole sentence at once to understand it.",
+            ]}
+          />
+        </Locator>
+        <Locator name="self-attention-map">
+          <Figure caption={<ClickHint />}>
+            <AttentionMap queries={WORDS} keys={WORDS} scores={SELF_SCORES} start={BANK} />
+          </Figure>
+        </Locator>
       </Section>
 
       <Section>
         <H2>Masked self-attention</H2>
-        <Bullets
-          items={[
-            <>
-              The <Query>queries</Query>, <Key>keys</Key> and <Value>values</Value> all come from the same sentence, as in
-              self-attention, but each word only looks at itself and the words before it.
-            </>,
-            <>
-              Typically this is used to train text generation models, where we can only look at words that have been
-              generated so far.
-              <SubBullets items={["GPT and every chatbot use it: they write one word at a time."]} />
-            </>,
-          ]}
-        />
-        <MaskExplorer />
+        <Locator name="masked">
+          <Bullets
+            items={[
+              <>
+                The <Query>queries</Query>, <Key>keys</Key> and <Value>values</Value> all come from the same sentence, as in
+                self-attention, but each word only looks at itself and the words before it.
+              </>,
+              <>
+                Typically this is used to train text generation models, where we can only look at words that have been
+                generated so far.
+                <SubBullets items={["GPT and every chatbot use it: they write one word at a time."]} />
+              </>,
+            ]}
+          />
+        </Locator>
+        <Locator name="mask-explorer">
+          <MaskExplorer />
+        </Locator>
         <H3>Masked self-attention - mechanics in practice</H3>
-        <Bullets
-          items={[
-            "To apply masked self-attention we can slightly modify the original attention mechanism by adding a mask.",
-            <>
-              The mask adds <M>{"-\\infty"}</M> to every score for a later word before{" "}
-              <NoteLink to="/notes/softmax">softmax</NoteLink>. <M>{"e^{-\\infty} = 0"}</M>, so those words get weight 0
-              and the rest still add up to 1.
-            </>,
-          ]}
-        />
-        <Formula tex={MASK_FORMULA} animate />
-        <Components
-          items={[
-            <>
-              <M>{"M"}</M> = the mask: <M>{"0"}</M> on and below the diagonal, <M>{"-\\infty"}</M> above it. For three
-              words,{" "}
-              <M>{"\\begin{bmatrix} 0 & -\\infty & -\\infty \\\\ 0 & 0 & -\\infty \\\\ 0 & 0 & 0 \\end{bmatrix}"}</M>
-            </>,
-          ]}
-        />
+        <Locator name="mask-mechanics">
+          <Bullets
+            items={[
+              "To apply masked self-attention we can slightly modify the original attention mechanism by adding a mask.",
+              <>
+                The mask adds <M>{"-\\infty"}</M> to every score for a later word before{" "}
+                <NoteLink to="/notes/softmax">softmax</NoteLink>. <M>{"e^{-\\infty} = 0"}</M>, so those words get weight 0
+                and the rest still add up to 1.
+              </>,
+            ]}
+          />
+        </Locator>
+        <Locator name="mask-formula">
+          <Formula tex={MASK_FORMULA} animate />
+        </Locator>
+        <Locator name="mask-components">
+          <Components
+            items={[
+              <>
+                <M>{"M"}</M> = the mask: <M>{"0"}</M> on and below the diagonal, <M>{"-\\infty"}</M> above it. For three
+                words,{" "}
+                <M>{"\\begin{bmatrix} 0 & -\\infty & -\\infty \\\\ 0 & 0 & -\\infty \\\\ 0 & 0 & 0 \\end{bmatrix}"}</M>
+              </>,
+            ]}
+          />
+        </Locator>
       </Section>
 
       <Section>
         <H2>Cross-attention</H2>
-        <Bullets
-          items={[
-            <>
-              Two sequences meet. The <Query>queries</Query> come from one, and the <Key>keys</Key> and{" "}
-              <Value>values</Value> from the other.
-            </>,
-            'In translation, the French being written asks the English sentence what to say next: "banque" finds "bank".',
-            "The grid is a rectangle, one row per French word and one column per English word, and nothing is masked: the English is all there already.",
-            "It's how outputs listen to inputs: translation, speech to text (Whisper listening to audio) and image generation (Stable Diffusion's image following the prompt).",
-          ]}
-        />
-        <Formula tex={CROSS_FORMULA} animate />
-        <Components
-          items={[
-            <>
-              <M>{"X_{\\text{dec}}"}</M> = the translation so far, from the decoder: it makes the <Query>queries</Query>
-            </>,
-            <>
-              <M>{"X_{\\text{enc}}"}</M> = the source sentence, from the encoder: it makes the <Key>keys</Key> and{" "}
-              <Value>values</Value>
-            </>,
-            <>
-              <M>{"W_Q, W_K, W_V"}</M> = learned weights that turn each word into its query, key and value
-            </>,
-            <>
-              <M>{"d_k"}</M> = the length of each key; dividing by <M>{"\\sqrt{d_k}"}</M> keeps the scores from growing too
-              large
-            </>,
-          ]}
-        />
-        <Figure caption={<ClickHint />}>
-          <AttentionMap
-            queries={TARGET}
-            keys={SOURCE}
-            scores={CROSS_SCORES}
-            start={TARGET.indexOf("banque")}
-            queryFrom="French"
-            keyFrom="English"
+        <Locator name="cross-attention">
+          <Bullets
+            items={[
+              <>
+                Two sequences meet. The <Query>queries</Query> come from one, and the <Key>keys</Key> and{" "}
+                <Value>values</Value> from the other.
+              </>,
+              'In translation, the French being written asks the English sentence what to say next: "banque" finds "bank".',
+              "The grid is a rectangle, one row per French word and one column per English word, and nothing is masked: the English is all there already.",
+              "It's how outputs listen to inputs: translation, speech to text (Whisper listening to audio) and image generation (Stable Diffusion's image following the prompt).",
+            ]}
           />
-        </Figure>
+        </Locator>
+        <Locator name="cross-formula">
+          <Formula tex={CROSS_FORMULA} animate />
+        </Locator>
+        <Locator name="cross-components">
+          <Components
+            items={[
+              <>
+                <M>{"X_{\\text{dec}}"}</M> = the translation so far, from the decoder: it makes the <Query>queries</Query>
+              </>,
+              <>
+                <M>{"X_{\\text{enc}}"}</M> = the source sentence, from the encoder: it makes the <Key>keys</Key> and{" "}
+                <Value>values</Value>
+              </>,
+              <>
+                <M>{"W_Q, W_K, W_V"}</M> = learned weights that turn each word into its query, key and value
+              </>,
+              <>
+                <M>{"d_k"}</M> = the length of each key; dividing by <M>{"\\sqrt{d_k}"}</M> keeps the scores from growing too
+                large
+              </>,
+            ]}
+          />
+        </Locator>
+        <Locator name="cross-attention-map">
+          <Figure caption={<ClickHint />}>
+            <AttentionMap
+              queries={TARGET}
+              keys={SOURCE}
+              scores={CROSS_SCORES}
+              start={TARGET.indexOf("banque")}
+              queryFrom="French"
+              keyFrom="English"
+            />
+          </Figure>
+        </Locator>
       </Section>
 
       <Section>
         <H2>Side by side</H2>
-        <Bullets
-          items={[
-            "Each kind is a different shape of grid: full, lower triangle, or a rectangle between two sequences.",
-            "A translation model uses all three: self-attention in the encoder, then masked self-attention and cross-attention in each decoder layer.",
-          ]}
-        />
-        <Comparison />
+        <Locator name="side-by-side">
+          <Bullets
+            items={[
+              "Each kind is a different shape of grid: full, lower triangle, or a rectangle between two sequences.",
+              "A translation model uses all three: self-attention in the encoder, then masked self-attention and cross-attention in each decoder layer.",
+            ]}
+          />
+        </Locator>
+        <Locator name="comparison">
+          <Comparison />
+        </Locator>
       </Section>
 
       <Section>
         <H2>An example with all use-cases - Machine Translation</H2>
-        <TranslationAnimation />
+        <Locator name="translation-animation">
+          <TranslationAnimation />
+        </Locator>
       </Section>
 
       <Section>
         <H2>In code</H2>
-        <Bullets
-          items={[
-            "One function covers all three. Pass the same sequence twice for self-attention, add the mask for masked, and pass two sequences for cross.",
-          ]}
-        />
-        <Code>{CODE}</Code>
+        <Locator name="in-code">
+          <Bullets
+            items={[
+              "One function covers all three. Pass the same sequence twice for self-attention, add the mask for masked, and pass two sequences for cross.",
+            ]}
+          />
+        </Locator>
+        <Locator name="code">
+          <Code>{CODE}</Code>
+        </Locator>
       </Section>
 
       <Section>
         <H2>Takeaways</H2>
-        <Bullets
-          items={[
-            "The query is what a word looks for, the key what it can be found by, the value what it hands over.",
-            "Self-attention: queries, keys and values from one sentence, and every word sees every word.",
-            "Masked self-attention: the same, but each word only sees itself and earlier words, for writing text.",
-            "Cross-attention: queries from one sequence, keys and values from another, so an output can read its input.",
-          ]}
-        />
+        <Locator name="takeaways">
+          <Bullets
+            items={[
+              "The query is what a word looks for, the key what it can be found by, the value what it hands over.",
+              "Self-attention: queries, keys and values from one sentence, and every word sees every word.",
+              "Masked self-attention: the same, but each word only sees itself and earlier words, for writing text.",
+              "Cross-attention: queries from one sequence, keys and values from another, so an output can read its input.",
+            ]}
+          />
+        </Locator>
       </Section>
     </>
   )

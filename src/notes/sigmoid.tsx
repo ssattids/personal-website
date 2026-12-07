@@ -1,5 +1,6 @@
 import { useState } from "react"
 
+import { Locator } from "@/components/locator"
 import {
   Bullets,
   Code,
@@ -44,91 +45,113 @@ export function SigmoidNote() {
     <>
       <Section>
         <H2>Background</H2>
-        <Bullets
-          items={[
-            "Sigmoid squashes any number, however big or small, into a value between 0 and 1.",
-            "That makes it a natural way to turn a single score into a probability: the chance of spam, of a click, of yes.",
-            <>
-              It's the two-option case of <NoteLink to="/notes/softmax">softmax</NoteLink>, and an old activation function
-              for the neurons inside a network.
-            </>,
-          ]}
-        />
+        <Locator name="background">
+          <Bullets
+            items={[
+              "Sigmoid squashes any number, however big or small, into a value between 0 and 1.",
+              "That makes it a natural way to turn a single score into a probability: the chance of spam, of a click, of yes.",
+              <>
+                It's the two-option case of <NoteLink to="/notes/softmax">softmax</NoteLink>, and an old activation function
+                for the neurons inside a network.
+              </>,
+            ]}
+          />
+        </Locator>
       </Section>
 
       <Section>
         <H2>The formula</H2>
-        <Formula tex={FORMULA} animate />
-        <Components
-          items={[
-            <>
-              <M>{"x"}</M> = the input, any real number
-            </>,
-            <>
-              <M>{"e^{-x}"}</M> = <M>{"e \\approx 2.718"}</M> raised to minus the input: huge for very negative{" "}
-              <M>{"x"}</M>, near 0 for very positive <M>{"x"}</M>
-            </>,
-            <>
-              <M>{"\\sigma(x)"}</M> = the output, always between 0 and 1, and exactly 0.5 at <M>{"x = 0"}</M>
-            </>,
-          ]}
-        />
+        <Locator name="formula">
+          <Formula tex={FORMULA} animate />
+        </Locator>
+        <Locator name="components">
+          <Components
+            items={[
+              <>
+                <M>{"x"}</M> = the input, any real number
+              </>,
+              <>
+                <M>{"e^{-x}"}</M> = <M>{"e \\approx 2.718"}</M> raised to minus the input: huge for very negative{" "}
+                <M>{"x"}</M>, near 0 for very positive <M>{"x"}</M>
+              </>,
+              <>
+                <M>{"\\sigma(x)"}</M> = the output, always between 0 and 1, and exactly 0.5 at <M>{"x = 0"}</M>
+              </>,
+            ]}
+          />
+        </Locator>
       </Section>
 
       <Section>
         <H2>The curve and its slope</H2>
-        <Bullets
-          items={[
-            "The derivative is the slope of the curve: how much the output moves when the input moves a little.",
-            <>
-              It peaks at <M>{"0.25"}</M> when <M>{"x = 0"}</M>, and shrinks towards 0 on both sides.
-            </>,
-            "Drag the input. In the middle the curve is steep, and out in the shaded parts it's almost flat.",
-          ]}
-        />
-        <Formula tex={DERIVATIVE} animate />
-        <CurveExplorer />
+        <Locator name="curve-and-slope">
+          <Bullets
+            items={[
+              "The derivative is the slope of the curve: how much the output moves when the input moves a little.",
+              <>
+                It peaks at <M>{"0.25"}</M> when <M>{"x = 0"}</M>, and shrinks towards 0 on both sides.
+              </>,
+              "Drag the input. In the middle the curve is steep, and out in the shaded parts it's almost flat.",
+            ]}
+          />
+        </Locator>
+        <Locator name="derivative">
+          <Formula tex={DERIVATIVE} animate />
+        </Locator>
+        <Locator name="curve-explorer">
+          <CurveExplorer />
+        </Locator>
       </Section>
 
       <Section>
         <H2>Saturation and vanishing gradients</H2>
-        <Bullets
-          items={[
-            "Sigmoid and tanh have saturation regions: the flat ends, where a big change in input barely changes the output.",
-            "If the inputs are too large or too small (not normalized), neurons easily end up in these flat regions.",
-            <>
-              There the gradient is almost 0. Backpropagation multiplies the gradients of every layer together, so tiny
-              ones shrink towards nothing: the <strong className="text-foreground">vanishing gradient problem</strong>.
-              Learning slows down or stops.
-            </>,
-            'That\'s why inputs are carefully normalized, to keep them in the "active" range where gradients are reasonable.',
-          ]}
-        />
-        <NormalizeExplorer />
+        <Locator name="saturation">
+          <Bullets
+            items={[
+              "Sigmoid and tanh have saturation regions: the flat ends, where a big change in input barely changes the output.",
+              "If the inputs are too large or too small (not normalized), neurons easily end up in these flat regions.",
+              <>
+                There the gradient is almost 0. Backpropagation multiplies the gradients of every layer together, so tiny
+                ones shrink towards nothing: the <strong className="text-foreground">vanishing gradient problem</strong>.
+                Learning slows down or stops.
+              </>,
+              'That\'s why inputs are carefully normalized, to keep them in the "active" range where gradients are reasonable.',
+            ]}
+          />
+        </Locator>
+        <Locator name="normalize-explorer">
+          <NormalizeExplorer />
+        </Locator>
       </Section>
 
       <Section>
         <H2>In code</H2>
-        <Bullets
-          items={[
-            <>
-              For a very negative <M>{"x"}</M>, <M>{"e^{-x}"}</M> overflows. Writing it as{" "}
-              <M>{"\\tfrac{e^{x}}{1 + e^{x}}"}</M> for negative inputs gives the same answer and never does.
-            </>,
-          ]}
-        />
-        <Code>{CODE}</Code>
+        <Locator name="in-code">
+          <Bullets
+            items={[
+              <>
+                For a very negative <M>{"x"}</M>, <M>{"e^{-x}"}</M> overflows. Writing it as{" "}
+                <M>{"\\tfrac{e^{x}}{1 + e^{x}}"}</M> for negative inputs gives the same answer and never does.
+              </>,
+            ]}
+          />
+        </Locator>
+        <Locator name="code">
+          <Code>{CODE}</Code>
+        </Locator>
       </Section>
 
       <Section>
         <H2>Takeaways</H2>
-        <Bullets
-          items={[
-            "σ(x) = 1 / (1 + e⁻ˣ) squashes any number into (0, 1), with σ(0) = 0.5.",
-            "Its slope is σ(x)(1 − σ(x)): at most 0.25, and almost 0 once |x| is past about 4.",
-            "Inputs far from 0 land on the flat ends, where gradients vanish and learning stalls, so normalize them first.",
-          ]}
-        />
+        <Locator name="takeaways">
+          <Bullets
+            items={[
+              "σ(x) = 1 / (1 + e⁻ˣ) squashes any number into (0, 1), with σ(0) = 0.5.",
+              "Its slope is σ(x)(1 − σ(x)): at most 0.25, and almost 0 once |x| is past about 4.",
+              "Inputs far from 0 land on the flat ends, where gradients vanish and learning stalls, so normalize them first.",
+            ]}
+          />
+        </Locator>
       </Section>
     </>
   )
