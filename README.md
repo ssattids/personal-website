@@ -40,6 +40,9 @@ bullets on the site is wrapped in a `Locator` with a name:
 ```
 
 Hovering one shows its id in its top-right corner, and clicking copies it, ready to paste to an agent like Claude Code.
+The id is drawn on top of everything else on the page, and when that corner is scrolled out of view, or sits under the
+site header, the id waits just below the header instead.
+
 An id leads with the names of the Locators around it, so a name only has to differ from the others inside the same
 Locator:
 
