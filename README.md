@@ -28,6 +28,28 @@ npm run build    # type-check and build to dist/
 
 Add more shadcn components with `npx shadcn@latest add <component>`.
 
+### Dev mode
+
+Run `VITE_DEV_MODE=1 npm run dev`, or put `VITE_DEV_MODE=1` in `.env.local`. Every section, card, figure and list of
+bullets on the site is wrapped in a `Locator` with a name:
+
+```tsx
+<Locator name="layer-matrix">
+  <LayerMatrix />
+</Locator>
+```
+
+Hovering one shows its id in its top-right corner, and clicking copies it, ready to paste to an agent like Claude Code.
+An id leads with the names of the Locators around it, so a name only has to differ from the others inside the same
+Locator:
+
+- `activation-functions › layer-matrix step 3/5`: the note's slug, the figure, and, for a figure that plays in steps,
+  the step on show
+- `activation-functions › two-steps › bullet 1 › sub-bullet 2`: `Bullets` and `SubBullets` number their own items
+- `projects › nmt`: a section of About, and a card named by its id in `src/data/content.ts`
+
+Wrap anything new the same way. Outside dev mode, and in every build, a `Locator` only shows what it wraps.
+
 ## Deploying
 
 Pages use client-side routes (`/blog`, `/contact`, `/experience/:id`), so the host must serve

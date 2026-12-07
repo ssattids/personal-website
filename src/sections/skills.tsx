@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from "motion/react"
 
 import { skillGroups } from "@/data/content"
 import { cn } from "@/lib/utils"
+import { Locator } from "@/components/locator"
 import { Panel } from "@/components/panel"
 import { SectionHeading } from "@/components/section-heading"
 import { Card } from "@/components/ui/card"
@@ -126,130 +127,132 @@ export function Skills() {
           neighbors. Click a cluster to focus it.
         </SectionHeading>
 
-        <div className="grid gap-6 lg:grid-cols-[1fr_260px]">
-          <Card className="relative hidden aspect-[1000/620] overflow-hidden bg-grid p-0 sm:block">
-            <svg className="pointer-events-none absolute inset-0 size-full" viewBox="0 0 100 100" preserveAspectRatio="none">
-              {hovered &&
-                neighbors.map(({ p }) => (
-                  <motion.line
-                    key={p.skill}
-                    x1={hovered.x}
-                    y1={hovered.y}
-                    x2={p.x}
-                    y2={p.y}
-                    stroke={GROUP_COLORS[hovered.group]}
-                    strokeWidth={1.5}
-                    strokeOpacity={0.7}
-                    vectorEffect="non-scaling-stroke"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ duration: 0.2 }}
-                  />
-                ))}
-            </svg>
+        <Locator name="embedding-space">
+          <div className="grid gap-6 lg:grid-cols-[1fr_260px]">
+            <Card className="relative hidden aspect-[1000/620] overflow-hidden bg-grid p-0 sm:block">
+              <svg className="pointer-events-none absolute inset-0 size-full" viewBox="0 0 100 100" preserveAspectRatio="none">
+                {hovered &&
+                  neighbors.map(({ p }) => (
+                    <motion.line
+                      key={p.skill}
+                      x1={hovered.x}
+                      y1={hovered.y}
+                      x2={p.x}
+                      y2={p.y}
+                      stroke={GROUP_COLORS[hovered.group]}
+                      strokeWidth={1.5}
+                      strokeOpacity={0.7}
+                      vectorEffect="non-scaling-stroke"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ duration: 0.2 }}
+                    />
+                  ))}
+              </svg>
 
-            {titles.map((t) => (
-              <span
-                key={t.skill}
-                className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 font-mono text-[10px] tracking-widest whitespace-nowrap opacity-50 sm:text-xs"
-                style={{ left: `${t.x}%`, top: `${t.y}%`, color: GROUP_COLORS[t.group] }}
-              >
-                {t.skill}
-              </span>
-            ))}
-
-            {points.map((p, i) => {
-              const dim =
-                (focusGroup !== null && focusGroup !== p.group) ||
-                (hovered && hovered !== p && !neighbors.some((n) => n.p === p))
-              return (
-                <motion.button
-                  key={p.skill}
-                  className={cn(
-                    "group absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-full px-1.5 py-0.5 transition-opacity duration-300",
-                    dim ? "opacity-20" : "opacity-100",
-                  )}
-                  style={{ left: `${p.x}%`, top: `${p.y}%` }}
-                  onMouseEnter={() => setHovered(p)}
-                  onMouseLeave={() => setHovered(null)}
-                  onFocus={() => setHovered(p)}
-                  onBlur={() => setHovered(null)}
-                  onClick={() => setFocusGroup((g) => (g === p.group ? null : p.group))}
-                  animate={reduce ? undefined : { y: [0, -3, 0] }}
-                  transition={{ duration: 3 + (i % 4), repeat: Infinity, ease: "easeInOut", delay: i * 0.1 }}
+              {titles.map((t) => (
+                <span
+                  key={t.skill}
+                  className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 font-mono text-[10px] tracking-widest whitespace-nowrap opacity-50 sm:text-xs"
+                  style={{ left: `${t.x}%`, top: `${t.y}%`, color: GROUP_COLORS[t.group] }}
                 >
-                  <span
-                    className="size-2 rounded-full ring-4 ring-transparent transition-all group-hover:ring-current/20"
-                    style={{ backgroundColor: GROUP_COLORS[p.group], color: GROUP_COLORS[p.group] }}
-                  />
-                  <span
-                    className={cn(
-                      "font-mono text-[10px] whitespace-nowrap sm:text-xs",
-                      hovered === p ? "font-semibold text-foreground" : "text-muted-foreground",
-                    )}
-                  >
-                    {p.skill}
-                  </span>
-                </motion.button>
-              )
-            })}
-          </Card>
-
-          <div className="space-y-4 sm:hidden">
-            {skillGroups.map((g, gi) => (
-              <div key={g.id}>
-                <p className="mb-2 font-mono text-xs tracking-widest uppercase" style={{ color: GROUP_COLORS[gi] }}>
-                  {g.label}
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {g.skills.map((skill) => (
-                    <span key={skill} className="rounded-full border px-2.5 py-1 font-mono text-xs">
-                      {skill}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="hidden space-y-2 sm:block">
-            {skillGroups.map((g, gi) => (
-              <button
-                key={g.id}
-                onClick={() => setFocusGroup((f) => (f === gi ? null : gi))}
-                className={cn(
-                  "flex w-full items-center justify-between rounded-lg border px-3 py-2.5 text-left text-sm transition-colors",
-                  focusGroup === gi ? "bg-accent" : "hover:bg-accent/50",
-                )}
-              >
-                <span className="flex items-center gap-2">
-                  <span className="size-2.5 rounded-full" style={{ backgroundColor: GROUP_COLORS[gi] }} />
-                  {g.label}
+                  {t.skill}
                 </span>
-                <span className="font-mono text-xs text-muted-foreground">{g.skills.length}</span>
-              </button>
-            ))}
-            <Card className="mt-4 gap-1 p-4 font-mono text-xs">
-              {hovered ? (
-                <>
-                  <p className="text-muted-foreground">query</p>
-                  <p className="text-sm font-semibold">{hovered.skill}</p>
-                  <p className="mt-2 text-muted-foreground">nearest neighbors</p>
-                  {neighbors.map(({ p, d }) => (
-                    <p key={p.skill} className="flex justify-between">
-                      <span>{p.skill}</span>
-                      <span className="text-signal-2">{(1 - d / Math.hypot(W, H)).toFixed(2)}</span>
-                    </p>
-                  ))}
-                </>
-              ) : (
-                <p className="text-muted-foreground">
-                  dim=2 · n={points.length} · hover a point to run a similarity search
-                </p>
-              )}
+              ))}
+
+              {points.map((p, i) => {
+                const dim =
+                  (focusGroup !== null && focusGroup !== p.group) ||
+                  (hovered && hovered !== p && !neighbors.some((n) => n.p === p))
+                return (
+                  <motion.button
+                    key={p.skill}
+                    className={cn(
+                      "group absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-full px-1.5 py-0.5 transition-opacity duration-300",
+                      dim ? "opacity-20" : "opacity-100",
+                    )}
+                    style={{ left: `${p.x}%`, top: `${p.y}%` }}
+                    onMouseEnter={() => setHovered(p)}
+                    onMouseLeave={() => setHovered(null)}
+                    onFocus={() => setHovered(p)}
+                    onBlur={() => setHovered(null)}
+                    onClick={() => setFocusGroup((g) => (g === p.group ? null : p.group))}
+                    animate={reduce ? undefined : { y: [0, -3, 0] }}
+                    transition={{ duration: 3 + (i % 4), repeat: Infinity, ease: "easeInOut", delay: i * 0.1 }}
+                  >
+                    <span
+                      className="size-2 rounded-full ring-4 ring-transparent transition-all group-hover:ring-current/20"
+                      style={{ backgroundColor: GROUP_COLORS[p.group], color: GROUP_COLORS[p.group] }}
+                    />
+                    <span
+                      className={cn(
+                        "font-mono text-[10px] whitespace-nowrap sm:text-xs",
+                        hovered === p ? "font-semibold text-foreground" : "text-muted-foreground",
+                      )}
+                    >
+                      {p.skill}
+                    </span>
+                  </motion.button>
+                )
+              })}
             </Card>
+
+            <div className="space-y-4 sm:hidden">
+              {skillGroups.map((g, gi) => (
+                <div key={g.id}>
+                  <p className="mb-2 font-mono text-xs tracking-widest uppercase" style={{ color: GROUP_COLORS[gi] }}>
+                    {g.label}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {g.skills.map((skill) => (
+                      <span key={skill} className="rounded-full border px-2.5 py-1 font-mono text-xs">
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="hidden space-y-2 sm:block">
+              {skillGroups.map((g, gi) => (
+                <button
+                  key={g.id}
+                  onClick={() => setFocusGroup((f) => (f === gi ? null : gi))}
+                  className={cn(
+                    "flex w-full items-center justify-between rounded-lg border px-3 py-2.5 text-left text-sm transition-colors",
+                    focusGroup === gi ? "bg-accent" : "hover:bg-accent/50",
+                  )}
+                >
+                  <span className="flex items-center gap-2">
+                    <span className="size-2.5 rounded-full" style={{ backgroundColor: GROUP_COLORS[gi] }} />
+                    {g.label}
+                  </span>
+                  <span className="font-mono text-xs text-muted-foreground">{g.skills.length}</span>
+                </button>
+              ))}
+              <Card className="mt-4 gap-1 p-4 font-mono text-xs">
+                {hovered ? (
+                  <>
+                    <p className="text-muted-foreground">query</p>
+                    <p className="text-sm font-semibold">{hovered.skill}</p>
+                    <p className="mt-2 text-muted-foreground">nearest neighbors</p>
+                    {neighbors.map(({ p, d }) => (
+                      <p key={p.skill} className="flex justify-between">
+                        <span>{p.skill}</span>
+                        <span className="text-signal-2">{(1 - d / Math.hypot(W, H)).toFixed(2)}</span>
+                      </p>
+                    ))}
+                  </>
+                ) : (
+                  <p className="text-muted-foreground">
+                    dim=2 · n={points.length} · hover a point to run a similarity search
+                  </p>
+                )}
+              </Card>
+            </div>
           </div>
-        </div>
+        </Locator>
       </div>
     </Panel>
   )

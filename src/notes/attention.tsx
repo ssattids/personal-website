@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type R
 import { motion, useInView, useReducedMotion, type UseInViewOptions } from "motion/react"
 import { ChevronLeft, ChevronRight, Hand, Pause, Play } from "lucide-react"
 
+import { Locator } from "@/components/locator"
 import { cn } from "@/lib/utils"
 import {
   Accordion,
@@ -113,239 +114,315 @@ export function AttentionNote() {
     <>
       <Section>
         <H2>Background</H2>
-        <Bullets
-          items={[
-            <>
-              The motivation of attention is to get better <NoteLink to="/notes/embeddings">embeddings</NoteLink> of text
-              than traditional embedding techniques.
-            </>,
-            <>
-              To truly understand a sentence the entire sequence is important, e.g. "I went to the bank…" can have various
-              different meanings depending on the rest of the sentence. For example:
-              <SubBullets
-                items={[
-                  <>"I went to the bank to get out money" (this is talking about financial institutions)</>,
-                  <>"I went to the bank to get some water" (this is talking about rivers)</>,
-                ]}
-              />
-            </>,
-          ].map(paint)}
-        />
-        <BankPhotos />
-        <Bullets
-          items={[
-            "Attention fixes this. Every token looks at every other token in the sentence, itself included.",
-          ].map(paint)}
-        />
+        <Locator name="background">
+          <Bullets
+            items={[
+              <>
+                The motivation of attention is to get better <NoteLink to="/notes/embeddings">embeddings</NoteLink> of text
+                than traditional embedding techniques.
+              </>,
+              <>
+                To truly understand a sentence the entire sequence is important, e.g. "I went to the bank…" can have various
+                different meanings depending on the rest of the sentence. For example:
+                <SubBullets
+                  items={[
+                    <>"I went to the bank to get out money" (this is talking about financial institutions)</>,
+                    <>"I went to the bank to get some water" (this is talking about rivers)</>,
+                  ]}
+                />
+              </>,
+            ].map(paint)}
+          />
+        </Locator>
+        <Locator name="bank-photos">
+          <BankPhotos />
+        </Locator>
+        <Locator name="attention-fixes-this">
+          <Bullets
+            items={[
+              "Attention fixes this. Every token looks at every other token in the sentence, itself included.",
+            ].map(paint)}
+          />
+        </Locator>
       </Section>
 
       <Section>
         <H2>Attention step by step</H2>
         <H3>Step 1. Attention at a high level</H3>
-        <Bullets
-          items={[
-            "Each word's embedding goes into self-attention, where every word looks at every other word, then a feed-forward network works on each word on its own. That's one transformer layer, and layers are stacked one after another",
-          ].map(paint)}
-        />
-        <LayerOverview />
+        <Locator name="high-level">
+          <Bullets
+            items={[
+              "Each word's embedding goes into self-attention, where every word looks at every other word, then a feed-forward network works on each word on its own. That's one transformer layer, and layers are stacked one after another",
+            ].map(paint)}
+          />
+        </Locator>
+        <Locator name="layer-overview">
+          <LayerOverview />
+        </Locator>
         <H3>Step 2. Lookup embeddings</H3>
-        <Bullets
-          items={[
-            "Each token is looked up in an embedding table: one fixed vector per word, the same whatever sentence it's in. \"bank\" gets the same vector next to money as next to water.",
-          ]}
-        />
-        <EmbeddingLookup />
+        <Locator name="lookup">
+          <Bullets
+            items={[
+              "Each token is looked up in an embedding table: one fixed vector per word, the same whatever sentence it's in. \"bank\" gets the same vector next to money as next to water.",
+            ]}
+          />
+        </Locator>
+        <Locator name="embedding-lookup">
+          <EmbeddingLookup />
+        </Locator>
         <H3>Step 3. Get the Query, Key, and Value vectors</H3>
-        <Bullets
-          items={[
-            <>
-              {paint("The query vectors are calculated by taking the input X and doing a matrix multiplication with a matrix W_Q")}
-              <SubBullets items={["W_Q is a matrix of weights that gets updated via backpropagation"].map(paint)} />
-            </>,
-          ]}
-        />
-        <Projection kind="query" />
-        <Bullets
-          items={[
-            <>
-              {paint("The key vectors are calculated by taking the input X and doing a matrix multiplication with a matrix W_K")}
-              <SubBullets items={["W_K is a matrix of weights that gets updated via backpropagation"].map(paint)} />
-            </>,
-          ]}
-        />
-        <Projection kind="key" />
-        {/* step 6 links back here */}
-        <div id="value-vectors" className="scroll-mt-24">
+        <Locator name="query-vectors">
           <Bullets
             items={[
               <>
-                {paint("The value vectors are calculated by taking the input X and doing a matrix multiplication with a matrix W_V")}
-                <SubBullets items={["W_V is a matrix of weights that gets updated via backpropagation"].map(paint)} />
+                {paint("The query vectors are calculated by taking the input X and doing a matrix multiplication with a matrix W_Q")}
+                <SubBullets items={["W_Q is a matrix of weights that gets updated via backpropagation"].map(paint)} />
               </>,
             ]}
           />
+        </Locator>
+        <Locator name="query-projection">
+          <Projection kind="query" />
+        </Locator>
+        <Locator name="key-vectors">
+          <Bullets
+            items={[
+              <>
+                {paint("The key vectors are calculated by taking the input X and doing a matrix multiplication with a matrix W_K")}
+                <SubBullets items={["W_K is a matrix of weights that gets updated via backpropagation"].map(paint)} />
+              </>,
+            ]}
+          />
+        </Locator>
+        <Locator name="key-projection">
+          <Projection kind="key" />
+        </Locator>
+        {/* step 6 links back here */}
+        <div id="value-vectors" className="scroll-mt-24">
+          <Locator name="value-vectors">
+            <Bullets
+              items={[
+                <>
+                  {paint("The value vectors are calculated by taking the input X and doing a matrix multiplication with a matrix W_V")}
+                  <SubBullets items={["W_V is a matrix of weights that gets updated via backpropagation"].map(paint)} />
+                </>,
+              ]}
+            />
+          </Locator>
         </div>
-        <Projection kind="value" />
-        <Bullets items={["Now we have our query, key, and value vectors"].map(paint)} />
-        <QkvStack />
+        <Locator name="value-projection">
+          <Projection kind="value" />
+        </Locator>
+        <Locator name="qkv-ready">
+          <Bullets items={["Now we have our query, key, and value vectors"].map(paint)} />
+        </Locator>
+        <Locator name="qkv-stack">
+          <QkvStack />
+        </Locator>
         <H3>Step 4. Calculate the score</H3>
-        <Bullets items={["Calculating the scores for every word or token by dot producting its query vector with EVERY key vector"].map(paint)} />
-        <ScoreGrid />
+        <Locator name="scores">
+          <Bullets items={["Calculating the scores for every word or token by dot producting its query vector with EVERY key vector"].map(paint)} />
+        </Locator>
+        <Locator name="score-grid">
+          <ScoreGrid />
+        </Locator>
         <H3>Step 5. Square root and softmax</H3>
-        <Bullets
-          items={[
-            <>
-              Divide by square root of <M>d_k</M>
-            </>,
-            <>
-              <NoteLink to="/notes/softmax">Softmax</NoteLink> the output per word or token
-            </>,
-          ]}
-        />
-        <ScaleAndSoftmax />
+        <Locator name="root-and-softmax">
+          <Bullets
+            items={[
+              <>
+                Divide by square root of <M>d_k</M>
+              </>,
+              <>
+                <NoteLink to="/notes/softmax">Softmax</NoteLink> the output per word or token
+              </>,
+            ]}
+          />
+        </Locator>
+        <Locator name="scale-and-softmax">
+          <ScaleAndSoftmax />
+        </Locator>
         <H3>Step 6. Distribute the value vectors</H3>
-        <Bullets
-          items={[
-            <>
-              Based on the softmax - distribute the{" "}
-              <AccordionLink to="value-vectors">
-                <span style={{ color: VALUE }}>value</span>
-              </AccordionLink>{" "}
-              vectors per word or token
-            </>,
-          ]}
-        />
-        <WeightedValues />
+        <Locator name="distribute-values">
+          <Bullets
+            items={[
+              <>
+                Based on the softmax - distribute the{" "}
+                <AccordionLink to="value-vectors">
+                  <span style={{ color: VALUE }}>value</span>
+                </AccordionLink>{" "}
+                vectors per word or token
+              </>,
+            ]}
+          />
+        </Locator>
+        <Locator name="weighted-values">
+          <WeightedValues />
+        </Locator>
       </Section>
 
       <Section>
         <H2>Attention step by step - explore each word</H2>
-        <Bullets items={["Explore the attention mechanism computations word by word"].map(paint)} />
-        <ArcExplorer />
+        <Locator name="explore">
+          <Bullets items={["Explore the attention mechanism computations word by word"].map(paint)} />
+        </Locator>
+        <Locator name="arc-explorer">
+          <ArcExplorer />
+        </Locator>
       </Section>
 
       <Section>
         <H2>The formula, piece by piece</H2>
-        <Bullets
-          items={[
-            "Stack every token's query into a matrix Q, and the keys and values into K and V, and the whole sentence is one line:",
-          ].map(paint)}
-        />
-        <Formula tex={FORMULA} animate />
-        <Components
-          items={[
-            <>
-              <M>{texColor(QUERY, "Q")}</M> = the queries, one row per token
-            </>,
-            <>
-              <M>{texColor(KEY, "K")}</M> = the keys, one row per token
-            </>,
-            <>
-              <M>{texColor(VALUE, "V")}</M> = the values, one row per token
-            </>,
-            <>
-              <M>{`${texColor(QUERY, "Q")}${texColor(KEY, "K")}^{\\top}`}</M> = every query dotted with every key: an{" "}
-              <M>{"n \\times n"}</M> grid of scores for <M>{"n"}</M> tokens
-            </>,
-            <>
-              <M>{"d_k"}</M> = the length of each query and key vector,{" "}
-              <AccordionLink to="why-root-dk">divided out so the scores don't grow with it</AccordionLink>
-            </>,
-            <>
-              <M>{"\\mathrm{softmax}"}</M> = exponentiates each score and divides by its row's total, so each token's weights
-              are positive and sum to 1
-            </>,
-          ].map(paint)}
-        />
+        <Locator name="formula-intro">
+          <Bullets
+            items={[
+              "Stack every token's query into a matrix Q, and the keys and values into K and V, and the whole sentence is one line:",
+            ].map(paint)}
+          />
+        </Locator>
+        <Locator name="formula">
+          <Formula tex={FORMULA} animate />
+        </Locator>
+        <Locator name="components">
+          <Components
+            items={[
+              <>
+                <M>{texColor(QUERY, "Q")}</M> = the queries, one row per token
+              </>,
+              <>
+                <M>{texColor(KEY, "K")}</M> = the keys, one row per token
+              </>,
+              <>
+                <M>{texColor(VALUE, "V")}</M> = the values, one row per token
+              </>,
+              <>
+                <M>{`${texColor(QUERY, "Q")}${texColor(KEY, "K")}^{\\top}`}</M> = every query dotted with every key: an{" "}
+                <M>{"n \\times n"}</M> grid of scores for <M>{"n"}</M> tokens
+              </>,
+              <>
+                <M>{"d_k"}</M> = the length of each query and key vector,{" "}
+                <AccordionLink to="why-root-dk">divided out so the scores don't grow with it</AccordionLink>
+              </>,
+              <>
+                <M>{"\\mathrm{softmax}"}</M> = exponentiates each score and divides by its row's total, so each token's weights
+                are positive and sum to 1
+              </>,
+            ].map(paint)}
+          />
+        </Locator>
       </Section>
 
       <Section>
         <H2>Many heads</H2>
-        <Bullets
-          items={[
-            "One set of queries and keys can only ask one kind of question. The vectors on this page ask about money, places and actions.",
-            <>
-              So real models run several attention <span className="text-foreground">heads</span> side by side, each with its
-              own three matrices. One might link nouns to the words that describe them, another each word to the one before it.
-            </>,
-            <>
-              Each head works in a smaller space, <M>{"d_k = d_{\\text{model}} / h"}</M> for <M>{"h"}</M> heads, so all of them
-              together cost about the same as one big head. Their outputs are concatenated and mixed by one more matrix,{" "}
-              <M>{"W_O"}</M>.
-            </>,
-          ].map(paint)}
-        />
+        <Locator name="many-heads">
+          <Bullets
+            items={[
+              "One set of queries and keys can only ask one kind of question. The vectors on this page ask about money, places and actions.",
+              <>
+                So real models run several attention <span className="text-foreground">heads</span> side by side, each with its
+                own three matrices. One might link nouns to the words that describe them, another each word to the one before it.
+              </>,
+              <>
+                Each head works in a smaller space, <M>{"d_k = d_{\\text{model}} / h"}</M> for <M>{"h"}</M> heads, so all of them
+                together cost about the same as one big head. Their outputs are concatenated and mixed by one more matrix,{" "}
+                <M>{"W_O"}</M>.
+              </>,
+            ].map(paint)}
+          />
+        </Locator>
       </Section>
 
       <Section>
         <H2>In code</H2>
-        <Bullets
-          items={["Step 1: project every token's embedding into its query, key and value."].map(paint)}
-        />
-        <Code>{STEP_1}</Code>
-        <Bullets
-          items={["Step 2: score, mask, softmax, and mix the values."].map(paint)}
-        />
-        <Code>{STEP_2}</Code>
-        <Bullets
-          items={[
-            <>
-              PyTorch has it built in, with the fast fused kernels, as{" "}
-              <ExternalLink href="https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html">
-                scaled_dot_product_attention
-              </ExternalLink>
-              :
-            </>,
-          ]}
-        />
-        <Code>{BUILT_IN}</Code>
+        <Locator name="project">
+          <Bullets
+            items={["Step 1: project every token's embedding into its query, key and value."].map(paint)}
+          />
+        </Locator>
+        <Locator name="project-code">
+          <Code>{STEP_1}</Code>
+        </Locator>
+        <Locator name="score-mask-mix">
+          <Bullets
+            items={["Step 2: score, mask, softmax, and mix the values."].map(paint)}
+          />
+        </Locator>
+        <Locator name="score-mask-mix-code">
+          <Code>{STEP_2}</Code>
+        </Locator>
+        <Locator name="built-in">
+          <Bullets
+            items={[
+              <>
+                PyTorch has it built in, with the fast fused kernels, as{" "}
+                <ExternalLink href="https://docs.pytorch.org/docs/stable/generated/torch.nn.functional.scaled_dot_product_attention.html">
+                  scaled_dot_product_attention
+                </ExternalLink>
+                :
+              </>,
+            ]}
+          />
+        </Locator>
+        <Locator name="built-in-code">
+          <Code>{BUILT_IN}</Code>
+        </Locator>
       </Section>
 
       <Section>
         <H2>Takeaways</H2>
-        <Bullets
-          items={[
-            "Attention replaces each token's vector with a weighted average over the sentence, so its meaning depends on context.",
-            "The query is what a token looks for, the key what it can be found by, the value what it hands over.",
-            "Attention(Q, K, V) = softmax(QKᵀ / √d_k) V: score every pair, turn the scores into weights, mix the values.",
-          ].map(paint)}
-        />
+        <Locator name="takeaways">
+          <Bullets
+            items={[
+              "Attention replaces each token's vector with a weighted average over the sentence, so its meaning depends on context.",
+              "The query is what a token looks for, the key what it can be found by, the value what it hands over.",
+              "Attention(Q, K, V) = softmax(QKᵀ / √d_k) V: score every pair, turn the scores into weights, mix the values.",
+            ].map(paint)}
+          />
+        </Locator>
       </Section>
 
       <Section>
         <H2>FAQ</H2>
-        <div className="mt-4 space-y-3">
-          <Accordion id="why-root-dk" title="Why divide by √d_k?">
-            <SubBullets
-              items={[
-                "A dot product adds up d_k terms. If each entry is roughly unit-sized, the sum's spread grows like √d_k, so dividing by √d_k brings it back to about 1.",
-                "Without it, big models (d_k = 64 or 128) get huge scores, and softmax puts nearly all the weight on one token. Its gradient is then close to zero, and training stalls.",
-                <>
-                  The temperature slider in the <NoteLink to="/notes/softmax">softmax note</NoteLink> shows this: big scores
-                  act like a small temperature, and nearly every weight ends up 0 or 1.
-                </>,
-              ].map(paint)}
-            />
-          </Accordion>
-          <Accordion title={paint("Why separate queries, keys and values, each with its own weight matrix?")}>
-            <SubBullets
-              items={[
-                "Each word plays three roles: what it's looking for (its query), what makes it findable (its key), and what it hands over once found (its value).",
-                "Query vs key: \"bank\" looks for words about money or water, but \"money\" is found because it's about money. With one shared vector, the score from a to b would always equal the score from b to a, and each word would tend to score itself highly.",
-                "Key vs value: what makes a word findable isn't what it should hand over. \"money\" is found because it's about money; what it passes on is everything about this money.",
-                "So each role gets its own weight matrix, W_Q, W_K and W_V. All three multiply the same input X, and each is learned independently via backpropagation.",
-              ].map(paint)}
-            />
-          </Accordion>
-          <Accordion title="Why is long context expensive?">
-            <SubBullets
-              items={[
-                "The score grid has one cell per pair of tokens: n² of them. Doubling the context quadruples the grid.",
-                "Kernels like FlashAttention never store the whole grid at once, which saves memory, but the n² work is still there.",
-              ]}
-            />
-          </Accordion>
-        </div>
+        <Locator name="faq">
+          <div className="mt-4 space-y-3">
+            <Locator name="why-root-dk">
+              <Accordion id="why-root-dk" title="Why divide by √d_k?">
+                <SubBullets
+                  items={[
+                    "A dot product adds up d_k terms. If each entry is roughly unit-sized, the sum's spread grows like √d_k, so dividing by √d_k brings it back to about 1.",
+                    "Without it, big models (d_k = 64 or 128) get huge scores, and softmax puts nearly all the weight on one token. Its gradient is then close to zero, and training stalls.",
+                    <>
+                      The temperature slider in the <NoteLink to="/notes/softmax">softmax note</NoteLink> shows this: big scores
+                      act like a small temperature, and nearly every weight ends up 0 or 1.
+                    </>,
+                  ].map(paint)}
+                />
+              </Accordion>
+            </Locator>
+            <Locator name="why-separate-qkv">
+              <Accordion title={paint("Why separate queries, keys and values, each with its own weight matrix?")}>
+                <SubBullets
+                  items={[
+                    "Each word plays three roles: what it's looking for (its query), what makes it findable (its key), and what it hands over once found (its value).",
+                    "Query vs key: \"bank\" looks for words about money or water, but \"money\" is found because it's about money. With one shared vector, the score from a to b would always equal the score from b to a, and each word would tend to score itself highly.",
+                    "Key vs value: what makes a word findable isn't what it should hand over. \"money\" is found because it's about money; what it passes on is everything about this money.",
+                    "So each role gets its own weight matrix, W_Q, W_K and W_V. All three multiply the same input X, and each is learned independently via backpropagation.",
+                  ].map(paint)}
+                />
+              </Accordion>
+            </Locator>
+            <Locator name="long-context">
+              <Accordion title="Why is long context expensive?">
+                <SubBullets
+                  items={[
+                    "The score grid has one cell per pair of tokens: n² of them. Doubling the context quadruples the grid.",
+                    "Kernels like FlashAttention never store the whole grid at once, which saves memory, but the n² work is still there.",
+                  ]}
+                />
+              </Accordion>
+            </Locator>
+          </div>
+        </Locator>
       </Section>
     </>
   )
@@ -405,7 +482,9 @@ const HOLD = 2.4
 // while the figure is on screen: half of it, or with `margin`, any of it on the screen shrunk by that margin, for a group
 // of figures taller than the screen.
 // prev and next pause it and step between `stops` (every tick, unless given); next from the end starts a fresh cycle,
-// and, with `prevWraps`, prev from the start goes round to the end
+// and, with `prevWraps`, prev from the start goes round to the end.
+// The controls carry the step on show, for a Locator around the figure (src/components/locator.tsx): "3/7" is the 3rd of
+// the 7 places prev and next stop at, so stops[2], or without stops, shown = 2
 type StepLoopOptions = { stops?: number[]; onLoad?: boolean; prevWraps?: boolean; margin?: UseInViewOptions["margin"] }
 export function useStepLoop(
   ref: RefObject<Element | null>,
@@ -429,6 +508,8 @@ export function useStepLoop(
   }, [reduce, paused, inView, onLoad, count, step])
 
   const marks = stops ?? Array.from({ length: count + 1 }, (_, i) => i)
+  // the step on show, counting from 1; during the hold, the last
+  const showing = `${marks.findLastIndex((m) => m <= Math.min(shown, count)) + 1}/${marks.length}`
   const seek = (dir: 1 | -1) => {
     setPaused(true)
     setLoop((l) => {
@@ -441,7 +522,7 @@ export function useStepLoop(
   }
 
   const controls = reduce ? null : (
-    <StepControls paused={paused} onPrev={() => seek(-1)} onToggle={() => setPaused((p) => !p)} onNext={() => seek(1)} />
+    <StepControls paused={paused} step={showing} onPrev={() => seek(-1)} onToggle={() => setPaused((p) => !p)} onNext={() => seek(1)} />
   )
   // clear the figure and play it again from the start
   const restart = () => {
@@ -451,10 +532,10 @@ export function useStepLoop(
   return { cycle, shown, reduce, controls, restart }
 }
 
-function StepControls({ paused, onPrev, onToggle, onNext }: { paused: boolean; onPrev: () => void; onToggle: () => void; onNext: () => void }) {
+function StepControls({ paused, step, onPrev, onToggle, onNext }: { paused: boolean; step: string; onPrev: () => void; onToggle: () => void; onNext: () => void }) {
   const button = "flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
   return (
-    <div className="mt-3 flex items-center justify-center gap-2">
+    <div data-step={step} className="mt-3 flex items-center justify-center gap-2">
       <button type="button" onClick={onPrev} aria-label="previous step" className={button}>
         <ChevronLeft className="size-4" />
       </button>

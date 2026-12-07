@@ -1,5 +1,6 @@
 import { useEffect } from "react"
 
+import { Locator } from "@/components/locator"
 import { Blog } from "@/sections/blog"
 
 export function BlogPage() {
@@ -10,7 +11,9 @@ export function BlogPage() {
 
   return (
     <main>
-      <Blog className="min-h-svh" />
+      <Locator name="blog">
+        <Blog className="min-h-svh" />
+      </Locator>
     </main>
   )
 }

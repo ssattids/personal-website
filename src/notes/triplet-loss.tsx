@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from "motion/react"
 import { Hand } from "lucide-react"
 
 import { cn } from "@/lib/utils"
+import { Locator } from "@/components/locator"
 import { Card } from "@/components/ui/card"
 import {
   Accordion,
@@ -78,210 +79,260 @@ export function TripletLossNote() {
     <>
       <Section>
         <H2>Background</H2>
-        <Bullets
-          items={[
-            <>
-              Triplet loss trains a network to map inputs to <NoteLink to="/notes/embeddings">embeddings</NoteLink>,
-              like <NoteLink to="/notes/contrastive-loss">contrastive loss</NoteLink> does.
-            </>,
-            <>
-              Instead of a pair, each training example is three items:
-              <SubBullets
-                items={[
-                  <>
-                    <span className="text-foreground">Anchor</span>: the reference, e.g. a user.
-                  </>,
-                  <>
-                    <Pos>Positive</Pos>: something that should match it, e.g. a video they
-                    watched.
-                  </>,
-                  <>
-                    <Neg>Negative</Neg>: something that shouldn't, e.g. a video they skipped.
-                  </>,
-                ].map(paint)}
-              />
-            </>,
-            "The rule: the positive should be closer to the anchor than the negative is, by at least a margin.",
-          ].map(paint)}
-        />
-        <PhotoPairs />
+        <Locator name="background">
+          <Bullets
+            items={[
+              <>
+                Triplet loss trains a network to map inputs to <NoteLink to="/notes/embeddings">embeddings</NoteLink>,
+                like <NoteLink to="/notes/contrastive-loss">contrastive loss</NoteLink> does.
+              </>,
+              <>
+                Instead of a pair, each training example is three items:
+                <SubBullets
+                  items={[
+                    <>
+                      <span className="text-foreground">Anchor</span>: the reference, e.g. a user.
+                    </>,
+                    <>
+                      <Pos>Positive</Pos>: something that should match it, e.g. a video they
+                      watched.
+                    </>,
+                    <>
+                      <Neg>Negative</Neg>: something that shouldn't, e.g. a video they skipped.
+                    </>,
+                  ].map(paint)}
+                />
+              </>,
+              "The rule: the positive should be closer to the anchor than the negative is, by at least a margin.",
+            ].map(paint)}
+          />
+        </Locator>
+        <Locator name="photo-pairs">
+          <PhotoPairs />
+        </Locator>
       </Section>
 
       <Section>
         <H2>The formula, piece by piece</H2>
-        <Bullets
-          items={[
-            "We want to minimize the distance between the anchor and the positive item and maximize the distance between the anchor and the negative.",
-          ].map(paint)}
-        />
-        <Formula tex={FORMULA} animate />
-        <Components
-          items={[
-            <>
-              <M>{"\\mathcal{L}"}</M> = triplet loss for one triplet
-            </>,
-            <>
-              <M>{"\\mathbf{a}"}</M>, <M>{texColor(POS, "\\mathbf{p}")}</M>, <M>{texColor(NEG, "\\mathbf{n}")}</M> =
-              the embeddings of the anchor, the <Pos>positive</Pos> and the <Neg>negative</Neg>
-            </>,
-            <>
-              <M>{"d"}</M> = the distance function between two embeddings, usually Euclidean
-            </>,
-            <>
-              <M>{texColor(MARGIN, "m")}</M> = the <Margin>margin</Margin>,{" "}
-              <AccordionLink to="why-the-margin">
-                how much closer the <Pos>positive</Pos> has to be than the <Neg>negative</Neg>
-              </AccordionLink>
-            </>,
-            <>
-              <M>{"\\max(0, \\cdot)"}</M> = no loss once the rule holds, so satisfied triplets stop pulling on the
-              network
-            </>,
-          ].map(paint)}
-        />
+        <Locator name="formula-intro">
+          <Bullets
+            items={[
+              "We want to minimize the distance between the anchor and the positive item and maximize the distance between the anchor and the negative.",
+            ].map(paint)}
+          />
+        </Locator>
+        <Locator name="formula">
+          <Formula tex={FORMULA} animate />
+        </Locator>
+        <Locator name="components">
+          <Components
+            items={[
+              <>
+                <M>{"\\mathcal{L}"}</M> = triplet loss for one triplet
+              </>,
+              <>
+                <M>{"\\mathbf{a}"}</M>, <M>{texColor(POS, "\\mathbf{p}")}</M>, <M>{texColor(NEG, "\\mathbf{n}")}</M> =
+                the embeddings of the anchor, the <Pos>positive</Pos> and the <Neg>negative</Neg>
+              </>,
+              <>
+                <M>{"d"}</M> = the distance function between two embeddings, usually Euclidean
+              </>,
+              <>
+                <M>{texColor(MARGIN, "m")}</M> = the <Margin>margin</Margin>,{" "}
+                <AccordionLink to="why-the-margin">
+                  how much closer the <Pos>positive</Pos> has to be than the <Neg>negative</Neg>
+                </AccordionLink>
+              </>,
+              <>
+                <M>{"\\max(0, \\cdot)"}</M> = no loss once the rule holds, so satisfied triplets stop pulling on the
+                network
+              </>,
+            ].map(paint)}
+          />
+        </Locator>
       </Section>
 
       <Section>
         <H2>A triplet, visualized</H2>
-        <Bullets
-          items={[
-            "The anchor sits in the middle, with two circles around it sized by the loss: the inner one without the margin, the outer one with it.",
-            <>
-              Moving the <Pos>positive</Pos> away grows them; moving the <Neg>negative</Neg> away shrinks them, until the loss is zero and they disappear.
-            </>,
-            "Drag the two points and the margin to see where the loss kicks in.",
-          ].map(paint)}
-        />
-        <TripletExplorer />
+        <Locator name="a-triplet">
+          <Bullets
+            items={[
+              "The anchor sits in the middle, with two circles around it sized by the loss: the inner one without the margin, the outer one with it.",
+              <>
+                Moving the <Pos>positive</Pos> away grows them; moving the <Neg>negative</Neg> away shrinks them, until the loss is zero and they disappear.
+              </>,
+              "Drag the two points and the margin to see where the loss kicks in.",
+            ].map(paint)}
+          />
+        </Locator>
+        <Locator name="triplet-explorer">
+          <TripletExplorer />
+        </Locator>
       </Section>
 
       <Section>
         <H2>Example situations visualized</H2>
-        <Bullets
-          items={[
-            <>
-              A <Margin>margin</Margin> of <M>{`${texColor(MARGIN, "m")} = 0.15`}</M> in every case. From left to right the <Pos>positive</Pos> drifts away
-              from the anchor and the <Neg>negative</Neg> comes in, so the loss goes from low to high. The high-loss case is the chart's
-              default.
-            </>,
-            "As above, the circle sizes are the loss: grey without the margin, green with it.",
-            "Low-loss triplets cost nothing; medium and high loss ones are the ones the network learns from.",
-            "In the literature the negative is named by where it sits instead: easy past the margin (no circles), semi-hard inside the margin but farther than the positive (green only), hard closer than the positive (both). The chart above names it as you drag, and the names come back in negative mining below.",
-          ].map(paint)}
-        />
-        <ExampleGrid />
+        <Locator name="examples">
+          <Bullets
+            items={[
+              <>
+                A <Margin>margin</Margin> of <M>{`${texColor(MARGIN, "m")} = 0.15`}</M> in every case. From left to right the <Pos>positive</Pos> drifts away
+                from the anchor and the <Neg>negative</Neg> comes in, so the loss goes from low to high. The high-loss case is the chart's
+                default.
+              </>,
+              "As above, the circle sizes are the loss: grey without the margin, green with it.",
+              "Low-loss triplets cost nothing; medium and high loss ones are the ones the network learns from.",
+              "In the literature the negative is named by where it sits instead: easy past the margin (no circles), semi-hard inside the margin but farther than the positive (green only), hard closer than the positive (both). The chart above names it as you drag, and the names come back in negative mining below.",
+            ].map(paint)}
+          />
+        </Locator>
+        <Locator name="example-grid">
+          <ExampleGrid />
+        </Locator>
       </Section>
 
       <Section>
         <H2>The computation flow for a two-tower model</H2>
-        <Bullets
-          items={[
-            "In recommendation, users and videos are different kinds of input, so each gets its own network, a tower.",
-            <>
-              There's one UserTower and one VideoTower. The <span className="text-foreground">same</span> VideoTower
-              embeds both the <Pos>positive</Pos> and the <Neg>negative</Neg> video; there aren't two video towers.
-            </>,
-            <>
-              So one forward pass per triplet:
-              <SubBullets
-                items={[
-                  "the UserTower runs once, on the user.",
-                  "the VideoTower runs twice, on the positive video and on the negative video.",
-                  "that gives 3 embeddings, 2 distances and 1 loss.",
-                ].map(paint)}
-              />
-            </>,
-          ].map(paint)}
-        />
-        <TwoTowers />
-        <Bullets
-          items={["Step 1: embed all three items, each into a vector of the same length."].map(paint)}
-        />
-        <Code>{STEP_1}</Code>
-        <Bullets
-          items={[
-            "Step 2: measure both distances. Euclidean works, or the negative dot product, so that smaller still means more similar.",
-          ].map(paint)}
-        />
-        <Code>{STEP_2}</Code>
-        <Bullets items={["Step 3: compute the loss and backpropagate through both towers."].map(paint)} />
-        <Code>{STEP_3}</Code>
+        <Locator name="two-tower-flow">
+          <Bullets
+            items={[
+              "In recommendation, users and videos are different kinds of input, so each gets its own network, a tower.",
+              <>
+                There's one UserTower and one VideoTower. The <span className="text-foreground">same</span> VideoTower
+                embeds both the <Pos>positive</Pos> and the <Neg>negative</Neg> video; there aren't two video towers.
+              </>,
+              <>
+                So one forward pass per triplet:
+                <SubBullets
+                  items={[
+                    "the UserTower runs once, on the user.",
+                    "the VideoTower runs twice, on the positive video and on the negative video.",
+                    "that gives 3 embeddings, 2 distances and 1 loss.",
+                  ].map(paint)}
+                />
+              </>,
+            ].map(paint)}
+          />
+        </Locator>
+        <Locator name="two-towers">
+          <TwoTowers />
+        </Locator>
+        <Locator name="step-1">
+          <Bullets
+            items={["Step 1: embed all three items, each into a vector of the same length."].map(paint)}
+          />
+        </Locator>
+        <Locator name="step-1-code">
+          <Code>{STEP_1}</Code>
+        </Locator>
+        <Locator name="step-2">
+          <Bullets
+            items={[
+              "Step 2: measure both distances. Euclidean works, or the negative dot product, so that smaller still means more similar.",
+            ].map(paint)}
+          />
+        </Locator>
+        <Locator name="step-2-code">
+          <Code>{STEP_2}</Code>
+        </Locator>
+        <Locator name="step-3">
+          <Bullets items={["Step 3: compute the loss and backpropagate through both towers."].map(paint)} />
+        </Locator>
+        <Locator name="step-3-code">
+          <Code>{STEP_3}</Code>
+        </Locator>
       </Section>
 
       <Section>
         <H2>Batching in practice</H2>
-        <Bullets
-          items={[
-            "In practice, many triplets go through together as a batch, and the loss is averaged over them.",
-            <>
-              PyTorch has it built in as{" "}
-              <ExternalLink href="https://docs.pytorch.org/docs/stable/generated/torch.nn.TripletMarginLoss.html">
-                TripletMarginLoss
-              </ExternalLink>
-              . Here with a batch of <M>{"N = 100"}</M> triplets and 128-dimensional embeddings:
-            </>,
-          ].map(paint)}
-        />
-        <Code>{BATCH}</Code>
+        <Locator name="batching">
+          <Bullets
+            items={[
+              "In practice, many triplets go through together as a batch, and the loss is averaged over them.",
+              <>
+                PyTorch has it built in as{" "}
+                <ExternalLink href="https://docs.pytorch.org/docs/stable/generated/torch.nn.TripletMarginLoss.html">
+                  TripletMarginLoss
+                </ExternalLink>
+                . Here with a batch of <M>{"N = 100"}</M> triplets and 128-dimensional embeddings:
+              </>,
+            ].map(paint)}
+          />
+        </Locator>
+        <Locator name="batch-code">
+          <Code>{BATCH}</Code>
+        </Locator>
       </Section>
 
       <Section>
         <H2>Takeaways</H2>
-        <Bullets
-          items={[
-            "During training, each example is an anchor, a positive and a negative item.",
-            "Loss = max(0, m + distance(anchor, positive) − distance(anchor, negative)): the positive must win by a margin.",
-            "In a two-tower model, the same item tower embeds both the positive and the negative.",
-          ].map(paint)}
-        />
+        <Locator name="takeaways">
+          <Bullets
+            items={[
+              "During training, each example is an anchor, a positive and a negative item.",
+              "Loss = max(0, m + distance(anchor, positive) − distance(anchor, negative)): the positive must win by a margin.",
+              "In a two-tower model, the same item tower embeds both the positive and the negative.",
+            ].map(paint)}
+          />
+        </Locator>
       </Section>
 
       <Section>
         <H2>FAQ</H2>
-        <div className="mt-4 space-y-3">
-          <Accordion title="How is this different from contrastive loss?">
-            <SubBullets
-              items={[
-                <>
-                  <NoteLink to="/notes/contrastive-loss">Contrastive loss</NoteLink> looks at one pair at a time and asks
-                  for an absolute distance: close for same-class pairs, past the margin for the rest.
-                </>,
-                "Triplet loss only asks for a relative ordering: the positive closer than the negative. That matches ranking problems like recommendations and search.",
-              ].map(paint)}
-            />
-          </Accordion>
-          <Accordion title={paint("Where do the negatives come from?")}>
-            <SubBullets
-              items={[
-                "Random negatives are mostly easy, so they give zero loss and teach little.",
-                "Hard negative mining picks negatives the model currently confuses, often the semi-hard ones, from inside the batch.",
-                "Only hard negatives can make training unstable early on, so mixing in random ones is common.",
-              ].map(paint)}
-            />
-          </Accordion>
-          <Accordion id="why-the-margin" title={paint("Why the margin?")}>
-            <SubBullets
-              items={[
-                <>
-                  Without it, <M>{`${texColor(DP, "d(\\mathbf{a}, \\mathbf{p})")} = ${texColor(DN, "d(\\mathbf{a}, \\mathbf{n})")}`}</M> would cost nothing, and the
-                  network could collapse every embedding onto one point.
-                </>,
-                <>
-                  The <Margin>margin</Margin> forces a real gap. Like any hyperparameter it's tuned, and it's easier to pick when the
-                  embeddings have unit length.
-                </>,
-              ].map(paint)}
-            />
-          </Accordion>
-          <Accordion title="At test time, do you have to feed in two videos for every user?">
-            <SubBullets
-              items={[
-                "No. Triplets only exist in training, to produce the loss. At test time the loss is gone and the two towers are used on their own.",
-                "During training the same set of weights that make up the video tower is used to embed the positive and negative video. During testing we pass the video or item through the exact same tower to get its embedding.",
-              ].map(paint)}
-            />
-          </Accordion>
-        </div>
+        <Locator name="faq">
+          <div className="mt-4 space-y-3">
+            <Locator name="vs-contrastive">
+              <Accordion title="How is this different from contrastive loss?">
+                <SubBullets
+                  items={[
+                    <>
+                      <NoteLink to="/notes/contrastive-loss">Contrastive loss</NoteLink> looks at one pair at a time and asks
+                      for an absolute distance: close for same-class pairs, past the margin for the rest.
+                    </>,
+                    "Triplet loss only asks for a relative ordering: the positive closer than the negative. That matches ranking problems like recommendations and search.",
+                  ].map(paint)}
+                />
+              </Accordion>
+            </Locator>
+            <Locator name="where-negatives">
+              <Accordion title={paint("Where do the negatives come from?")}>
+                <SubBullets
+                  items={[
+                    "Random negatives are mostly easy, so they give zero loss and teach little.",
+                    "Hard negative mining picks negatives the model currently confuses, often the semi-hard ones, from inside the batch.",
+                    "Only hard negatives can make training unstable early on, so mixing in random ones is common.",
+                  ].map(paint)}
+                />
+              </Accordion>
+            </Locator>
+            <Locator name="why-margin">
+              <Accordion id="why-the-margin" title={paint("Why the margin?")}>
+                <SubBullets
+                  items={[
+                    <>
+                      Without it, <M>{`${texColor(DP, "d(\\mathbf{a}, \\mathbf{p})")} = ${texColor(DN, "d(\\mathbf{a}, \\mathbf{n})")}`}</M> would cost nothing, and the
+                      network could collapse every embedding onto one point.
+                    </>,
+                    <>
+                      The <Margin>margin</Margin> forces a real gap. Like any hyperparameter it's tuned, and it's easier to pick when the
+                      embeddings have unit length.
+                    </>,
+                  ].map(paint)}
+                />
+              </Accordion>
+            </Locator>
+            <Locator name="test-time">
+              <Accordion title="At test time, do you have to feed in two videos for every user?">
+                <SubBullets
+                  items={[
+                    "No. Triplets only exist in training, to produce the loss. At test time the loss is gone and the two towers are used on their own.",
+                    "During training the same set of weights that make up the video tower is used to embed the positive and negative video. During testing we pass the video or item through the exact same tower to get its embedding.",
+                  ].map(paint)}
+                />
+              </Accordion>
+            </Locator>
+          </div>
+        </Locator>
       </Section>
     </>
   )

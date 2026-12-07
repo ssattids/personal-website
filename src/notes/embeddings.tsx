@@ -15,6 +15,7 @@ import {
   SubBullets,
   texNote,
 } from "@/notes/parts"
+import { Locator } from "@/components/locator"
 import { A, B, GROUPS } from "@/notes/closeness"
 
 export function EmbeddingsNote() {
@@ -22,139 +23,163 @@ export function EmbeddingsNote() {
     <>
       <Section>
         <H2>Background</H2>
-        <Bullets
-          items={[
-            "An item e.g. a word, sentence, image, or user converted into a list of numbers, a vector e.g. [0.5, 0.3, ..., 0.2] using a neural network is called an embedding.",
-            <>
-              The network is trained so that:
-              <SubBullets
-                items={[
-                  "similar inputs get vectors that are close together.",
-                  "non-similar inputs get vectors that are far apart.",
-                ]}
-              />
-            </>,
-          ]}
-        />
-        <InputsToVector />
-        <Bullets
-          items={[
-            "That's what powers semantic search, recommendations, clustering, deduplication and retrieval for LLMs.",
-          ]}
-        />
+        <Locator name="background">
+          <Bullets
+            items={[
+              "An item e.g. a word, sentence, image, or user converted into a list of numbers, a vector e.g. [0.5, 0.3, ..., 0.2] using a neural network is called an embedding.",
+              <>
+                The network is trained so that:
+                <SubBullets
+                  items={[
+                    "similar inputs get vectors that are close together.",
+                    "non-similar inputs get vectors that are far apart.",
+                  ]}
+                />
+              </>,
+            ]}
+          />
+        </Locator>
+        <Locator name="inputs-to-vector">
+          <InputsToVector />
+        </Locator>
+        <Locator name="uses">
+          <Bullets
+            items={[
+              "That's what powers semantic search, recommendations, clustering, deduplication and retrieval for LLMs.",
+            ]}
+          />
+        </Locator>
       </Section>
 
       <Section>
         <H2>The formula, piece by piece</H2>
-        <Formula tex={FORMULA} animate />
-        <Components
-          items={[
-            <>
-              <M>{"f_\\theta"}</M> = the network, with parameters <M>{"\\theta"}</M> learned in training
-            </>,
-            <>
-              <M>{"\\mathbf{x}"}</M> = the input, e.g. a word, a sentence or an image
-            </>,
-            <>
-              <M>{"\\mathbf{e}"}</M> = the embedding, the vector the network outputs
-            </>,
-            <>
-              <M>{"\\mathbb{R}^n"}</M> = the space of vectors of <M>{"n"}</M> real numbers, so <M>{"\\mathbf{e}"}</M> has{" "}
-              <M>{"n"}</M> dimensions
-            </>,
-          ]}
-        />
+        <Locator name="formula">
+          <Formula tex={FORMULA} animate />
+        </Locator>
+        <Locator name="components">
+          <Components
+            items={[
+              <>
+                <M>{"f_\\theta"}</M> = the network, with parameters <M>{"\\theta"}</M> learned in training
+              </>,
+              <>
+                <M>{"\\mathbf{x}"}</M> = the input, e.g. a word, a sentence or an image
+              </>,
+              <>
+                <M>{"\\mathbf{e}"}</M> = the embedding, the vector the network outputs
+              </>,
+              <>
+                <M>{"\\mathbb{R}^n"}</M> = the space of vectors of <M>{"n"}</M> real numbers, so <M>{"\\mathbf{e}"}</M> has{" "}
+                <M>{"n"}</M> dimensions
+              </>,
+            ]}
+          />
+        </Locator>
       </Section>
 
       <Section>
         <H2>How good embeddings are found</H2>
-        <Bullets
-          items={[
-            <>
-              The network <M>{"f_\\theta"}</M> starts with random parameters, so its first embeddings are scattered with
-              no meaning.
-            </>,
-            <>
-              Training changes <M>{"\\theta"}</M> using pairs of inputs, with a special loss function that rewards the
-              network for scoring similar pairs higher and dissimilar pairs lower.
-              <SubBullets
-                items={[
-                  <>
-                    Learn more details about this loss function by reading this section on{" "}
-                    <NoteLink to="/notes/contrastive-loss">contrastive loss</NoteLink>.
-                  </>,
-                ]}
-              />
-            </>,
-          ]}
-        />
+        <Locator name="training">
+          <Bullets
+            items={[
+              <>
+                The network <M>{"f_\\theta"}</M> starts with random parameters, so its first embeddings are scattered with
+                no meaning.
+              </>,
+              <>
+                Training changes <M>{"\\theta"}</M> using pairs of inputs, with a special loss function that rewards the
+                network for scoring similar pairs higher and dissimilar pairs lower.
+                <SubBullets
+                  items={[
+                    <>
+                      Learn more details about this loss function by reading this section on{" "}
+                      <NoteLink to="/notes/contrastive-loss">contrastive loss</NoteLink>.
+                    </>,
+                  ]}
+                />
+              </>,
+            ]}
+          />
+        </Locator>
       </Section>
 
       <Section>
         <H2>Methods to measure closeness</H2>
-        <Bullets
-          items={[
-            "There are two common ways to compare two embeddings.",
-            <>
-              <NoteLink to="/notes/euclidean-distance">Euclidean distance</NoteLink>: how far apart the two points are, in a
-              straight line. Smaller means more similar.
-            </>,
-            <>
-              <NoteLink to="/notes/cosine-distance">Cosine distance</NoteLink>: how far apart the two vectors' directions
-              are, ignoring their lengths. Smaller means more similar.
-            </>,
-          ]}
-        />
+        <Locator name="closeness-measures">
+          <Bullets
+            items={[
+              "There are two common ways to compare two embeddings.",
+              <>
+                <NoteLink to="/notes/euclidean-distance">Euclidean distance</NoteLink>: how far apart the two points are, in a
+                straight line. Smaller means more similar.
+              </>,
+              <>
+                <NoteLink to="/notes/cosine-distance">Cosine distance</NoteLink>: how far apart the two vectors' directions
+                are, ignoring their lengths. Smaller means more similar.
+              </>,
+            ]}
+          />
+        </Locator>
       </Section>
 
       <Section>
         <H2>Takeaways</H2>
-        <Bullets
-          items={[
-            "An embedding turns an input into a vector, so that similar inputs land close together.",
-            "Compare them with Euclidean distance (smaller is closer) or cosine similarity (bigger is closer).",
-          ]}
-        />
+        <Locator name="takeaways">
+          <Bullets
+            items={[
+              "An embedding turns an input into a vector, so that similar inputs land close together.",
+              "Compare them with Euclidean distance (smaller is closer) or cosine similarity (bigger is closer).",
+            ]}
+          />
+        </Locator>
       </Section>
 
       <Section>
         <H2>FAQ</H2>
-        <div className="mt-4 space-y-3">
-          <Accordion title="Where do embeddings come from?">
-            <SubBullets
-              items={[
-                "A network learns them during training. Nobody places the points by hand.",
-                <>
-                  Metric learning trains the geometry directly, e.g. with{" "}
-                  <NoteLink to="/notes/contrastive-loss">contrastive loss</NoteLink>, which pulls same-class pairs
-                  together and pushes different-class pairs apart.
-                </>,
-                "Other networks learn them as a side effect: a language model's first layer, or a classifier's last hidden layer.",
-              ]}
-            />
-          </Accordion>
-          <Accordion title="Distance or cosine?">
-            <SubBullets
-              items={[
-                "Cosine is the usual choice for text, where a vector's length often tracks things like word frequency rather than meaning.",
-                <>
-                  If every vector has length 1, then <M>{"\\|\\mathbf{a} - \\mathbf{b}\\|^2 = 2 - 2\\cos(\\mathbf{a}, \\mathbf{b})"}</M>,
-                  so the nearest neighbours are the same either way.
-                </>,
-                "Many embedding models output unit-length vectors for exactly that reason.",
-              ]}
-            />
-          </Accordion>
-          <Accordion title="How many dimensions?">
-            <SubBullets
-              items={[
-                "Real embeddings usually have hundreds to a few thousand dimensions.",
-                "The 2D space on this page is only so it can be drawn. Distance and cosine work the same in any number of dimensions.",
-                "To look at real embeddings, project them down to 2D with PCA, t-SNE or UMAP, keeping in mind that some structure is lost.",
-              ]}
-            />
-          </Accordion>
-        </div>
+        <Locator name="faq">
+          <div className="mt-4 space-y-3">
+            <Locator name="where-from">
+              <Accordion title="Where do embeddings come from?">
+                <SubBullets
+                  items={[
+                    "A network learns them during training. Nobody places the points by hand.",
+                    <>
+                      Metric learning trains the geometry directly, e.g. with{" "}
+                      <NoteLink to="/notes/contrastive-loss">contrastive loss</NoteLink>, which pulls same-class pairs
+                      together and pushes different-class pairs apart.
+                    </>,
+                    "Other networks learn them as a side effect: a language model's first layer, or a classifier's last hidden layer.",
+                  ]}
+                />
+              </Accordion>
+            </Locator>
+            <Locator name="distance-or-cosine">
+              <Accordion title="Distance or cosine?">
+                <SubBullets
+                  items={[
+                    "Cosine is the usual choice for text, where a vector's length often tracks things like word frequency rather than meaning.",
+                    <>
+                      If every vector has length 1, then <M>{"\\|\\mathbf{a} - \\mathbf{b}\\|^2 = 2 - 2\\cos(\\mathbf{a}, \\mathbf{b})"}</M>,
+                      so the nearest neighbours are the same either way.
+                    </>,
+                    "Many embedding models output unit-length vectors for exactly that reason.",
+                  ]}
+                />
+              </Accordion>
+            </Locator>
+            <Locator name="how-many-dimensions">
+              <Accordion title="How many dimensions?">
+                <SubBullets
+                  items={[
+                    "Real embeddings usually have hundreds to a few thousand dimensions.",
+                    "The 2D space on this page is only so it can be drawn. Distance and cosine work the same in any number of dimensions.",
+                    "To look at real embeddings, project them down to 2D with PCA, t-SNE or UMAP, keeping in mind that some structure is lost.",
+                  ]}
+                />
+              </Accordion>
+            </Locator>
+          </div>
+        </Locator>
       </Section>
     </>
   )

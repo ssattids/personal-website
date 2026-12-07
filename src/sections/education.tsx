@@ -2,6 +2,7 @@ import { motion } from "motion/react"
 import { GraduationCap } from "lucide-react"
 
 import { education } from "@/data/content"
+import { Locator } from "@/components/locator"
 import { OrgLogo } from "@/components/org-logo"
 import { Panel } from "@/components/panel"
 import { SectionHeading } from "@/components/section-heading"
@@ -40,19 +41,21 @@ export function Education() {
               viewport={{ once: true }}
               transition={{ delay: i * 0.15 }}
             >
-              <Card className="relative h-full gap-4 overflow-hidden p-6">
-                <div className="flex items-start gap-4">
-                  <OrgLogo src={d.logo} name={d.school} className="size-12" />
-                  <div>
-                    <p className="font-mono text-xs text-muted-foreground">
-                      {d.where} · {d.when}
-                    </p>
-                    <h3 className="mt-1 text-xl font-medium tracking-[-0.02em]">{d.school}</h3>
-                    <p className="text-signal-2">{d.degree}</p>
+              <Locator name={d.school} className="h-full">
+                <Card className="relative h-full gap-4 overflow-hidden p-6">
+                  <div className="flex items-start gap-4">
+                    <OrgLogo src={d.logo} name={d.school} className="size-12" />
+                    <div>
+                      <p className="font-mono text-xs text-muted-foreground">
+                        {d.where} · {d.when}
+                      </p>
+                      <h3 className="mt-1 text-xl font-medium tracking-[-0.02em]">{d.school}</h3>
+                      <p className="text-signal-2">{d.degree}</p>
+                    </div>
                   </div>
-                </div>
-                <p className="text-sm text-muted-foreground">{d.detail}</p>
-              </Card>
+                  <p className="text-sm text-muted-foreground">{d.detail}</p>
+                </Card>
+              </Locator>
             </motion.div>
           ))}
         </div>

@@ -2,6 +2,7 @@ import { useState } from "react"
 import { motion } from "motion/react"
 
 import { FunctionPlot, PlotLegend, type PlotSeries } from "@/components/function-plot"
+import { Locator } from "@/components/locator"
 import { Card } from "@/components/ui/card"
 import {
   Accordion,
@@ -41,138 +42,160 @@ export function ContrastiveLossNote() {
     <>
       <Section>
         <H2>Background</H2>
-        <Bullets
-          items={[
-            <>
-              Contrastive loss trains a network to map inputs to{" "}
-              <NoteLink to="/notes/embeddings">embeddings</NoteLink>.
-            </>,
-            "It scores pairs, not single samples: two inputs go through the same network and we look at how far apart they land.",
-            "Pairs from the same class should land close together.",
-            "Pairs from different classes should land at least a margin apart.",
-            "It's the classic loss for metric learning, e.g. face verification with siamese networks.",
-          ]}
-        />
+        <Locator name="background">
+          <Bullets
+            items={[
+              <>
+                Contrastive loss trains a network to map inputs to{" "}
+                <NoteLink to="/notes/embeddings">embeddings</NoteLink>.
+              </>,
+              "It scores pairs, not single samples: two inputs go through the same network and we look at how far apart they land.",
+              "Pairs from the same class should land close together.",
+              "Pairs from different classes should land at least a margin apart.",
+              "It's the classic loss for metric learning, e.g. face verification with siamese networks.",
+            ]}
+          />
+        </Locator>
       </Section>
 
       <Section>
         <H2>The formula, piece by piece</H2>
-        <Formula tex={FORMULA} animate />
-        <Components
-          items={[
-            <>
-              <M>{"\\mathcal{L}_\\text{cont}"}</M> = contrastive loss for one pair of samples
-            </>,
-            <>
-              <M>{"\\mathbf{x}_i, \\mathbf{x}_j"}</M> = the two input samples in the pair
-            </>,
-            <>
-              <M>{"y_i, y_j"}</M> = their class labels
-            </>,
-            <>
-              <M>{"\\theta"}</M> = the network's parameters, the thing training changes
-            </>,
-            <>
-              <M>{"f_\\theta"}</M> = the network, mapping an input to its embedding. Both samples go through the same one
-            </>,
-            <>
-              <M>{"\\mathbf{1}[\\cdot]"}</M> = indicator, <M>{"1"}</M> if the condition inside is true, otherwise{" "}
-              <M>{"0"}</M>
-            </>,
-            <>
-              <M>{"\\|\\cdot\\|_2"}</M> = Euclidean distance between the two embeddings, written <M>{"d"}</M> below
-            </>,
-            <>
-              <M>{"\\epsilon"}</M> = the margin, how far apart different-class pairs need to be
-            </>,
-          ]}
-        />
+        <Locator name="formula">
+          <Formula tex={FORMULA} animate />
+        </Locator>
+        <Locator name="components">
+          <Components
+            items={[
+              <>
+                <M>{"\\mathcal{L}_\\text{cont}"}</M> = contrastive loss for one pair of samples
+              </>,
+              <>
+                <M>{"\\mathbf{x}_i, \\mathbf{x}_j"}</M> = the two input samples in the pair
+              </>,
+              <>
+                <M>{"y_i, y_j"}</M> = their class labels
+              </>,
+              <>
+                <M>{"\\theta"}</M> = the network's parameters, the thing training changes
+              </>,
+              <>
+                <M>{"f_\\theta"}</M> = the network, mapping an input to its embedding. Both samples go through the same one
+              </>,
+              <>
+                <M>{"\\mathbf{1}[\\cdot]"}</M> = indicator, <M>{"1"}</M> if the condition inside is true, otherwise{" "}
+                <M>{"0"}</M>
+              </>,
+              <>
+                <M>{"\\|\\cdot\\|_2"}</M> = Euclidean distance between the two embeddings, written <M>{"d"}</M> below
+              </>,
+              <>
+                <M>{"\\epsilon"}</M> = the margin, how far apart different-class pairs need to be
+              </>,
+            ]}
+          />
+        </Locator>
       </Section>
 
       <Section>
         <H2>Loss contributions, visualized</H2>
-        <Bullets
-          items={[
-            "Only one term is ever turned on, because a pair is either the same class or not.",
-            <>
-              Same class: the loss is <M>{"d^2"}</M>. The farther apart, the bigger the loss.
-            </>,
-            <>
-              Different class: the loss is <M>{"\\max(0, \\epsilon - d)^2"}</M>. Closer than the margin costs, past it
-              costs nothing.
-            </>,
-            "So the network only spends effort on different-class pairs that are too close.",
-          ]}
-        />
-        <PairExplorer />
+        <Locator name="contributions">
+          <Bullets
+            items={[
+              "Only one term is ever turned on, because a pair is either the same class or not.",
+              <>
+                Same class: the loss is <M>{"d^2"}</M>. The farther apart, the bigger the loss.
+              </>,
+              <>
+                Different class: the loss is <M>{"\\max(0, \\epsilon - d)^2"}</M>. Closer than the margin costs, past it
+                costs nothing.
+              </>,
+              "So the network only spends effort on different-class pairs that are too close.",
+            ]}
+          />
+        </Locator>
+        <Locator name="pair-explorer">
+          <PairExplorer />
+        </Locator>
       </Section>
 
       <Section>
         <H2>Example situations visualized</H2>
-        <Bullets
-          items={[
-            <>
-              The same two curves cover every pair. Here the margin is <M>{"\\epsilon = 1"}</M>.
-            </>,
-            <>
-              A same-class pair at <M>{"d = 1.5"}</M> costs <M>{"2.250"}</M>: pull them in.
-            </>,
-            <>
-              A different-class pair at <M>{"d = 0.2"}</M> costs <M>{"0.640"}</M>: push them out.
-            </>,
-            <>
-              A different-class pair at <M>{"d = 1.5"}</M> costs <M>{"0"}</M>: already far enough, leave them be.
-            </>,
-          ]}
-        />
-        <ExampleGrid />
+        <Locator name="examples">
+          <Bullets
+            items={[
+              <>
+                The same two curves cover every pair. Here the margin is <M>{"\\epsilon = 1"}</M>.
+              </>,
+              <>
+                A same-class pair at <M>{"d = 1.5"}</M> costs <M>{"2.250"}</M>: pull them in.
+              </>,
+              <>
+                A different-class pair at <M>{"d = 0.2"}</M> costs <M>{"0.640"}</M>: push them out.
+              </>,
+              <>
+                A different-class pair at <M>{"d = 1.5"}</M> costs <M>{"0"}</M>: already far enough, leave them be.
+              </>,
+            ]}
+          />
+        </Locator>
+        <Locator name="example-grid">
+          <ExampleGrid />
+        </Locator>
       </Section>
 
       <Section>
         <H2>Takeaways</H2>
-        <Bullets
-          items={[
-            "Same class: loss = distance². Different class: loss = (how far inside the margin)².",
-            "The margin stops the loss from pushing dissimilar pairs apart forever.",
-            "It learns distances, not class probabilities, so it works on classes never seen in training.",
-          ]}
-        />
+        <Locator name="takeaways">
+          <Bullets
+            items={[
+              "Same class: loss = distance². Different class: loss = (how far inside the margin)².",
+              "The margin stops the loss from pushing dissimilar pairs apart forever.",
+              "It learns distances, not class probabilities, so it works on classes never seen in training.",
+            ]}
+          />
+        </Locator>
       </Section>
 
       <Section>
         <H2>FAQ</H2>
-        <div className="mt-4 space-y-3">
-          <Accordion title="Why have a margin at all?">
-            <SubBullets
-              items={[
-                <>
-                  Without it the different-class term would reward distance without limit, e.g. <M>{"-d^2"}</M>, and the
-                  network could cut the loss forever by blowing up the scale of the embeddings.
-                </>,
-                <>
-                  With <M>{"\\max(0, \\epsilon - d)"}</M>, a pair past the margin has zero loss and zero gradient, so
-                  training focuses on the pairs that are still confused.
-                </>,
-                <>
-                  <M>{"\\epsilon"}</M> is a hyperparameter. Its absolute value matters less if the embeddings are
-                  normalized to unit length, which is common.
-                </>,
-              ]}
-            />
-          </Accordion>
-          <Accordion title="How is this different from cross entropy?">
-            <SubBullets
-              items={[
-                <>
-                  <NoteLink to="/notes/cross-entropy-loss">Cross entropy</NoteLink> scores one sample against a fixed
-                  set of classes, through the probability given to the right one.
-                </>,
-                "Contrastive loss scores a pair by distance, with no class probabilities at all.",
-                "That's why it suits verification: two photos of a person the model never trained on should still land close together.",
-              ]}
-            />
-          </Accordion>
-        </div>
+        <Locator name="faq">
+          <div className="mt-4 space-y-3">
+            <Locator name="why-margin">
+              <Accordion title="Why have a margin at all?">
+                <SubBullets
+                  items={[
+                    <>
+                      Without it the different-class term would reward distance without limit, e.g. <M>{"-d^2"}</M>, and the
+                      network could cut the loss forever by blowing up the scale of the embeddings.
+                    </>,
+                    <>
+                      With <M>{"\\max(0, \\epsilon - d)"}</M>, a pair past the margin has zero loss and zero gradient, so
+                      training focuses on the pairs that are still confused.
+                    </>,
+                    <>
+                      <M>{"\\epsilon"}</M> is a hyperparameter. Its absolute value matters less if the embeddings are
+                      normalized to unit length, which is common.
+                    </>,
+                  ]}
+                />
+              </Accordion>
+            </Locator>
+            <Locator name="vs-cross-entropy">
+              <Accordion title="How is this different from cross entropy?">
+                <SubBullets
+                  items={[
+                    <>
+                      <NoteLink to="/notes/cross-entropy-loss">Cross entropy</NoteLink> scores one sample against a fixed
+                      set of classes, through the probability given to the right one.
+                    </>,
+                    "Contrastive loss scores a pair by distance, with no class probabilities at all.",
+                    "That's why it suits verification: two photos of a person the model never trained on should still land close together.",
+                  ]}
+                />
+              </Accordion>
+            </Locator>
+          </div>
+        </Locator>
       </Section>
     </>
   )
