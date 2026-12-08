@@ -1131,6 +1131,8 @@ const BL3_UY = -8
 const BL3_VY = 22 // per-row step down
 const BL3_CELL_GAP = 2.5 // between neighbouring cells on a slab's face
 const BL3_CELL_R = 2.5 // how round each cell's corners are
+const BL3_SLAB_R = BL3_CELL_GAP / 2 + BL3_CELL_R // and the slab's, so its corner cells sit evenly inside its corners
+const BL3_CORNER_STEPS = 8 // straight pieces to each of the slab's rounded corners
 const BL3_Y0 = 84 // top of each slab's front edge; the 4×4 grid center sits at y = 112
 const BL3_CY = BL3_Y0 + (BL3_ROWS / 2) * BL3_VY + (BL3_COLS / 2) * BL3_UY
 const BL3_X1 = 103 // left edge of layer 1's slab (spans 103..177, center 140)
@@ -1157,42 +1159,68 @@ const poly = (pts: [number, number][]) => pts.map(([px, py]) => `${px},${py}`).j
 
 // a 2D matrix drawn as a 3D slab in oblique projection: an opaque card backing hides any line passing behind it,
 // with a lit top face, shaded front thickness edge, and on its right-facing surface a 4×4 grid of cells, each its own
-// rounded square, shaded as the attention note shades them
+// rounded square, shaded as the attention note shades them. The slab's corners are rounded too: its face is a
+// rectangle with rounded corners, and the slab is that face pushed back through its thickness
 function Matrix3D({ x, y, color, shades }: { x: number; y: number; color: string; shades: number[][] }) {
-  const depthX = BL3_COLS * BL3_UX
-  const depthY = BL3_COLS * BL3_UY
-  const height = BL3_ROWS * BL3_VY
-  const flTop: [number, number] = [x, y]
-  const flBot: [number, number] = [x, y + height]
-  const frTop: [number, number] = [x + BL3_THICK, y]
-  const frBot: [number, number] = [x + BL3_THICK, y + height]
-  const blTop: [number, number] = [x + depthX, y + depthY]
-  const brTop: [number, number] = [x + BL3_THICK + depthX, y + depthY]
-  const brBot: [number, number] = [x + BL3_THICK + depthX, y + height + depthY]
   // each cell is drawn as a unit square, a column across and a row down, then laid onto the face; in those units, how
   // far in from its column's and row's edges it sits
   const across = Math.hypot(BL3_UX, BL3_UY) // a column's width, along the face
   const [insetX, insetY] = [BL3_CELL_GAP / 2 / across, BL3_CELL_GAP / 2 / BL3_VY]
+  // the point c columns across the face and r rows down it, pushed `back` through the slab's thickness
+  const at = (c: number, r: number, back = 0): [number, number] => [
+    x + BL3_THICK - back + c * BL3_UX,
+    y + c * BL3_UY + r * BL3_VY,
+  ]
+  // the face's outline, clockwise from angle `from` to `to` in degrees, 0 pointing along a row and 90 down a column.
+  // Each quarter turn goes round one corner, the bottom right first; the straight edges join one corner to the next
+  const [rc, rr] = [BL3_SLAB_R / across, BL3_SLAB_R / BL3_VY] // how far a corner's rounding reaches, in columns and rows
+  // the middle of each corner's rounding, in that order
+  const corners = [
+    [BL3_COLS - rc, BL3_ROWS - rr],
+    [rc, BL3_ROWS - rr],
+    [rc, rr],
+    [BL3_COLS - rc, rr],
+  ]
+  const outline = (from: number, to: number, back = 0) => {
+    const points: [number, number][] = []
+    for (let q = Math.floor(from / 90); q * 90 < to; q++) {
+      const [c, r] = corners[q % 4]
+      const [start, end] = [Math.max(from, q * 90), Math.min(to, q * 90 + 90)]
+      for (let s = 0; s <= BL3_CORNER_STEPS; s++) {
+        const a = ((start + ((end - start) * s) / BL3_CORNER_STEPS) * Math.PI) / 180
+        points.push(at(c + rc * Math.cos(a), r + rr * Math.sin(a), back))
+      }
+    }
+    return points
+  }
+  // where the face is lowest and highest its outline runs level, so the slab's bottom and top edges run straight back
+  // from there. It's lowest partway round the bottom left corner, by how far the face leans back
+  const bottom = (Math.atan2(across, BL3_UY) * 180) / Math.PI
+  const top = bottom + 180 // and highest the same way round the top right one
+  const split = 225 // halfway round the top left corner, where the lit top gives way to the shaded side
+  const front = outline(top, bottom + 360) // the face's outline from its top, round its right side, to its bottom
+  const back = outline(bottom, top, BL3_THICK) // and the back's, from its bottom, round its left side, to its top
 
   return (
     <g>
       {/* opaque silhouette matching the card background so incoming lines cleanly pass behind the slab */}
-      <polygon points={poly([flTop, blTop, brTop, brBot, frBot, flBot])} className="fill-card" />
+      <polygon points={poly([...front, ...back])} className="fill-card" />
       {/* top 3D thickness face */}
       <polygon
-        points={poly([flTop, blTop, brTop, frTop])}
+        points={poly([...outline(split, top, BL3_THICK), ...outline(split, top).reverse()])}
         fill={color}
         fillOpacity={0.28}
-        stroke={color}
-        strokeOpacity={0.65}
-        strokeWidth={1}
-        strokeLinejoin="round"
       />
       {/* front-left 3D thickness edge */}
       <polygon
-        points={poly([flTop, frTop, frBot, flBot])}
+        points={poly([...outline(bottom, split, BL3_THICK), ...outline(bottom, split).reverse()])}
         fill={color}
         fillOpacity={0.18}
+      />
+      {/* the thickness's outer edge, round the back */}
+      <polyline
+        points={poly([front.at(-1)!, ...back, front[0]])}
+        fill="none"
         stroke={color}
         strokeOpacity={0.65}
         strokeWidth={1}
@@ -1217,7 +1245,7 @@ function Matrix3D({ x, y, color, shades }: { x: number; y: number; color: string
         )}
       </g>
       <polygon
-        points={poly([frTop, brTop, brBot, frBot])}
+        points={poly(outline(0, 360))}
         fill="none"
         stroke={color}
         strokeOpacity={0.85}
