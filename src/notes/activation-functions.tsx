@@ -275,7 +275,8 @@ export function ActivationFunctionsNote() {
             items={[
               <>
                 Below shows the example we'll use to demonstrate ReLU's ability to determine non-linear decision
-                boundaries - a single dimensional input, <M>{"x"}</M>, and 2 layers with a ReLU activation between.
+                boundaries - a single dimensional input, <M>{texColor(INPUT, "x")}</M>, and 2 layers with a ReLU
+                activation between.
               </>,
             ]}
           />
@@ -283,40 +284,33 @@ export function ActivationFunctionsNote() {
         <Locator name="network-outline">
           <NetworkOutline />
         </Locator>
+        <Locator name="real-numbers">
+          <Bullets
+            items={[
+              "The same network with real numbers. A neuron's bias sets where its line bends (−13 bends at 13°C), and layer 2's weights are the 1.5 and −1.5 below.",
+            ]}
+          />
+        </Locator>
+        <Locator name="example-network">
+          <ExampleNetwork />
+        </Locator>
         <Locator name="next-layer">
           <Bullets
             items={[
               <>
-                The next layer multiplies each bent line by a weight (below: 1.5, or −1.5 to flip it) and adds them all up
-                to follow the data.
-                <div className="mt-3">
-                  <Locator name="learn-more">
-                    <Accordion title="Learn more">
-                      <SubBullets
-                        items={[
-                          "One wide enough hidden ReLU layer (plus an output layer) can get as close as you like to any continuous curve over a finite range. This is the universal approximation theorem.",
-                          "A single layer may need to be huge for a wiggly curve. Stacking layers can use far fewer parameters, because each layer bends the bends before it—multiplying bends instead of just adding them.",
-                        ]}
-                      />
-                    </Accordion>
-                  </Locator>
-                </div>
+                With ReLU, each <M>{texColor(WEIGHT, "W^{(1)}_i")}</M> and <M>{texColor(WEIGHT_2, "W^{(2)}_i")}</M> allows for a bend and changes 
+                the slope of the curve to the right of the previous bend:
+                <SubBullets
+                  items={[
+                    "4 neurons give 4 bends: enough to rise, level off, fall and level off again, like the data.",
+                  ]}
+                />
               </>,
             ]}
           />
         </Locator>
         <Locator name="build-curve-relu">
           <BuildCurve mode={0} />
-        </Locator>
-        <Locator name="real-numbers">
-          <Bullets
-            items={[
-              "The same network with real numbers. A neuron's bias sets where its line bends (−13 bends at 13°C), and layer 2's weights are the 1.5 and −1.5 above.",
-            ]}
-          />
-        </Locator>
-        <Locator name="example-network">
-          <ExampleNetwork />
         </Locator>
         <Locator name="stays-straight">
           <Bullets
@@ -2286,7 +2280,7 @@ type Mode = 0 | 1 // with ReLU, or with no activation function
 // neuron k's line, times its weight, bent by ReLU or not
 const pieceOf = (k: number, mode: Mode) => (x: number) =>
   NEURONS[k].weight * (mode === 0 ? relu(x - NEURONS[k].bend) : x - NEURONS[k].bend)
-// color-coded label for line k, as the network below works it out: layer 2's weight in blue, its sign with it, ReLU in
+// color-coded label for line k, as the network above works it out: layer 2's weight in blue, its sign with it, ReLU in
 // yellow, x in green and layer 1's bias in purple, −1.5 × ReLU(x − 19)
 function pieceLabel(k: number, mode: Mode) {
   const { bend, weight } = NEURONS[k]
@@ -2303,7 +2297,7 @@ function pieceLabel(k: number, mode: Mode) {
     </>
   )
 }
-// symbolic notation matching the network below: W⁽²⁾ₖ × ReLU(W⁽¹⁾ₖx + b⁽¹⁾ₖ), or without ReLU
+// symbolic notation matching the network above: W⁽²⁾ₖ × ReLU(W⁽¹⁾ₖx + b⁽¹⁾ₖ), or without ReLU
 function pieceNotation(k: number, mode: Mode): Part[] {
   return [
     [EN_SYMBOL.w2(k), WEIGHT_2],
@@ -2706,7 +2700,7 @@ function BuildCurve({ mode }: { mode: Mode }) {
   )
 }
 
-// ---- how: the network behind the curve above: one input, a layer of four neurons side by side, and one output ----
+// ---- how: the network behind the curve below: one input, a layer of four neurons side by side, and one output ----
 
 // the same neurons as a network. Layer 1 gives each neuron a weight of 1 on x and its bend as a negative bias; layer 2's
 // weights are the neurons' own. A slider picks the temperature x it works out, over the comfort data's range, starting
@@ -3080,7 +3074,7 @@ function ExampleNetwork() {
       />
       <p className="mt-2 flex items-center justify-end gap-1.5 font-mono text-xs text-muted-foreground">
         <Hand className="size-3.5" />
-        drag x: every neuron takes the new x, and y follows the curve above
+        drag x: every neuron takes the new x, and y follows the curve below
       </p>
     </Figure>
   )
