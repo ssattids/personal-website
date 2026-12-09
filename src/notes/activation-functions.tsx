@@ -284,43 +284,57 @@ export function ActivationFunctionsNote() {
         <Locator name="network-outline">
           <NetworkOutline />
         </Locator>
-        <Locator name="real-numbers">
-          <Bullets
-            items={[
-              "The same network with real numbers. A neuron's bias sets where its line bends (−13 bends at 13°C). Layer 2's weights are the 1.5 and −1.5 below, and its bias is 0.",
-            ]}
-          />
-        </Locator>
-        <Locator name="example-network">
-          <ExampleNetwork />
-        </Locator>
-        <Locator name="next-layer">
+        <Locator name="real-numbers-relu">
           <Bullets
             items={[
               <>
-                With ReLU, each <M>{texColor(WEIGHT, "W^{(1)}_i")}</M> and <M>{texColor(WEIGHT_2, "W^{(2)}_i")}</M> allows for a bend and changes 
-                the slope of the curve to the right of the previous bend:
+                The same network with real numbers and with ReLU activation:
                 <SubBullets
                   items={[
+                    <>
+                      With ReLU, each <M>{texColor(WEIGHT, "W^{(1)}_i")}</M> and{" "}
+                      <M>{texColor(WEIGHT_2, "W^{(2)}_i")}</M> allows for a bend and changes the slope of the curve
+                      to the right of the previous bend.
+                    </>,
                     "4 neurons give 4 bends: enough to rise, level off, fall and level off again, like the data.",
+                    "A neuron's bias sets where its line bends (−13 bends at 13°C). Layer 2's weights are the 1.5 and −1.5 below, and its bias is 0.",
                   ]}
                 />
               </>,
             ]}
           />
         </Locator>
+
         <Locator name="build-curve-relu">
           <BuildCurve mode={0} />
         </Locator>
-        <Locator name="stays-straight">
+        <Locator name="real-numbers-no-activation">
           <Bullets
             items={[
-              "Without ReLU, those outputs stay straight lines—and adding straight lines only ever gives another straight line.",
+              <>
+                The same network with real numbers and without activation:
+                <SubBullets
+                  items={[
+                    "Without ReLU, the 4 neurons' lines are all straight, and adding them together gives another straight line.",
+                  ]}
+                />
+              </>,
             ]}
           />
         </Locator>
         <Locator name="build-curve-no-activation">
           <BuildCurve mode={1} />
+        </Locator>
+
+        <Locator name="explore-network">
+          <Bullets
+            items={[
+              "Explore the network with real numbers and see how output changes:",
+            ]}
+          />
+        </Locator>
+        <Locator name="example-network">
+          <ExampleNetwork />
         </Locator>
       </Section>
 
@@ -2298,8 +2312,8 @@ type Mode = 0 | 1 // with ReLU, or with no activation function
 // neuron k's line, times its weight, bent by ReLU or not
 const pieceOf = (k: number, mode: Mode) => (x: number) =>
   NEURONS[k].weight * (mode === 0 ? relu(x - NEURONS[k].bend) : x - NEURONS[k].bend)
-// color-coded label for line k, as the network above works it out: layer 2's weight in blue, its sign with it, ReLU in
-// yellow, x in green and layer 1's bias in purple, −1.5 × ReLU(x − 19)
+// color-coded label for line k, as the example network works it out: layer 2's weight in blue, its sign with it, ReLU
+// in yellow, x in green and layer 1's bias in purple, −1.5 × ReLU(x − 19)
 function pieceLabel(k: number, mode: Mode) {
   const { bend, weight } = NEURONS[k]
   return (
@@ -2744,12 +2758,13 @@ function BuildCurve({ mode }: { mode: Mode }) {
   )
 }
 
-// ---- how: the network behind the curve below: one input, a layer of four neurons side by side, and one output ----
+// ---- how: the network behind the curves: one input, a layer of four neurons side by side, and one output ----
 
 // the same neurons as a network. Layer 1 gives each neuron a weight of 1 on x and its bend as a negative bias; layer 2's
 // weights are the neurons' own, and its one bias is 0. A slider picks the temperature x it works out, over the comfort
 // data's range, starting at 22°C, where the room feels just right. Every weight and bias has a slider too, starting
-// from those: each layer's weights and biases are a list, a neuron's to an entry, so layer 2's bias is a list of one
+// from those: each layer's weights and biases are a list, a neuron's to an entry, so layer 2's bias is a list of one.
+// A switch takes ReLU out, leaving no activation function between the layers, as in the second curve above
 const EN_X_RANGE: [number, number] = [10, 34]
 const EN_X = 22
 type Params = { w1: number[]; b1: number[]; w2: number[]; b2: number[] }
@@ -2760,10 +2775,11 @@ const EN_PARAMS: Params = {
   b2: [0],
 }
 // what the network works out at x: each neuron's weighted sum and activation, and the output. At 22°C the sums are 9, 3,
-// −3 and −9, the activations 9, 3, 0 and 0, and the output 9, as on the curve
-const enWork = (x: number, { w1, b1, w2, b2 }: Params) => {
+// −3 and −9, the activations 9, 3, 0 and 0, and the output 9, as on the curve. Without ReLU, each activation is its
+// sum, and the output 0, as on the line
+const enWork = (x: number, { w1, b1, w2, b2 }: Params, mode: Mode = 0) => {
   const z = NEURONS.map((_, j) => w1[j] * x + b1[j])
-  const a = z.map(relu)
+  const a = mode === 0 ? z.map(relu) : z
   return { z, a, y: w2.reduce((sum, w, j) => sum + w * a[j], b2[0]) }
 }
 // the sums, activations and output are shaded against the biggest sum the slider can give, at one end or the other;
@@ -2785,18 +2801,21 @@ const EN_CLOCK = beatClock(EN_BEATS)
 const enSumStep = (j: number) => 1 + j // the step working out neuron j's weighted sum
 const EN_RELU = 1 + NEURONS.length // the step running every sum through ReLU
 const EN_OUT = EN_RELU + 1 // and the step working out the output
-// what each step says; what ReLU does and what the output comes to depend on x and the weights and biases
-const enCaptions = (x: number, params: Params) => {
-  const { z, y } = enWork(x, params)
+// what each step says; what ReLU does, if it's there, and what the output comes to depend on x and the weights and
+// biases
+const enCaptions = (x: number, params: Params, mode: Mode) => {
+  const { z, y } = enWork(x, params, mode)
   return [
     "one input, 4 neurons side by side, one output: every neuron takes the same x",
     "neuron 1: its weight times x, plus its bias",
     "neuron 2 takes the same x, not neuron 1's result",
     "neuron 3 the same, with its own bias",
     "neuron 4 the same: none of them feeds another",
-    z.some((v) => v < 0)
-      ? "ReLU on each sum: the negative ones become 0"
-      : "ReLU on each sum: none is negative, so each passes through",
+    mode === 1
+      ? "without ReLU: each sum passes straight through, negative or not"
+      : z.some((v) => v < 0)
+        ? "ReLU on each sum: the negative ones become 0"
+        : "ReLU on each sum: none is negative, so each passes through",
     `layer 2: each activation times its weight, plus the bias: comfort ${fmt(y)} at ${x}°C`,
   ]
 }
@@ -2840,9 +2859,12 @@ const enW2 = (j: number) => enCell(EN_W2_X + j * MM_PITCH, EN_MIDDLE)
 const EN_W2_RIGHT = EN_W2_X + (NEURONS.length - 1) * MM_PITCH + MM_CELL_W
 const EN_B2 = enCell((EN_W2_X + EN_W2_RIGHT - MM_CELL_W) / 2, EN_B2_TOP + MM_CELL_H / 2) // centred under them
 const EN_OUTPUT = enCell(EN_Y_X, EN_MIDDLE)
-// ReLU's lines, from each weighted sum straight to its activation, with ReLU's name between them
+// ReLU's lines, from each weighted sum straight to its activation, with ReLU's name between them; without ReLU, its
+// name is faded and struck out
 const EN_RELU_LINE = [EN_Z_X + MM_CELL_W + FLOW_GAP, EN_A_X - FLOW_GAP]
 const EN_RELU_SPOT: Spot = { x: (EN_RELU_LINE[0] + EN_RELU_LINE[1]) / 2, y: EN_MIDDLE }
+const EN_STRIKE = 16 // from the middle of the line through ReLU's name to its ends, a little past the name's
+const EN_RELU_OFF = 0.55 // how much of ReLU's name shows, struck out
 const enReluFlow = (j: number): Flow => {
   const y = enRow(j)
   return { d: `M${EN_RELU_LINE[0]},${y} L${EN_RELU_LINE[1]},${y}`, arrow: { x: EN_RELU_LINE[1], y } }
@@ -2866,17 +2888,18 @@ const EN_LAYERS = [
 // what each step writes at x: a neuron's weight times x plus its bias, z₁ = 1 × 22 + (−13) = 9, level with its bias,
 // the weight flying down first, then x, then the bias. Then the output: each of layer 2's weights times the activation
 // it takes, each weight flying down with its activation, and then its bias. Dragged weights and biases can make its
-// numbers long, so it takes three rows: two terms on each of the first two, and the bias and the answer on the last
-const enLines = (x: number, params: Params): Piece[][] => {
+// numbers long, so it takes three rows: two terms on each of the first two, and the bias and the answer on the last.
+// Without ReLU, an activation can be negative, and is bracketed as a negative weight is
+const enLines = (x: number, params: Params, mode: Mode): Piece[][] => {
   const { w1, b1, w2, b2 } = params
-  const { z, a, y } = enWork(x, params)
+  const { z, a, y } = enWork(x, params, mode)
   // the output's terms for these neurons, joined by +
   const terms = (neurons: number[]) =>
     neurons.flatMap((j, i): Piece[] => [
       ...(i > 0 ? [" + "] : []),
       ...bracketed(w2[j], { text: fmt(w2[j]), from: enW2(j), color: WEIGHT_2, rank: j }),
       " × ",
-      { text: fmt(a[j]), from: enA(j), color: ACT, rank: j },
+      ...bracketed(a[j], { text: fmt(a[j]), from: enA(j), color: ACT, rank: j }),
     ])
   return [
     ...NEURONS.map((_, j): Piece[] => [
@@ -2921,10 +2944,13 @@ const enColumn = (lines: Piece[][]) => {
   const ends = lines.map((pieces, k) => starts[k] + lineLayout(pieces, 0, true).length)
   return (EN_EQ_LEFT + EN_W - Math.min(...starts) - Math.max(...ends)) / 2
 }
-// the example's, for its lines at every x the slider gives with its own weights and biases, so it stays put as they
-// move. Dragged ones can make the lines longer, and there's room for the longest they make before the figure's edge
+// the example's, for its lines at every x the slider gives with its own weights and biases, with ReLU and without, so
+// it stays put as they move and the switch flips. Dragged ones can make the lines longer, and there's room for the
+// longest they make before the figure's edge
 const EN_EQ_COL = enColumn(
-  Array.from({ length: EN_X_RANGE[1] - EN_X_RANGE[0] + 1 }, (_, i) => enLines(EN_X_RANGE[0] + i, EN_PARAMS)).flat(),
+  ([0, 1] as const).flatMap((mode) =>
+    Array.from({ length: EN_X_RANGE[1] - EN_X_RANGE[0] + 1 }, (_, i) => enLines(EN_X_RANGE[0] + i, EN_PARAMS, mode)),
+  ).flat(),
 )
 
 // what the outline calls neuron j's parts, numbered from 1: its weight and bias in layer 1, its weighted sum and
@@ -2942,10 +2968,12 @@ const EN_SYMBOL = {
 // between the parts, lit while a step uses them; the cells, the sums, activations and output filling in as they're
 // worked out, with outlines round what a step uses; and beside the biases the equation, each line starting at its x in
 // `starts` and written on its step in `steps`. Given x, every cell shows its number as the network works x out with
-// `params`; without it, the network's outline, every cell showing what it's called
+// `params`, with ReLU or, in `mode` 1, without it; without x, the network's outline, every cell showing what it's
+// called
 function NetworkDiagram({
   x,
   params = EN_PARAMS,
+  mode = 0,
   lines,
   starts,
   steps,
@@ -2955,6 +2983,7 @@ function NetworkDiagram({
 }: {
   x?: number
   params?: Params
+  mode?: Mode
   lines: Piece[][]
   starts: number[]
   steps: number[]
@@ -2963,7 +2992,7 @@ function NetworkDiagram({
   cycle: number
 }) {
   const now = (t: number) => live && tick === t
-  const numbers = x === undefined ? undefined : { x, ...params, ...enWork(x, params) }
+  const numbers = x === undefined ? undefined : { x, ...params, ...enWork(x, params, mode) }
   // what step t writes: the pieces of its lines, as one calculation
   const written = (t: number) => lines.filter((_, k) => steps[k] === t).flat()
   // a cell holding its part of the network: its number, shaded by its size against `scale`; or in the outline, its name
@@ -3045,9 +3074,22 @@ function NetworkDiagram({
         </g>
       ))}
       {link({ x: EN_W2_RIGHT + LC_LINE_GAP, y: EN_MIDDLE }, leftOf(EN_OUTPUT), now(EN_OUT), true)}
-      <text x={EN_RELU_SPOT.x} y={EN_RELU_SPOT.y} dy="0.35em" textAnchor="middle" fill={ACT} className="font-mono text-[11px]">
-        ReLU
-      </text>
+      {/* ReLU's name between its lines; without ReLU, faded and struck out */}
+      <g style={{ opacity: mode === 0 ? 1 : EN_RELU_OFF }} className="transition-opacity duration-300">
+        <text x={EN_RELU_SPOT.x} y={EN_RELU_SPOT.y} dy="0.35em" textAnchor="middle" fill={ACT} className="font-mono text-[11px]">
+          ReLU
+        </text>
+        {mode === 1 && (
+          <line
+            x1={EN_RELU_SPOT.x - EN_STRIKE}
+            x2={EN_RELU_SPOT.x + EN_STRIKE}
+            y1={EN_RELU_SPOT.y}
+            y2={EN_RELU_SPOT.y}
+            stroke={ACT}
+            strokeWidth={1.5}
+          />
+        )}
+      </g>
 
       {/* the input, each neuron's weight and bias, and layer 2's weights; the sums, activations and output fill in
           as they're worked out */}
@@ -3133,16 +3175,17 @@ function NetworkDiagram({
   )
 }
 
-// viewBox units: the comfort plot, as the curves below draw it, with each bend's temperature over it
+// viewBox units: the comfort plot, as the curves above draw it, with each bend's temperature over it
 const EP_BEND_GAP = 36 // a bend's temperature is left out if it would come closer than this to the up axis or the last
 
 // what the network gives at every temperature, for these weights and biases: on the comfort plot, the output's curve
 // with a dashed line at each bend, and the point at x, joined to the temperature axis by a dashed line. The curve only
-// turns at its bends, so it's drawn straight from one to the next
-function OutputPlot({ x, params }: { x: number; params: Params }) {
+// turns at its bends, so it's drawn straight from one to the next. Without ReLU it has none: it's one straight line,
+// dotted where the curve is striped, as the curves above tell the two apart
+function OutputPlot({ x, params, mode }: { x: number; params: Params; mode: Mode }) {
   const clip = useClipId()
-  const output = (t: number) => enWork(t, params).y
-  const bends = enBends(params)
+  const output = (t: number) => enWork(t, params, mode).y
+  const bends = mode === 0 ? enBends(params) : []
   const curve = [CF_T[0], ...bends, CF_T[1]].map((t) => ({ x: cfx(t), y: cfy(output(t)) }))
   // the bends' temperatures to show: left out where one would run into the up axis or the one before it
   const named = bends.reduce<number[]>((shown, t) => {
@@ -3157,7 +3200,7 @@ function OutputPlot({ x, params }: { x: number; params: Params }) {
           <Ribbon
             points={[0, BC_SWATCH].map((x) => ({ x, y: BC_RIBBON_SMALL / 2 }))}
             width={BC_RIBBON_SMALL}
-            mode={0}
+            mode={mode}
           />
         </svg>
         output y, at every x
@@ -3184,7 +3227,7 @@ function OutputPlot({ x, params }: { x: number; params: Params }) {
             strokeOpacity={0.6}
             strokeDasharray="2 3"
           />
-          <Ribbon points={curve} width={BC_RIBBON} mode={0} still band={[CF_TOP, CF_BOTTOM]} />
+          <Ribbon points={curve} width={BC_RIBBON} mode={mode} still band={[CF_TOP, CF_BOTTOM]} />
         </ComfortPlot>
         {/* x's point goes over the data's points, which sit over the curve */}
         <g clipPath={`url(#${clip})`}>
@@ -3223,14 +3266,56 @@ const EN_SLIDERS = [
   enSlider("b2", 0, EN_SYMBOL.b2),
 ]
 
+// the big switch between the network with ReLU and without it. Each side has a sample of the line the plot draws for
+// it, striped or dotted, at the plot's thickness; the thumb slides under the one picked
+const EN_SWITCH_SWATCH = 28 // the sample's length
+function ReluSwitch({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => void }) {
+  return (
+    <div
+      role="group"
+      aria-label="activation function"
+      className="relative mt-5 grid grid-cols-2 rounded-full border bg-muted/40 p-1 font-mono text-sm sm:text-base"
+    >
+      <motion.span
+        className="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-background shadow"
+        initial={false}
+        animate={{ x: mode === 0 ? "0%" : "100%" }}
+        transition={FADE}
+      />
+      {([0, 1] as const).map((m) => (
+        <button
+          key={m}
+          type="button"
+          aria-pressed={mode === m}
+          onClick={() => onChange(m)}
+          className={cn(
+            "relative flex items-center justify-center gap-3 rounded-full py-3 transition-colors",
+            mode === m ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <svg width={EN_SWITCH_SWATCH} height={BC_RIBBON}>
+            <Ribbon
+              points={[0, EN_SWITCH_SWATCH].map((x) => ({ x, y: BC_RIBBON / 2 }))}
+              width={BC_RIBBON}
+              mode={m}
+            />
+          </svg>
+          {m === 0 ? "with ReLU" : "without ReLU"}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 function ExampleNetwork() {
   const ref = useRef<SVGSVGElement>(null)
   const { cycle, tick, live, controls, finish } = useBeatSteps(ref, EN_CLOCK)
-  // the temperature it works out, and its weights and biases. Dragging any of them shows the finished figure for them,
-  // paused; play then walks through it from the start
+  // the temperature it works out, its weights and biases, and whether it has ReLU. Changing any of them shows the
+  // finished figure for them, paused; play then walks through it from the start
   const [x, setX] = useState(EN_X)
   const [params, setParams] = useState(EN_PARAMS)
-  const lines = enLines(x, params)
+  const [mode, setMode] = useState<Mode>(0)
+  const lines = enLines(x, params, mode)
   // neuron j's weight or bias, dragged to v
   const drag = (key: keyof Params, j: number) => (v: number) => {
     setParams((ps) => ({ ...ps, [key]: ps[key].map((p, i) => (i === j ? v : p)) }))
@@ -3244,6 +3329,7 @@ function ExampleNetwork() {
         <NetworkDiagram
           x={x}
           params={params}
+          mode={mode}
           lines={lines}
           starts={lines.map((pieces) => enStart(pieces, EN_EQ_COL))}
           steps={EN_STEPS}
@@ -3252,11 +3338,18 @@ function ExampleNetwork() {
           cycle={cycle}
         />
         <text x={EN_W / 2} y={EN_CAPTION} textAnchor="middle" className={CAPTION}>
-          {enCaptions(x, params)[tick]}
+          {enCaptions(x, params, mode)[tick]}
         </text>
       </svg>
       {controls}
-      <OutputPlot x={x} params={params} />
+      <ReluSwitch
+        mode={mode}
+        onChange={(m) => {
+          setMode(m)
+          finish()
+        }}
+      />
+      <OutputPlot x={x} params={params} mode={mode} />
       <Slider
         value={x}
         onChange={(v) => {
