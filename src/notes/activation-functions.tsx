@@ -287,7 +287,7 @@ export function ActivationFunctionsNote() {
         <Locator name="real-numbers">
           <Bullets
             items={[
-              "The same network with real numbers. A neuron's bias sets where its line bends (−13 bends at 13°C), and layer 2's weights are the 1.5 and −1.5 below.",
+              "The same network with real numbers. A neuron's bias sets where its line bends (−13 bends at 13°C). Layer 2's weights are the 1.5 and −1.5 below, and its bias is 0.",
             ]}
           />
         </Locator>
@@ -2280,14 +2280,14 @@ const NEURONS = [
 const BC_STEP = 2.6 // seconds
 const BC_CAPTIONS = {
   relu: [
-    "start at 0, then add each bent line one by one",
+    "start at layer 2's bias, 0, then add each bent line one by one",
     "1st bends at 13°C: rises by 1.5 per degree",
     "2nd bends at 19°C (−1.5 per degree): cancels the rise, flat at 9",
     "3rd bends at 25°C (another −1.5 per degree): starts to fall",
     "4th bends at 31°C (+1.5 per degree): levels off at 0, like the data",
   ],
   none: [
-    "start at 0, then add the same four outputs—without ReLU",
+    "start at layer 2's bias, 0, then add the same four outputs—without ReLU",
     "1st: without ReLU, it stays a straight line rising 1.5 per degree",
     "2nd adds −1.5 per degree everywhere: slopes cancel, flat at 9",
     "3rd adds another −1.5 per degree: still a straight line, falling",
@@ -2333,7 +2333,7 @@ function pieceNotation(k: number, mode: Mode): Part[] {
 // what the hover tooltip explains for the section of the curve at temperature x
 function bcSection(mode: Mode, added: number, x: number): { heading: string; detail: string } {
   if (added === 0) {
-    return { heading: "0 outputs added yet", detail: "The sum starts flat at 0 everywhere." }
+    return { heading: "0 outputs added yet", detail: "The sum starts flat at layer 2's bias, 0, everywhere." }
   }
   if (mode === 1) {
     if (added === 1) {
@@ -2747,30 +2747,33 @@ function BuildCurve({ mode }: { mode: Mode }) {
 // ---- how: the network behind the curve below: one input, a layer of four neurons side by side, and one output ----
 
 // the same neurons as a network. Layer 1 gives each neuron a weight of 1 on x and its bend as a negative bias; layer 2's
-// weights are the neurons' own. A slider picks the temperature x it works out, over the comfort data's range, starting
-// at 22°C, where the room feels just right. Every weight has a slider too, starting from those: each layer's weights
-// are a list, a neuron's to an entry
+// weights are the neurons' own, and its one bias is 0. A slider picks the temperature x it works out, over the comfort
+// data's range, starting at 22°C, where the room feels just right. Every weight and bias has a slider too, starting
+// from those: each layer's weights and biases are a list, a neuron's to an entry, so layer 2's bias is a list of one
 const EN_X_RANGE: [number, number] = [10, 34]
 const EN_X = 22
-type Weights = { w1: number[]; w2: number[] }
-const EN_WEIGHTS: Weights = { w1: NEURONS.map(() => 1), w2: NEURONS.map((n) => n.weight) }
-const EN_W_RANGE: [number, number] = [-3, 3] // how far each weight drags either way, in steps of 0.1
-const EN_B1 = NEURONS.map((n) => -n.bend)
+type Params = { w1: number[]; b1: number[]; w2: number[]; b2: number[] }
+const EN_PARAMS: Params = {
+  w1: NEURONS.map(() => 1),
+  b1: NEURONS.map((n) => -n.bend),
+  w2: NEURONS.map((n) => n.weight),
+  b2: [0],
+}
 // what the network works out at x: each neuron's weighted sum and activation, and the output. At 22°C the sums are 9, 3,
 // −3 and −9, the activations 9, 3, 0 and 0, and the output 9, as on the curve
-const enWork = (x: number, { w1, w2 }: Weights) => {
-  const z = NEURONS.map((_, j) => w1[j] * x + EN_B1[j])
+const enWork = (x: number, { w1, b1, w2, b2 }: Params) => {
+  const z = NEURONS.map((_, j) => w1[j] * x + b1[j])
   const a = z.map(relu)
-  return { z, a, y: w2.reduce((sum, w, j) => sum + w * a[j], 0) }
+  return { z, a, y: w2.reduce((sum, w, j) => sum + w * a[j], b2[0]) }
 }
 // the sums, activations and output are shaded against the biggest sum the slider can give, at one end or the other;
-// dragged weights can give bigger ones, which shade fully
-const EN_SCALE = Math.max(...EN_X_RANGE.flatMap((x) => enWork(x, EN_WEIGHTS).z.map(Math.abs)))
+// dragged weights and biases can give bigger ones, which shade fully
+const EN_SCALE = Math.max(...EN_X_RANGE.flatMap((x) => enWork(x, EN_PARAMS).z.map(Math.abs)))
 // where the output bends, left to right: where each neuron's weighted sum crosses 0, at −b ÷ W, and ReLU bends its
 // line. Only bends on the plot count, of neurons whose weight in layer 2 lets them add to the output
-const enBends = ({ w1, w2 }: Weights) =>
+const enBends = ({ w1, b1, w2 }: Params) =>
   NEURONS.flatMap((_, j) => {
-    const t = -EN_B1[j] / w1[j]
+    const t = -b1[j] / w1[j]
     return t > CF_T[0] && t < CF_T[1] && w2[j] !== 0 ? [t] : []
   }).sort((p, q) => p - q)
 
@@ -2782,9 +2785,9 @@ const EN_CLOCK = beatClock(EN_BEATS)
 const enSumStep = (j: number) => 1 + j // the step working out neuron j's weighted sum
 const EN_RELU = 1 + NEURONS.length // the step running every sum through ReLU
 const EN_OUT = EN_RELU + 1 // and the step working out the output
-// what each step says; what ReLU does and what the output comes to depend on x and the weights
-const enCaptions = (x: number, weights: Weights) => {
-  const { z, y } = enWork(x, weights)
+// what each step says; what ReLU does and what the output comes to depend on x and the weights and biases
+const enCaptions = (x: number, params: Params) => {
+  const { z, y } = enWork(x, params)
   return [
     "one input, 4 neurons side by side, one output: every neuron takes the same x",
     "neuron 1: its weight times x, plus its bias",
@@ -2794,14 +2797,15 @@ const enCaptions = (x: number, weights: Weights) => {
     z.some((v) => v < 0)
       ? "ReLU on each sum: the negative ones become 0"
       : "ReLU on each sum: none is negative, so each passes through",
-    `layer 2: each activation times its weight, added up: comfort ${fmt(y)} at ${x}°C`,
+    `layer 2: each activation times its weight, plus the bias: comfort ${fmt(y)} at ${x}°C`,
   ]
 }
 
 // viewBox units: along the top, a bracket over each layer's parts with its name, and under them each part's name. Then,
 // flowing right along each neuron's row: the input, layer 1's weights, the weighted sums, ReLU and the activations,
-// into layer 2's one row of weights and the output. Layer 1's biases sit in a column under its weights, and beside
-// them the equation builds up, each neuron's line level with its bias and the output's two rows under them
+// into layer 2's one row of weights and the output. Each layer's biases sit under its weights: layer 1's in a column,
+// and layer 2's one bias under its row. Beside layer 1's biases the equation builds up, each neuron's line level with
+// its bias and the output's three rows under them
 const EN_W = 640
 const EN_LAYER_Y = 12 // the layers' names
 const EN_BRACKET_Y = 24 // and their brackets, under them
@@ -2816,6 +2820,9 @@ const EN_Y_X = 586 // the output's
 const EN_PLUS_Y = 192 // the + between layer 1's weights and its biases under them
 const EN_B_NAME_Y = 210 // the biases' name
 const EN_B_TOP = 224 // the first neuron's bias; the rest follow MM_ROW under it
+const EN_B2_PLUS_Y = 144 // the + between layer 2's weights and its bias under them
+const EN_B2_NAME_Y = 162 // its bias's name
+const EN_B2_TOP = 176 // and its bias
 const EN_EQ_LEFT = 170 // the equation keeps right of this, clear of the biases
 const EN_CAPTION_GAP = 42 // from the equation's last line to the caption under it
 const EN_FOOT = 13 // and from the caption to the figure's bottom
@@ -2831,6 +2838,7 @@ const enZ = (j: number) => enCell(EN_Z_X, enRow(j))
 const enA = (j: number) => enCell(EN_A_X, enRow(j))
 const enW2 = (j: number) => enCell(EN_W2_X + j * MM_PITCH, EN_MIDDLE)
 const EN_W2_RIGHT = EN_W2_X + (NEURONS.length - 1) * MM_PITCH + MM_CELL_W
+const EN_B2 = enCell((EN_W2_X + EN_W2_RIGHT - MM_CELL_W) / 2, EN_B2_TOP + MM_CELL_H / 2) // centred under them
 const EN_OUTPUT = enCell(EN_Y_X, EN_MIDDLE)
 // ReLU's lines, from each weighted sum straight to its activation, with ReLU's name between them
 const EN_RELU_LINE = [EN_Z_X + MM_CELL_W + FLOW_GAP, EN_A_X - FLOW_GAP]
@@ -2857,11 +2865,11 @@ const EN_LAYERS = [
 
 // what each step writes at x: a neuron's weight times x plus its bias, z₁ = 1 × 22 + (−13) = 9, level with its bias,
 // the weight flying down first, then x, then the bias. Then the output: each of layer 2's weights times the activation
-// it takes, added up, each weight flying down with its activation. Dragged weights can make its numbers long, so it
-// takes two rows, the last two terms under the first two
-const enLines = (x: number, weights: Weights): Piece[][] => {
-  const { w1, w2 } = weights
-  const { z, a, y } = enWork(x, weights)
+// it takes, each weight flying down with its activation, and then its bias. Dragged weights and biases can make its
+// numbers long, so it takes three rows: two terms on each of the first two, and the bias and the answer on the last
+const enLines = (x: number, params: Params): Piece[][] => {
+  const { w1, b1, w2, b2 } = params
+  const { z, a, y } = enWork(x, params)
   // the output's terms for these neurons, joined by +
   const terms = (neurons: number[]) =>
     neurons.flatMap((j, i): Piece[] => [
@@ -2878,20 +2886,26 @@ const enLines = (x: number, weights: Weights): Piece[][] => {
       " × ",
       { text: fmt(x), from: EN_INPUT, color: INPUT },
       " + ",
-      ...bracketed(EN_B1[j], { text: fmt(EN_B1[j]), from: enB1(j), color: WEIGHT }),
+      ...bracketed(b1[j], { text: fmt(b1[j]), from: enB1(j), color: WEIGHT }),
       " = ",
       { text: fmt(z[j]), to: enZ(j), color: SUM },
     ]),
     ["y", " = ", ...terms([0, 1])],
-    [" + ", ...terms([2, 3]), " = ", { text: fmt(y), to: EN_OUTPUT, color: SUM }],
+    [" + ", ...terms([2, 3])],
+    [
+      " + ",
+      ...bracketed(b2[0], { text: fmt(b2[0]), from: EN_B2, color: WEIGHT_2, rank: NEURONS.length }),
+      " = ",
+      { text: fmt(y), to: EN_OUTPUT, color: SUM },
+    ],
   ]
 }
 // each neuron's line sits level with its bias, and the lines after them a row apart under the last
 const enLineY = (k: number) =>
   k < NEURONS.length ? enBiasRow(k) : enBiasRow(NEURONS.length - 1) + (k - NEURONS.length + 1) * MM_ROW
-// the step each of the example's lines is written on: a neuron's on its own, and both of the output's rows on the
+// the step each of the example's lines is written on: a neuron's on its own, and all three of the output's rows on the
 // output's
-const EN_STEPS = [...NEURONS.map((_, j) => enSumStep(j)), EN_OUT, EN_OUT]
+const EN_STEPS = [...NEURONS.map((_, j) => enSumStep(j)), EN_OUT, EN_OUT, EN_OUT]
 // the caption sits under an equation's last line, and the figure ends under that
 const enCaptionY = (lines: number) => enLineY(lines - 1) + EN_CAPTION_GAP
 const EN_CAPTION = enCaptionY(EN_STEPS.length)
@@ -2907,30 +2921,31 @@ const enColumn = (lines: Piece[][]) => {
   const ends = lines.map((pieces, k) => starts[k] + lineLayout(pieces, 0, true).length)
   return (EN_EQ_LEFT + EN_W - Math.min(...starts) - Math.max(...ends)) / 2
 }
-// the example's, for its lines at every x the slider gives with its own weights, so it stays put as x and the weights
-// move. Dragged weights can make the lines longer, and there's room for the longest they make before the figure's edge
+// the example's, for its lines at every x the slider gives with its own weights and biases, so it stays put as they
+// move. Dragged ones can make the lines longer, and there's room for the longest they make before the figure's edge
 const EN_EQ_COL = enColumn(
-  Array.from({ length: EN_X_RANGE[1] - EN_X_RANGE[0] + 1 }, (_, i) => enLines(EN_X_RANGE[0] + i, EN_WEIGHTS)).flat(),
+  Array.from({ length: EN_X_RANGE[1] - EN_X_RANGE[0] + 1 }, (_, i) => enLines(EN_X_RANGE[0] + i, EN_PARAMS)).flat(),
 )
 
 // what the outline calls neuron j's parts, numbered from 1: its weight and bias in layer 1, its weighted sum and
-// activation, and its weight in layer 2
+// activation, and its weight in layer 2; and layer 2's one bias, which needs no number
 const EN_SYMBOL = {
   w1: (j: number) => `W^{(1)}_{${j + 1}}`,
   b1: (j: number) => `b^{(1)}_{${j + 1}}`,
   z: (j: number) => `z_{${j + 1}}`,
   a: (j: number) => `a_{${j + 1}}`,
   w2: (j: number) => `W^{(2)}_{${j + 1}}`,
+  b2: "b^{(2)}",
 }
 
 // the network both figures draw, a step at a time: over it, the layer each part is in and each part's name; the lines
 // between the parts, lit while a step uses them; the cells, the sums, activations and output filling in as they're
 // worked out, with outlines round what a step uses; and beside the biases the equation, each line starting at its x in
 // `starts` and written on its step in `steps`. Given x, every cell shows its number as the network works x out with
-// `weights`; without it, the network's outline, every cell showing what it's called
+// `params`; without it, the network's outline, every cell showing what it's called
 function NetworkDiagram({
   x,
-  weights = EN_WEIGHTS,
+  params = EN_PARAMS,
   lines,
   starts,
   steps,
@@ -2939,7 +2954,7 @@ function NetworkDiagram({
   cycle,
 }: {
   x?: number
-  weights?: Weights
+  params?: Params
   lines: Piece[][]
   starts: number[]
   steps: number[]
@@ -2948,7 +2963,7 @@ function NetworkDiagram({
   cycle: number
 }) {
   const now = (t: number) => live && tick === t
-  const numbers = x === undefined ? undefined : { x, ...weights, b1: EN_B1, ...enWork(x, weights) }
+  const numbers = x === undefined ? undefined : { x, ...params, ...enWork(x, params) }
   // what step t writes: the pieces of its lines, as one calculation
   const written = (t: number) => lines.filter((_, k) => steps[k] === t).flat()
   // a cell holding its part of the network: its number, shaded by its size against `scale`; or in the outline, its name
@@ -3040,7 +3055,7 @@ function NetworkDiagram({
       {NEURONS.map((_, j) => (
         <g key={j}>
           {cell(enW1(j), WEIGHT, EN_SYMBOL.w1(j), numbers?.w1[j], 1)}
-          {cell(enB1(j), WEIGHT, EN_SYMBOL.b1(j), numbers?.b1[j], Math.max(...EN_B1.map(Math.abs)))}
+          {cell(enB1(j), WEIGHT, EN_SYMBOL.b1(j), numbers?.b1[j], Math.max(...EN_PARAMS.b1.map(Math.abs)))}
           <EmptyCell at={enZ(j)} />
           {tick >= enSumStep(j) && (
             <Landing {...lands(enSumStep(j), termsOf(written(enSumStep(j))))}>
@@ -3053,13 +3068,19 @@ function NetworkDiagram({
               {cell(enA(j), ACT, EN_SYMBOL.a(j), numbers?.a[j], EN_SCALE)}
             </Landing>
           )}
-          {cell(enW2(j), WEIGHT_2, EN_SYMBOL.w2(j), numbers?.w2[j], Math.max(...EN_WEIGHTS.w2.map(Math.abs)))}
+          {cell(enW2(j), WEIGHT_2, EN_SYMBOL.w2(j), numbers?.w2[j], Math.max(...EN_PARAMS.w2.map(Math.abs)))}
         </g>
       ))}
       <text x={enB1(0).x} y={EN_PLUS_Y} dy="0.35em" textAnchor="middle" className="fill-muted-foreground font-mono text-[16px]">
         +
       </text>
       <PartName x={enB1(0).x} y={EN_B_NAME_Y} name="biases" letter="b^{(1)}" color={WEIGHT} />
+      {/* layer 2's one bias, under its weights as layer 1's are under theirs, shaded as the output it adds to */}
+      <text x={EN_B2.x} y={EN_B2_PLUS_Y} dy="0.35em" textAnchor="middle" className="fill-muted-foreground font-mono text-[16px]">
+        +
+      </text>
+      <PartName x={EN_B2.x} y={EN_B2_NAME_Y} name="bias" letter="b^{(2)}" color={WEIGHT_2} />
+      {cell(EN_B2, WEIGHT_2, EN_SYMBOL.b2, numbers?.b2[0], EN_SCALE)}
       <EmptyCell at={EN_OUTPUT} />
       {tick >= EN_OUT && (
         <Landing {...lands(EN_OUT, termsOf(written(EN_OUT)))}>
@@ -3068,7 +3089,7 @@ function NetworkDiagram({
       )}
 
       {/* what each step uses: a neuron's weight, the input, its bias and its sum; every sum and activation; or the
-          activations, layer 2's weights and the output */}
+          activations, layer 2's weights and bias, and the output */}
       {ring(EN_W1_X, cellTop(enRow(row)), MM_CELL_W, MM_CELL_H, neuron >= 0, WEIGHT)}
       {ring(EN_X_X, cellTop(EN_MIDDLE), MM_CELL_W, MM_CELL_H, neuron >= 0, INPUT)}
       {ring(EN_W1_X, cellTop(enBiasRow(row)), MM_CELL_W, MM_CELL_H, neuron >= 0, WEIGHT)}
@@ -3076,6 +3097,7 @@ function NetworkDiagram({
       {ring(EN_Z_X, EN_TOP, MM_CELL_W, column, now(EN_RELU), SUM)}
       {ring(EN_A_X, EN_TOP, MM_CELL_W, column, now(EN_RELU) || now(EN_OUT), ACT)}
       {ring(EN_W2_X, cellTop(EN_MIDDLE), EN_W2_RIGHT - EN_W2_X, MM_CELL_H, now(EN_OUT), WEIGHT_2)}
+      {ring(EN_B2.x - MM_CELL_W / 2, cellTop(EN_B2.y), MM_CELL_W, MM_CELL_H, now(EN_OUT), WEIGHT_2)}
       {ring(EN_Y_X, cellTop(EN_MIDDLE), MM_CELL_W, MM_CELL_H, now(EN_OUT), SUM)}
 
       {/* the equation, a step at a time: the line being written comes in as its pieces fly down, and the lines before
@@ -3114,13 +3136,13 @@ function NetworkDiagram({
 // viewBox units: the comfort plot, as the curves below draw it, with each bend's temperature over it
 const EP_BEND_GAP = 36 // a bend's temperature is left out if it would come closer than this to the up axis or the last
 
-// what the network gives at every temperature, for these weights: on the comfort plot, the output's curve with a dashed
-// line at each bend, and the point at x, joined to the temperature axis by a dashed line. The curve only turns at its
-// bends, so it's drawn straight from one to the next
-function OutputPlot({ x, weights }: { x: number; weights: Weights }) {
+// what the network gives at every temperature, for these weights and biases: on the comfort plot, the output's curve
+// with a dashed line at each bend, and the point at x, joined to the temperature axis by a dashed line. The curve only
+// turns at its bends, so it's drawn straight from one to the next
+function OutputPlot({ x, params }: { x: number; params: Params }) {
   const clip = useClipId()
-  const output = (t: number) => enWork(t, weights).y
-  const bends = enBends(weights)
+  const output = (t: number) => enWork(t, params).y
+  const bends = enBends(params)
   const curve = [CF_T[0], ...bends, CF_T[1]].map((t) => ({ x: cfx(t), y: cfy(output(t)) }))
   // the bends' temperatures to show: left out where one would run into the up axis or the one before it
   const named = bends.reduce<number[]>((shown, t) => {
@@ -3178,40 +3200,50 @@ function OutputPlot({ x, weights }: { x: number; weights: Weights }) {
   )
 }
 
-// each layer's weights' sliders, in its colour, each named as the network names that weight. The names are made once
-// here, so dragging doesn't set their maths again
-const EN_SLIDERS = (
-  [
-    ["w1", WEIGHT],
-    ["w2", WEIGHT_2],
-  ] as const
-).map(([layer, color]) => ({
-  layer,
-  color,
-  names: NEURONS.map((_, j) => <Tex key={j}>{texColor(color, EN_SYMBOL[layer](j))}</Tex>),
-}))
+// how each kind of slider runs, in its layer's colour: every weight from −3 to 3; layer 1's biases far enough either
+// way to put a bend anywhere on the plot, whichever way its weight points; and layer 2's bias about the plot's height
+// either way
+const EN_RANGES = {
+  w1: { color: WEIGHT, min: -3, max: 3, step: 0.1 },
+  b1: { color: WEIGHT, min: -40, max: 40, step: 1 },
+  w2: { color: WEIGHT_2, min: -3, max: 3, step: 0.1 },
+  b2: { color: WEIGHT_2, min: -10, max: 10, step: 0.5 },
+}
+// the sliders, laid out as the equation is: each neuron's weight and bias in layer 1 side by side, as its line takes
+// them, then layer 2's weights two to a row, as its rows add them up, and its bias. Each is named as the network names
+// it, in its layer's colour; the names are made once here, so dragging doesn't set their maths again
+const enSlider = (key: keyof Params, j: number, symbol: string) => ({
+  key,
+  j,
+  name: <Tex>{texColor(EN_RANGES[key].color, symbol)}</Tex>,
+})
+const EN_SLIDERS = [
+  ...NEURONS.flatMap((_, j) => [enSlider("w1", j, EN_SYMBOL.w1(j)), enSlider("b1", j, EN_SYMBOL.b1(j))]),
+  ...NEURONS.map((_, j) => enSlider("w2", j, EN_SYMBOL.w2(j))),
+  enSlider("b2", 0, EN_SYMBOL.b2),
+]
 
 function ExampleNetwork() {
   const ref = useRef<SVGSVGElement>(null)
   const { cycle, tick, live, controls, finish } = useBeatSteps(ref, EN_CLOCK)
-  // the temperature it works out, and its weights. Dragging any of them shows the finished figure for them, paused;
-  // play then walks through it from the start
+  // the temperature it works out, and its weights and biases. Dragging any of them shows the finished figure for them,
+  // paused; play then walks through it from the start
   const [x, setX] = useState(EN_X)
-  const [weights, setWeights] = useState(EN_WEIGHTS)
-  const lines = enLines(x, weights)
-  // neuron j's weight in a layer, dragged to v
-  const drag = (layer: keyof Weights, j: number) => (v: number) => {
-    setWeights((ws) => ({ ...ws, [layer]: ws[layer].map((w, i) => (i === j ? v : w)) }))
+  const [params, setParams] = useState(EN_PARAMS)
+  const lines = enLines(x, params)
+  // neuron j's weight or bias, dragged to v
+  const drag = (key: keyof Params, j: number) => (v: number) => {
+    setParams((ps) => ({ ...ps, [key]: ps[key].map((p, i) => (i === j ? v : p)) }))
     finish()
   }
-  const moved = (["w1", "w2"] as const).some((layer) => weights[layer].some((w, j) => w !== EN_WEIGHTS[layer][j]))
+  const moved = EN_SLIDERS.some(({ key, j }) => params[key][j] !== EN_PARAMS[key][j])
 
   return (
-    <Figure caption="Each neuron in layer 1 takes x on its own, side by side. Layer 2 multiplies each activation by its weight and adds them up.">
+    <Figure caption="Each neuron in layer 1 takes x on its own, side by side. Layer 2 multiplies each activation by its weight, then adds them up with its bias.">
       <svg ref={ref} viewBox={`0 0 ${EN_W} ${EN_H}`} className="w-full select-none">
         <NetworkDiagram
           x={x}
-          weights={weights}
+          params={params}
           lines={lines}
           starts={lines.map((pieces) => enStart(pieces, EN_EQ_COL))}
           steps={EN_STEPS}
@@ -3220,11 +3252,11 @@ function ExampleNetwork() {
           cycle={cycle}
         />
         <text x={EN_W / 2} y={EN_CAPTION} textAnchor="middle" className={CAPTION}>
-          {enCaptions(x, weights)[tick]}
+          {enCaptions(x, params)[tick]}
         </text>
       </svg>
       {controls}
-      <OutputPlot x={x} weights={weights} />
+      <OutputPlot x={x} params={params} />
       <Slider
         value={x}
         onChange={(v) => {
@@ -3238,42 +3270,34 @@ function ExampleNetwork() {
         format={(v) => `${v}°C`}
         color={INPUT}
       />
-      {/* each layer's weights in a column, a neuron's to a row */}
       <div className="grid gap-x-6 sm:grid-cols-2">
-        {EN_SLIDERS.map(({ layer, color, names }) => (
-          <div key={layer}>
-            {NEURONS.map((_, j) => (
-              <Slider
-                key={j}
-                value={weights[layer][j]}
-                onChange={drag(layer, j)}
-                label={names[j]}
-                min={EN_W_RANGE[0]}
-                max={EN_W_RANGE[1]}
-                step={0.1}
-                format={fmt}
-                color={color}
-              />
-            ))}
-          </div>
+        {EN_SLIDERS.map(({ key, j, name }) => (
+          <Slider
+            key={`${key}-${j}`}
+            value={params[key][j]}
+            onChange={drag(key, j)}
+            label={name}
+            format={fmt}
+            {...EN_RANGES[key]}
+          />
         ))}
       </div>
       <div className="mt-3 flex items-center justify-between gap-4">
         <button
           type="button"
           onClick={() => {
-            setWeights(EN_WEIGHTS)
+            setParams(EN_PARAMS)
             finish()
           }}
           disabled={!moved}
           className="flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
         >
           <RotateCcw className="size-3" />
-          reset weights
+          reset weights and biases
         </button>
         <p className="flex items-center gap-1.5 font-mono text-xs text-muted-foreground">
           <Hand className="size-3.5" />
-          drag x to move along the curve, or a weight to reshape it
+          drag x to move along the curve, or a weight or bias to reshape it
         </p>
       </div>
     </Figure>
@@ -3293,20 +3317,21 @@ const OL_CAPTIONS = [
   "neuron 3 the same, with its own bias",
   "neuron 4 the same: none of them feeds another",
   "ReLU on each sum: a₁ = ReLU(z₁), and the same for the rest",
-  "layer 2: each activation times its weight, added up",
+  "layer 2: each activation times its weight, plus the bias",
   "swap in what a₁ is: ReLU of neuron 1's weighted sum",
   "then a₂: ReLU of neuron 2's weighted sum",
   "then a₃, the same way",
-  "and a₄: so y adds up every neuron's ReLU, each times its weight",
+  "and a₄: so y adds up every neuron's ReLU, each times its weight, plus the bias",
 ]
 // the outline's equation, each line starting where its = sits at `col`:
 //   z₁ = W⁽¹⁾₁ × x + b⁽¹⁾₁, and z₂ to z₄ the same: the weight flies down first, then x, then the bias, and z₁ goes up
 //     to its cell
-//   y = W⁽²⁾₁ × a₁ + W⁽²⁾₂ × a₂ + W⁽²⁾₃ × a₃ + W⁽²⁾₄ × a₄: each of layer 2's weights flies down with its activation,
-//     and y goes up to the output
+//   y = W⁽²⁾₁ × a₁ + W⁽²⁾₂ × a₂ + W⁽²⁾₃ × a₃ + W⁽²⁾₄ × a₄ + b⁽²⁾: each of layer 2's weights flies down with its
+//     activation, then its bias, and y goes up to the output
 //     = W⁽²⁾₁ × ReLU(W⁽¹⁾₁ × x + b⁽¹⁾₁), then + W⁽²⁾₂ × ReLU(W⁽¹⁾₂ × x + b⁽¹⁾₂), a line for each neuron with its sign
 //     where the = sits, or a + further in: each activation swapped for what it is, its weight flown down from the
-//     output's line, ReLU from its name in the network, and the neuron's weighted sum from its line
+//     output's line, ReLU from its name in the network, and the neuron's weighted sum from its line. The last brings
+//     layer 2's bias down from the output's line with it
 function olEquation(col: number) {
   const lines: Piece[][] = [
     ...NEURONS.map((_, j): Piece[] => [
@@ -3327,6 +3352,8 @@ function olEquation(col: number) {
         " × ",
         { text: EN_SYMBOL.a(j), from: enA(j), color: ACT, rank: j },
       ]),
+      " + ",
+      { text: EN_SYMBOL.b2, from: EN_B2, color: WEIGHT_2, rank: NEURONS.length },
     ],
   ]
   const starts = lines.map((pieces) => enStart(pieces, col))
@@ -3342,6 +3369,7 @@ function olEquation(col: number) {
     lines[j]
       .slice(lines[j].indexOf(" = ") + 1)
       .map((p): Piece => (flies(p) ? { ...p, from: at(j, p.text), rank: 2 } : p))
+  const bias: Piece[] = [" + ", { text: EN_SYMBOL.b2, from: at(output, EN_SYMBOL.b2), color: WEIGHT_2, rank: 3 }]
   const terms = NEURONS.map((_, j): Piece[] => [
     j > 0 ? " + " : " = ",
     { text: EN_SYMBOL.w2(j), from: at(output, EN_SYMBOL.w2(j)), color: WEIGHT_2, rank: 0 },
@@ -3350,6 +3378,7 @@ function olEquation(col: number) {
     "(",
     ...sum(j),
     ")",
+    ...(j === NEURONS.length - 1 ? bias : []),
   ])
   const all = [...lines, ...terms]
   // each line written on a step of its own: a neuron's on its step, then a line a step from the output's on
@@ -3372,7 +3401,7 @@ function NetworkOutline() {
   const { cycle, tick, live, controls } = useBeatSteps(ref, OL_CLOCK)
 
   return (
-    <Figure caption="Written out, y is a sum of bent lines: each neuron's ReLU, times its weight in layer 2.">
+    <Figure caption="Written out, y is a sum of bent lines: each neuron's ReLU, times its weight in layer 2, plus layer 2's bias.">
       <svg ref={ref} viewBox={`0 0 ${EN_W} ${OL_H}`} className="w-full select-none">
         <NetworkDiagram {...OL_EQUATION} tick={tick} live={live} cycle={cycle} />
         <text x={EN_W / 2} y={OL_CAPTION} textAnchor="middle" className={CAPTION}>
