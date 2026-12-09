@@ -529,7 +529,12 @@ export function useStepLoop(
     setPaused(false)
     setLoop((l) => ({ cycle: l.cycle + 1, shown: 0 }))
   }
-  return { cycle, shown, reduce, controls, restart }
+  // show the finished figure, paused at the end of its hold, so play starts it over
+  const finish = () => {
+    setPaused(true)
+    setLoop((l) => ({ ...l, shown: count + Math.round(HOLD / step) }))
+  }
+  return { cycle, shown, reduce, controls, restart, finish }
 }
 
 function StepControls({ paused, step, onPrev, onToggle, onNext }: { paused: boolean; step: string; onPrev: () => void; onToggle: () => void; onNext: () => void }) {
