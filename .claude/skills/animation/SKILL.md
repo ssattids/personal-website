@@ -3,7 +3,7 @@ name: animation
 description: Build or change an animated or interactive figure in a note. Use when a note needs a diagram that plays in steps, or one the reader clicks, drags or toggles.
 ---
 
-A note's figure has to land for a skimmer: the point shows within a second, the endpoints stay still, and only what flows between them moves. Model new figures on `TranslationAnimation` and `AttentionMap` in `src/notes/attention-variants.tsx`.
+A note's figure has to land for a skimmer: the point shows within a second, the endpoints stay still, and only what flows between them moves. Model new figures on `TranslationAnimation` and `AttentionMap` in `front-end/src/notes/attention-variants.tsx`.
 
 ## Steps
 
