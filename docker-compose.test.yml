@@ -1,0 +1,12 @@
+# Isolated checks (no host ports). CI runs exactly these commands:
+#   docker compose -f docker-compose.test.yml run --rm <service>
+name: personal-website-test
+
+services:
+  front-end-lint:
+    build: { context: front-end, target: deps }
+    working_dir: /repo/front-end
+    volumes:
+      - ./front-end:/repo/front-end
+      - /repo/front-end/node_modules
+    command: ["sh", "-c", "npm run lint && npx tsc -b"]

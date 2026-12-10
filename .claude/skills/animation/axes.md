@@ -1,6 +1,6 @@
 # Axes
 
-Draw both axes, and name each at its far end, the way a maths textbook does. Model: `OneBend` in `src/notes/activation-functions.tsx`.
+Draw both axes, and name each at its far end, the way a maths textbook does. Model: `OneBend` in `front-end/src/notes/activation-functions.tsx`.
 
 ## Drawing them
 
