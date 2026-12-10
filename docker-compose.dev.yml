@@ -1,0 +1,19 @@
+# Local development with hot reload. Usage: docker compose -f docker-compose.dev.yml up --build
+# After a change to front-end/package.json, add -V so the container gets the new packages.
+name: personal-website-dev
+
+services:
+  front-end:
+    build: { context: front-end, target: dev }
+    volumes:
+      - ./front-end:/repo/front-end
+      - /repo/front-end/node_modules
+    ports: ["127.0.0.1:3000:3000"]
+
+  # Terraform for infra/ (Step 3 of docs/deploy-cloudflare.md). Its token is in infra/terraform.tfvars, not .env:
+  #   docker compose -f docker-compose.dev.yml run --rm terraform plan
+  terraform:
+    image: hashicorp/terraform:1.17.3
+    profiles: [tools]
+    working_dir: /repo/infra
+    volumes: ["./infra:/repo/infra"]

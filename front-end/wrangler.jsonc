@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "personal-website",
+  // The Workers runtime behaviour to use. Set to the day this file was made; move it forward on purpose.
+  "compatibility_date": "2026-12-09",
+  "assets": {
+    "directory": "./dist",
+    // Serve index.html for client-side routes like /blog and /experience/:id
+    "not_found_handling": "single-page-application"
+  },
+  // Keep the free workers.dev address, and allow PR preview URLs there.
+  "workers_dev": true,
+  "preview_urls": true,
+  // `wrangler preview` needs this block. It's empty because previews use the same settings as production.
+  "previews": {},
+  // docker-compose.yml publishes port 8787 to the Mac. Inside Docker, `wrangler dev` has to listen on every address.
+  "dev": { "ip": "0.0.0.0" }
+}

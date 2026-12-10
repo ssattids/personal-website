@@ -11,4 +11,10 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  // docker-compose.dev.yml publishes this port to the Mac. Inside Docker, Vite has to listen on every address to be reached.
+  server: {
+    host: true,
+    port: 3000,
+    strictPort: true,
+  },
 })
