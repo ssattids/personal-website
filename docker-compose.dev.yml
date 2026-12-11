@@ -9,6 +9,9 @@ services:
       - ./front-end:/repo/front-end
       - /repo/front-end/node_modules
     ports: ["127.0.0.1:3000:3000"]
+    # shows each Locator's id on hover, to point Claude Code at a part of the page (front-end/src/components/locator.tsx)
+    environment:
+      VITE_DEV_MODE: "1"
 
   # Terraform for infra/ (Step 3 of docs/deploy-cloudflare.md). Its token is in infra/terraform.tfvars, not .env:
   #   docker compose -f docker-compose.dev.yml run --rm terraform plan

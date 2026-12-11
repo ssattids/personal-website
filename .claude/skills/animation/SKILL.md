@@ -24,7 +24,7 @@ A note's figure has to land for a skimmer: the point shows within a second, the 
 
 ## Played figures
 
-- Drive them with `useStepLoop(ref, count, step)` from `@/notes/attention`. It plays only while the figure is on screen, holds the finished figure, loops, and returns `controls` (previous, play/pause, next) to render under the SVG.
+- Drive them with `useStepLoop(ref, count, step)` from `@/notes/attention`. It plays only while the figure is on screen, holds the finished figure, loops, and returns `controls` (previous, play/pause, next, with the step count such as `2/7` under them) to render under the SVG. Pass `{ showStep: false }` to hide the count.
 - One idea per step, with a caption inside the SVG that says what that step does. Colour its key words as the diagram colours them.
 - With reduced motion, show the finished state with nothing lit.
 - Played figures get no hand hint: the controls already invite the reader.
