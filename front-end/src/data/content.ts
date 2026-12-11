@@ -373,13 +373,13 @@ export const posts: Post[] = [
     url: "/notes/activation-functions",
   },
   {
-    slug: "layer-norm",
+    slug: "network-normalization",
     title: "Network normalization",
     summary: "Why networks rescale the numbers between layers, how layer norm does it, and why transformers use it over batch norm.",
     tags: ["ML fundamentals", "transformers"],
     date: "Nov 2026",
     readingTime: "7 min",
-    url: "/notes/layer-norm",
+    url: "/notes/network-normalization",
   },
   {
     slug: "bert-parameters",

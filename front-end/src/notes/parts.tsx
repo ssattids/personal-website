@@ -32,8 +32,8 @@ export function Section({ children }: { children: ReactNode }) {
     <section
       className={cn(
         "mt-12 [counter-increment:note-sec] first:mt-0 sm:mt-16",
-        "[&>h2]:before:mb-3 [&>h2]:before:block [&>h2]:before:font-mono [&>h2]:before:text-xs [&>h2]:before:font-normal [&>h2]:before:tracking-widest [&>h2]:before:text-muted-foreground",
-        "[&>h2]:before:[content:'§_'_counter(note-sec,decimal-leading-zero)]",
+        "[&_h2]:before:mb-3 [&_h2]:before:block [&_h2]:before:font-mono [&_h2]:before:text-xs [&_h2]:before:font-normal [&_h2]:before:tracking-widest [&_h2]:before:text-muted-foreground",
+        "[&_h2]:before:[content:'§_'_counter(note-sec,decimal-leading-zero)]",
       )}
     >
       {children}
