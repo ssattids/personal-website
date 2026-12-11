@@ -26,7 +26,7 @@ export const notes: Record<string, ComponentType> = {
   "cross-entropy-loss": CrossEntropyNote,
   "embeddings": EmbeddingsNote,
   "euclidean-distance": EuclideanDistanceNote,
-  "layer-norm": LayerNormNote,
+  "network-normalization": LayerNormNote,
   "negative-log-likelihood": NegativeLogLikelihoodNote,
   "sigmoid": SigmoidNote,
   "softmax": SoftmaxNote,

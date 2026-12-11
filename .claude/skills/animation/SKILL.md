@@ -8,7 +8,7 @@ A note's figure has to land for a skimmer: the point shows within a second, the 
 ## Steps
 
 1. Decide which kind it is: **played** (steps through on its own) or **interactive** (waits for the reader). Done when you can name the one thing each step, or each click, shows.
-2. Build it inside `Figure` from `@/notes/parts` as an SVG with a `viewBox` and `className="w-full select-none"`. Name every layout number as a constant with a one-line comment. Where the note uses it, wrap it in a `Locator` from `@/components/locator`, named after the component in kebab case: `<Locator name="layer-matrix"><LayerMatrix /></Locator>`. Done when no bare coordinates are left in the JSX and the figure has its Locator.
+2. Build it inside `Figure` from `@/notes/parts` as an SVG with a `viewBox` and `className="w-full select-none"`. Name every layout number as a constant with a one-line comment. Give it its own `Locator` where the note uses it, as the [locator skill](../locator/SKILL.md) says. Done when no bare coordinates are left in the JSX and the figure has its Locator.
 3. Apply the rules below for its kind. Done when every rule holds.
 4. Run `npx tsc -b` and `npm run build`, then open the note in Chrome on `npx vite --port 5199`. Step through every tick, or click every control. Zoom into the edges, the labels and the caption. Done when every step's caption is right, no text is clipped or crowded, and the console has no errors.
 

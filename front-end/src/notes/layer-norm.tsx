@@ -45,7 +45,9 @@ export function LayerNormNote() {
   return (
     <>
       <Section>
-        <H2>Background</H2>
+        <Locator name="background-title">
+          <H2>Background</H2>
+        </Locator>
         <Locator name="background">
           <Bullets
             items={[
@@ -57,7 +59,9 @@ export function LayerNormNote() {
       </Section>
 
       <Section>
-        <H2>How normalization works</H2>
+        <Locator name="how-normalization-works-title">
+          <H2>How normalization works</H2>
+        </Locator>
         <Locator name="how-calculated">
           <Bullets items={["How normalization outputs are calculated:"]} />
         </Locator>
@@ -67,8 +71,12 @@ export function LayerNormNote() {
       </Section>
 
       <Section>
-        <H2>Why normalize?</H2>
-        <H3>It keeps gradients healthy across depth</H3>
+        <Locator name="why-normalize-title">
+          <H2>Why normalize?</H2>
+        </Locator>
+        <Locator name="healthy-gradients-title">
+          <H3>It keeps gradients healthy across depth</H3>
+        </Locator>
         <Locator name="healthy-gradients">
           <Bullets
             items={[
@@ -123,7 +131,9 @@ export function LayerNormNote() {
         <Locator name="depth-figures">
           <DepthFigures />
         </Locator>
-        <H3>It smooths the loss landscape, so you can use higher learning rates</H3>
+        <Locator name="smooth-landscape-title">
+          <H3>It smooths the loss landscape, so you can use higher learning rates</H3>
+        </Locator>
         <Locator name="smooth-landscape">
           <Bullets
             items={[
@@ -135,7 +145,9 @@ export function LayerNormNote() {
         <Locator name="loss-valleys">
           <LossValleys />
         </Locator>
-        <H3>It balances features against each other</H3>
+        <Locator name="balanced-features-title">
+          <H3>It balances features against each other</H3>
+        </Locator>
         <Locator name="balanced-features">
           <Bullets
             items={[
@@ -147,7 +159,9 @@ export function LayerNormNote() {
         <Locator name="feature-scales">
           <FeatureScales />
         </Locator>
-        <H3>It prevents saturated or dead neurons</H3>
+        <Locator name="saturated-neurons-title">
+          <H3>It prevents saturated or dead neurons</H3>
+        </Locator>
         <Locator name="saturated-neurons">
           <Bullets
             items={[
@@ -174,7 +188,9 @@ export function LayerNormNote() {
         <Locator name="dead-neurons">
           <DeadNeurons />
         </Locator>
-        <H3>It makes the effective learning rate self-adjusting</H3>
+        <Locator name="self-adjusting-rate-title">
+          <H3>It makes the effective learning rate self-adjusting</H3>
+        </Locator>
         <Locator name="self-adjusting-rate">
           <Bullets
             items={[
@@ -189,7 +205,9 @@ export function LayerNormNote() {
         <Locator name="scale-invariance-code">
           <Code>{SCALE_INVARIANCE}</Code>
         </Locator>
-        <H3>It keeps numbers safe in low precision</H3>
+        <Locator name="low-precision-title">
+          <H3>It keeps numbers safe in low precision</H3>
+        </Locator>
         <Locator name="low-precision">
           <Bullets
             items={[
@@ -261,7 +279,9 @@ export function LayerNormNote() {
         <Locator name="fp16-overflow">
           <Fp16Overflow />
         </Locator>
-        <H3>It stops attention from collapsing in transformers</H3>
+        <Locator name="stops-collapse-title">
+          <H3>It stops attention from collapsing in transformers</H3>
+        </Locator>
         <Locator name="stops-collapse">
           <Bullets
             items={[
@@ -279,7 +299,9 @@ export function LayerNormNote() {
       </Section>
 
       <Section>
-        <H2>FAQ</H2>
+        <Locator name="faq-title">
+          <H2>FAQ</H2>
+        </Locator>
         <Locator name="faq">
           <div className="mt-4 space-y-3">
             <Locator name="layer-vs-batch-norm">
@@ -803,13 +825,11 @@ type Weights = { gain: number; unit: number }
 const TOO_SMALL: Weights = { gain: 0.1, unit: 40 }
 // 2 keeps every bar but the last one whole: 4 fits under DG_CUT, and 8 is cut short
 const TOO_BIG: Weights = { gain: 2, unit: 20 }
-// a figure for each network: either weights, without normalization or with it. Its summary goes under it, and its
-// captions step by step inside it
-type Network = Weights & { normed: boolean; summary: string; captions: string[] }
+// a drawing for each network: either weights, without normalization or with it. Its captions go step by step under it
+type Network = Weights & { normed: boolean; captions: string[] }
 const TOO_SMALL_WITHOUT: Network = {
   ...TOO_SMALL,
   normed: false,
-  summary: "Weights too small, ×0.1 a layer, without normalization: the activations and gradients vanish.",
   captions: [
     "the activations start at 1, and every layer's weights are ×0.1, too small",
     "multiplied by the weights, they come out 10 times smaller",
@@ -823,7 +843,6 @@ const TOO_SMALL_WITHOUT: Network = {
 const TOO_SMALL_WITH: Network = {
   ...TOO_SMALL,
   normed: true,
-  summary: "Weights too small, ×0.1 a layer, with normalization: the activations and gradients stay around 1.",
   captions: [
     "the same network with a norm after every layer: the activations start at 1",
     "the layer gives 0.1, and the norm divides it by its spread, 0.1: back to 1",
@@ -837,7 +856,6 @@ const TOO_SMALL_WITH: Network = {
 const TOO_BIG_WITHOUT: Network = {
   ...TOO_BIG,
   normed: false,
-  summary: "Weights too big, ×2 a layer, without normalization: the activations and gradients explode.",
   captions: [
     "the activations start at 1, and every layer's weights are ×2, too big",
     "multiplied by the weights, they come out twice as big",
@@ -851,7 +869,6 @@ const TOO_BIG_WITHOUT: Network = {
 const TOO_BIG_WITH: Network = {
   ...TOO_BIG,
   normed: true,
-  summary: "Weights too big, ×2 a layer, with normalization: the activations and gradients stay around 1.",
   captions: [
     "the same network with a norm after every layer: the activations start at 1",
     "the layer gives 2, and the norm divides it by its spread, 2: back to 1",
@@ -862,7 +879,25 @@ const TOO_BIG_WITH: Network = {
     "back at the input they're still 1, so every layer keeps learning",
   ],
 }
-const NETWORKS = [TOO_SMALL_WITHOUT, TOO_SMALL_WITH, TOO_BIG_WITHOUT, TOO_BIG_WITH]
+// the figures, one for each weights: the network without normalization above the same one with it, under a title of
+// their own, so the two read as one comparison
+type DepthFigure = { name: string; title: string; summary: string; networks: Network[] }
+const FIGURES: DepthFigure[] = [
+  {
+    name: "too-small",
+    title: "Weights too small: ×0.1 a layer",
+    summary:
+      "Weights too small, ×0.1 a layer: without normalization the activations and gradients vanish; with it they stay around 1.",
+    networks: [TOO_SMALL_WITHOUT, TOO_SMALL_WITH],
+  },
+  {
+    name: "too-big",
+    title: "Weights too big: ×2 a layer",
+    summary:
+      "Weights too big, ×2 a layer: without normalization the activations and gradients explode; with it they stay around 1.",
+    networks: [TOO_BIG_WITHOUT, TOO_BIG_WITH],
+  },
+]
 
 // every network opens on its input, with its weights lit, or its norms; then each layer has a step going forwards and
 // one going back
@@ -930,6 +965,7 @@ const DG_VALUE_H = 9 // a number's height
 const DG_CAPTION_GAP = 22 // between the lowest number and the caption's baseline
 const DG_BOTTOM = 10 // and between that and the bottom
 const DG_HATCH = 4 // the gradients' bars are hatched, one stripe every this far, to tell them from the activations'
+const DG_TITLE_H = 38 // a figure's title, over its networks, with room under it
 
 const POINTS = Array.from({ length: DEPTH + 1 }, (_, k) => k) // the input, then the output of each layer
 const dgx = (k: number) => DG_POINT_X + k * DG_PITCH
@@ -946,7 +982,7 @@ const boxInk = (lit: boolean) =>
 
 type Spot = { x: number; y: number }
 
-// the four networks on one clock, so they all start at once and stay in step; every figure's controls drive it
+// the networks on one clock, so they all start at once and stay in step; every figure's controls drive it
 function DepthFigures() {
   const ref = useRef<HTMLDivElement>(null)
   const { shown, reduce, controls } = useStepLoop(ref, DG_BEATS, DG_BEAT, { stops: DG_STOPS, margin: DG_SEEN })
@@ -955,23 +991,42 @@ function DepthFigures() {
   const live = !reduce && shown <= DG_BEATS
   return (
     <div ref={ref}>
-      {NETWORKS.map((network) => (
-        <DepthFlow key={network.summary} {...network} tick={tick} live={live} controls={controls} />
+      {FIGURES.map((figure) => (
+        <Locator key={figure.name} name={figure.name}>
+          <Figure caption={figure.summary} below>
+            <svg viewBox={`0 0 ${DG_W} ${DG_TITLE_H}`} className="w-full select-none">
+              <text
+                x={DG_W / 2}
+                y={DG_TITLE_H / 2 - 5}
+                dy="0.35em"
+                textAnchor="middle"
+                className="fill-foreground font-mono text-[16px]"
+              >
+                {figure.title}
+              </text>
+            </svg>
+            <div className="flex flex-col gap-6">
+              {figure.networks.map((network) => (
+                <DepthFlow key={String(network.normed)} {...network} tick={tick} live={live} />
+              ))}
+            </div>
+            {controls}
+          </Figure>
+        </Locator>
       ))}
     </div>
   )
 }
 
+// one network's drawing, without its figure
 function DepthFlow({
   gain,
   unit,
   normed,
-  summary,
   captions,
   tick,
   live,
-  controls,
-}: Network & { tick: number; live: boolean; controls: ReactNode }) {
+}: Network & { tick: number; live: boolean }) {
   const now = (t: number) => live && tick === t
   const color = normed ? NORM : RAW
   // how far the bars and their numbers reach out from the line, either way: as far as the biggest size it shows,
@@ -1023,104 +1078,101 @@ function DepthFlow({
   const hatch = `dg-hatch-${useId().replace(/[^\w-]/g, "")}`
 
   return (
-    <Figure caption={summary} below>
-      <svg viewBox={`0 0 ${DG_W} ${caption + DG_BOTTOM}`} className="w-full select-none">
-        <defs>
-          <pattern
-            id={hatch}
-            width={DG_HATCH}
-            height={DG_HATCH}
-            patternUnits="userSpaceOnUse"
-            patternTransform="rotate(45)"
-          >
-            <rect width={DG_HATCH} height={DG_HATCH} fill={color} fillOpacity={0.25} />
-            <line x1={DG_HATCH / 4} x2={DG_HATCH / 4} y2={DG_HATCH} stroke={color} strokeWidth={DG_HATCH / 2} />
-          </pattern>
-        </defs>
-
-        <text
-          x={DG_W / 2}
-          y={DG_TOP + DG_NAME_H / 2}
-          dy="0.35em"
-          textAnchor="middle"
-          fill={color}
-          className="font-mono text-[11px]"
+    <svg viewBox={`0 0 ${DG_W} ${caption + DG_BOTTOM}`} className="w-full select-none">
+      <defs>
+        <pattern
+          id={hatch}
+          width={DG_HATCH}
+          height={DG_HATCH}
+          patternUnits="userSpaceOnUse"
+          patternTransform="rotate(45)"
         >
-          {normed ? "with normalization" : "without normalization"}
-        </text>
-        <text x={DG_ROW_X} y={line - row} dy="0.35em" textAnchor="end" className={ink(live && !backwards)}>
-          activations →
-        </text>
-        <text x={dgx(DEPTH) + DG_ROW_GAP} y={line + row} dy="0.35em" className={ink(live && backwards)}>
-          ← gradients
-        </text>
-        <line x1={dgx(0)} x2={dgx(DEPTH)} y1={line} y2={line} className="stroke-foreground/25" />
+          <rect width={DG_HATCH} height={DG_HATCH} fill={color} fillOpacity={0.25} />
+          <line x1={DG_HATCH / 4} x2={DG_HATCH / 4} y2={DG_HATCH} stroke={color} strokeWidth={DG_HATCH / 2} />
+        </pattern>
+      </defs>
 
-        {/* each layer, with its norm beside it when there is one, centred between the bars on either side */}
-        {POINTS.slice(1).map((k) => {
-          // the layers light up as the network opens without normalization, and the norms as it opens with it; then
-          // each in its steps forwards and back
-          const used = now(forwardAt(k)) || now(backwardAt(k))
-          return (
-            <g key={k}>
-              <FlowBox x={layerAt(k).x} line={line} name={`×${gain}`} lit={(!normed && now(0)) || used} />
-              {normed && <FlowBox x={normAt(k).x} line={line} name="norm" lit={now(0) || used} />}
-            </g>
-          )
-        })}
+      <text
+        x={DG_W / 2}
+        y={DG_TOP + DG_NAME_H / 2}
+        dy="0.35em"
+        textAnchor="middle"
+        fill={color}
+        className="font-mono text-[11px]"
+      >
+        {normed ? "with normalization" : "without normalization"}
+      </text>
+      <text x={DG_ROW_X} y={line - row} dy="0.35em" textAnchor="end" className={ink(live && !backwards)}>
+        activations →
+      </text>
+      <text x={dgx(DEPTH) + DG_ROW_GAP} y={line + row} dy="0.35em" className={ink(live && backwards)}>
+        ← gradients
+      </text>
+      <line x1={dgx(0)} x2={dgx(DEPTH)} y1={line} y2={line} className="stroke-foreground/25" />
 
-        {/* the activations flow forwards from the input, and the gradients back from the loss */}
-        {POINTS.map((k) => (
+      {/* each layer, with its norm beside it when there is one, centred between the bars on either side */}
+      {POINTS.slice(1).map((k) => {
+        // the layers light up as the network opens without normalization, and the norms as it opens with it; then
+        // each in its steps forwards and back
+        const used = now(forwardAt(k)) || now(backwardAt(k))
+        return (
           <g key={k}>
-            <SizeBar
-              x={dgx(k)}
-              line={line}
-              size={activation(k)}
-              shown={tick >= activationAt(k)}
-              up
-              delay={k > 0 ? lands : 0}
-              lands={k > 0}
-              unit={unit}
-              color={color}
-              lit={activationLit(k)}
-              live={live}
-            />
-            <SizeBar
-              x={dgx(k)}
-              line={line}
-              size={gradient(k)}
-              shown={tick >= gradientAt(k)}
-              up={false}
-              delay={k < DEPTH ? lands : 0}
-              lands={k < DEPTH}
-              unit={unit}
-              color={color}
-              texture={`url(#${hatch})`}
-              lit={gradientLit(k)}
-              live={live}
-            />
+            <FlowBox x={layerAt(k).x} line={line} name={`×${gain}`} lit={(!normed && now(0)) || used} />
+            {normed && <FlowBox x={normAt(k).x} line={line} name="norm" lit={now(0) || used} />}
           </g>
-        ))}
+        )
+      })}
 
-        {/* over the diagram, so what's picked up out of it covers where it was */}
-        {live && (forwards || backwards) && (
-          <Calculation
-            key={tick}
-            y={DG_TOP + DG_NAME_H + DG_NAME_GAP + DG_CALC_H / 2}
-            terms={terms}
-            ops={ops}
-            result={sized(wraps ? gain * coming : going)}
-            norm={wraps ? { from: normAt(layer), result: sized(going) } : undefined}
-            to={numberAt(forwards ? layer : layer - 1, going, forwards)}
+      {/* the activations flow forwards from the input, and the gradients back from the loss */}
+      {POINTS.map((k) => (
+        <g key={k}>
+          <SizeBar
+            x={dgx(k)}
+            line={line}
+            size={activation(k)}
+            shown={tick >= activationAt(k)}
+            up
+            delay={k > 0 ? lands : 0}
+            lands={k > 0}
+            unit={unit}
+            color={color}
+            lit={activationLit(k)}
+            live={live}
           />
-        )}
+          <SizeBar
+            x={dgx(k)}
+            line={line}
+            size={gradient(k)}
+            shown={tick >= gradientAt(k)}
+            up={false}
+            delay={k < DEPTH ? lands : 0}
+            lands={k < DEPTH}
+            unit={unit}
+            color={color}
+            texture={`url(#${hatch})`}
+            lit={gradientLit(k)}
+            live={live}
+          />
+        </g>
+      ))}
 
-        <text x={DG_W / 2} y={caption} textAnchor="middle" className={CAPTION}>
-          {captions[tick]}
-        </text>
-      </svg>
-      {controls}
-    </Figure>
+      {/* over the diagram, so what's picked up out of it covers where it was */}
+      {live && (forwards || backwards) && (
+        <Calculation
+          key={tick}
+          y={DG_TOP + DG_NAME_H + DG_NAME_GAP + DG_CALC_H / 2}
+          terms={terms}
+          ops={ops}
+          result={sized(wraps ? gain * coming : going)}
+          norm={wraps ? { from: normAt(layer), result: sized(going) } : undefined}
+          to={numberAt(forwards ? layer : layer - 1, going, forwards)}
+        />
+      )}
+
+      <text x={DG_W / 2} y={caption} textAnchor="middle" className={CAPTION}>
+        {captions[tick]}
+      </text>
+    </svg>
   )
 }
 

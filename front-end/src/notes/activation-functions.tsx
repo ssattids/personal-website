@@ -418,7 +418,7 @@ export function ActivationFunctionsNote() {
                     "A network learns by following slopes. Where an activation function is flat, its slope is 0, and nothing gets through to learn from.",
                     <>
                       Sigmoid and tanh go flat far from 0, and ReLU is flat below 0. That's one reason networks normalize the
-                      numbers before them: see <NoteLink to="/notes/layer-norm">network normalization</NoteLink>.
+                      numbers before them: see <NoteLink to="/notes/network-normalization">network normalization</NoteLink>.
                     </>,
                   ]}
                 />
