@@ -484,13 +484,14 @@ const HOLD = 2.4
 // prev and next pause it and step between `stops` (every tick, unless given); next from the end starts a fresh cycle,
 // and, with `prevWraps`, prev from the start goes round to the end.
 // The controls carry the step on show, for a Locator around the figure (src/components/locator.tsx): "3/7" is the 3rd of
-// the 7 places prev and next stop at, so stops[2], or without stops, shown = 2
-type StepLoopOptions = { stops?: number[]; onLoad?: boolean; prevWraps?: boolean; margin?: UseInViewOptions["margin"] }
+// the 7 places prev and next stop at, so stops[2], or without stops, shown = 2. The same "3/7" shows under the
+// controls unless `showStep` is false.
+type StepLoopOptions = { stops?: number[]; onLoad?: boolean; prevWraps?: boolean; margin?: UseInViewOptions["margin"]; showStep?: boolean }
 export function useStepLoop(
   ref: RefObject<Element | null>,
   count: number,
   step = STEP,
-  { stops, onLoad = false, prevWraps = false, margin }: StepLoopOptions = {},
+  { stops, onLoad = false, prevWraps = false, margin, showStep = true }: StepLoopOptions = {},
 ) {
   const inView = useInView(ref, margin ? { margin } : { amount: 0.5 })
   const reduce = useReducedMotion()
@@ -522,7 +523,7 @@ export function useStepLoop(
   }
 
   const controls = reduce ? null : (
-    <StepControls paused={paused} step={showing} onPrev={() => seek(-1)} onToggle={() => setPaused((p) => !p)} onNext={() => seek(1)} />
+    <StepControls paused={paused} step={showing} showStep={showStep} onPrev={() => seek(-1)} onToggle={() => setPaused((p) => !p)} onNext={() => seek(1)} />
   )
   // clear the figure and play it again from the start
   const restart = () => {
@@ -537,19 +538,27 @@ export function useStepLoop(
   return { cycle, shown, reduce, controls, restart, finish }
 }
 
-function StepControls({ paused, step, onPrev, onToggle, onNext }: { paused: boolean; step: string; onPrev: () => void; onToggle: () => void; onNext: () => void }) {
+type StepControlsProps = { paused: boolean; step: string; showStep: boolean; onPrev: () => void; onToggle: () => void; onNext: () => void }
+function StepControls({ paused, step, showStep, onPrev, onToggle, onNext }: StepControlsProps) {
   const button = "flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
   return (
-    <div data-step={step} className="mt-3 flex items-center justify-center gap-2">
-      <button type="button" onClick={onPrev} aria-label="previous step" className={button}>
-        <ChevronLeft className="size-4" />
-      </button>
-      <button type="button" onClick={onToggle} aria-label={paused ? "play" : "pause"} className={cn(button, "border")}>
-        {paused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
-      </button>
-      <button type="button" onClick={onNext} aria-label="next step" className={button}>
-        <ChevronRight className="size-4" />
-      </button>
+    <div data-step={step} className="mt-3 flex flex-col items-center gap-1">
+      <div className="flex items-center justify-center gap-2">
+        <button type="button" onClick={onPrev} aria-label="previous step" className={button}>
+          <ChevronLeft className="size-4" />
+        </button>
+        <button type="button" onClick={onToggle} aria-label={paused ? "play" : "pause"} className={cn(button, "border")}>
+          {paused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
+        </button>
+        <button type="button" onClick={onNext} aria-label="next step" className={button}>
+          <ChevronRight className="size-4" />
+        </button>
+      </div>
+      {showStep && (
+        <span className="font-mono text-xs tabular-nums text-muted-foreground">
+          {step}
+        </span>
+      )}
     </div>
   )
 }
