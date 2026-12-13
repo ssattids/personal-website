@@ -1,5 +1,5 @@
 import { lazy, Suspense, useRef, useState } from "react"
-import { motion, useInView } from "motion/react"
+import { motion, useInView, useReducedMotion } from "motion/react"
 import { Hand } from "lucide-react"
 
 import { Card } from "@/components/ui/card"
@@ -76,20 +76,48 @@ const px = (v: Vec) => [W / 2 + v[0] * S, H / 2 - v[1] * S] as const
 const GRID_X = Array.from({ length: 2 * Math.floor(W / 2 / S) + 1 }, (_, i) => W / 2 + (i - Math.floor(W / 2 / S)) * S)
 const GRID_Y = Array.from({ length: 2 * Math.floor(H / 2 / S) + 1 }, (_, i) => H / 2 + (i - Math.floor(H / 2 / S)) * S)
 
+// when a word is picked, its dashed lines draw out one after another, and each neighbour lights up as its line reaches
+// it. With distance, a line from the word to each neighbour, nearest first; with cosine, a ray from the origin through
+// the word, then through each neighbour
+const DRAW = 0.5 // seconds a line takes to draw
+const DRAW_GAP = 0.2 // between one line setting off and the next
+const DRAW_EASE = [0.16, 1, 0.3, 1] as const
+const LIGHT = 0.3 // seconds a point takes to light up or dim
+const DIM = 0.45 // the opacity of a point that isn't the picked word or one of its neighbours
+
 export function SpaceExplorer({ metric }: { metric: 0 | 1 }) {
   const [q, setQ] = useState(0)
+  // the lines first draw as the figure scrolls into view; with reduced motion they're simply there
+  const ref = useRef<SVGSVGElement>(null)
+  const seen = useInView(ref, { once: true, amount: 0.5 })
+  const reduce = useReducedMotion()
   const query = WORDS[q]
   const nearest = nearestTo(WORDS, q, metric)
   const near = new Set(nearest.map((w) => w.word))
   const [ox, oy] = px([0, 0])
   const [qx, qy] = px(query.v)
   const color = GROUPS[query.group]
+  // the lines in the order they draw: distance's straight from the word to each neighbour; cosine's rays from the
+  // origin, the word's first, each run past its point so the angles are easy to compare
+  const lines = (metric === 0 ? nearest : [query, ...nearest]).map((w) => {
+    const r = metric === 0 ? 1 : Math.max(norm(w.v), 2.6) / norm(w.v)
+    const [x, y] = px([w.v[0] * r, w.v[1] * r])
+    const [x1, y1] = metric === 0 ? [qx, qy] : [ox, oy]
+    const opacity = metric === 0 ? 0.6 : w.word === query.word ? 0.8 : 0.4
+    return { word: w.word, x1, y1, x, y, opacity }
+  })
+  const drawn = reduce || seen
 
   return (
     <Figure
-      caption={`A toy 2D embedding space, placed by hand. Click a point or pick a word to see its 3 nearest neighbours by ${MEASURE[metric]}.`}
+      caption={
+        <span className="inline-flex items-center gap-1.5 font-mono">
+          <Hand className="size-3.5" />
+          click to visualize {metric === 0 ? "euclidean" : "cosine"} distance with the 3 closest points
+        </span>
+      }
     >
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full select-none">
+      <svg ref={ref} viewBox={`0 0 ${W} ${H}`} className="w-full select-none">
         {GRID_X.map((x) => (
           <line key={`gx${x}`} x1={x} x2={x} y1={0} y2={H} className="stroke-foreground/5" />
         ))}
@@ -100,34 +128,37 @@ export function SpaceExplorer({ metric }: { metric: 0 | 1 }) {
         <line x1={ox} x2={ox} y1={0} y2={H} className="stroke-white/15" />
 
         {/* distance: straight lines between the points; cosine: rays from the origin, since only the angle counts */}
-        {metric === 0
-          ? nearest.map((w) => {
-              const [x, y] = px(w.v)
-              return <line key={w.word} x1={qx} y1={qy} x2={x} y2={y} stroke={color} strokeOpacity={0.6} strokeDasharray="3 4" />
-            })
-          : [query, ...nearest].map((w) => {
-              // run each ray past its point so the angles are easy to compare
-              const r = Math.max(norm(w.v), 2.6) / norm(w.v)
-              const [x, y] = px([w.v[0] * r, w.v[1] * r])
-              return (
-                <line
-                  key={w.word}
-                  x1={ox}
-                  y1={oy}
-                  x2={x}
-                  y2={y}
-                  stroke={color}
-                  strokeOpacity={w.word === query.word ? 0.8 : 0.4}
-                  strokeDasharray="3 4"
-                />
-              )
-            })}
+        {lines.map((l, order) => (
+          <motion.line
+            // keyed by the picked word too, so every pick draws its lines afresh
+            key={`${query.word}-${l.word}`}
+            x1={l.x1}
+            y1={l.y1}
+            initial={reduce ? false : { x2: l.x1, y2: l.y1 }}
+            animate={drawn ? { x2: l.x, y2: l.y } : { x2: l.x1, y2: l.y1 }}
+            transition={{ duration: DRAW, ease: DRAW_EASE, delay: order * DRAW_GAP }}
+            stroke={color}
+            strokeOpacity={l.opacity}
+            strokeDasharray="3 4"
+          />
+        ))}
 
         {WORDS.map((w, i) => {
           const [x, y] = px(w.v)
           const active = i === q || near.has(w.word)
+          // a neighbour lights up as its line reaches it; the rest change at once
+          const rank = near.has(w.word) ? lines.findIndex((l) => l.word === w.word) : -1
+          const lands = rank >= 0 && !reduce ? (seen ? rank * DRAW_GAP + DRAW * 0.8 : Infinity) : 0
           return (
-            <g key={w.word} className="cursor-pointer" onClick={() => setQ(i)} opacity={active ? 1 : 0.45}>
+            <motion.g
+              // a neighbour is keyed by the picked word too, so it starts dim and lights up again on every pick
+              key={rank >= 0 ? `${query.word}-${w.word}` : w.word}
+              className="cursor-pointer"
+              onClick={() => setQ(i)}
+              initial={rank >= 0 && !reduce ? { opacity: DIM } : false}
+              animate={{ opacity: active && lands !== Infinity ? 1 : DIM }}
+              transition={{ duration: reduce ? 0 : LIGHT, delay: lands === Infinity ? 0 : lands }}
+            >
               <circle cx={x} cy={y} r={14} fill="transparent" />
               <circle
                 cx={x}
@@ -140,9 +171,10 @@ export function SpaceExplorer({ metric }: { metric: 0 | 1 }) {
               <text x={x + 10} y={y} dy="-0.5em" className="fill-foreground font-mono text-[12px]">
                 {w.word}
               </text>
-            </g>
+            </motion.g>
           )
         })}
+
       </svg>
 
       <NeighbourPanel words={WORDS} q={q} setQ={setQ} metric={metric} nearest={nearest} />
