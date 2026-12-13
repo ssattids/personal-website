@@ -373,6 +373,15 @@ export const posts: Post[] = [
     url: "/notes/activation-functions",
   },
   {
+    slug: "layer-norm",
+    title: "Layer norm",
+    summary: "How layer norm rescales each token's vector on its own, and the learned scale and shift that give BERT 2 × 768 parameters per LayerNorm.",
+    tags: ["ML fundamentals", "transformers"],
+    date: "Dec 2026",
+    readingTime: "4 min",
+    url: "/notes/layer-norm",
+  },
+  {
     slug: "network-normalization",
     title: "Network normalization",
     summary: "Why networks rescale the numbers between layers, how layer norm does it, and why transformers use it over batch norm.",

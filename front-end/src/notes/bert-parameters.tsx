@@ -5,7 +5,7 @@ import { Locator } from "@/components/locator"
 import { Tex } from "@/components/tex"
 import { cn } from "@/lib/utils"
 import { useStepLoop } from "@/notes/attention"
-import { Accordion, Bullets, Figure, H2, M, Section } from "@/notes/parts"
+import { Accordion, Bullets, Figure, H2, M, NoteLink, Section } from "@/notes/parts"
 
 // embeddings green, as in the attention notes; the feed-forward network teal, as in the attention note. Attention
 // purple, the encoder layer yellow and the pooler orange are this note's own; the total is plain white, so it doesn't
@@ -271,7 +271,12 @@ const CAPTION_TEXT: CaptionText[] = [
     ],
   },
   {
-    why: "A token's three rows are added into one vector, and LayerNorm rescales it to mean 0 and variance 1, which keeps training stable.",
+    why: (
+      <>
+        A token's three rows are added into one vector, and <NoteLink to="/notes/layer-norm">LayerNorm</NoteLink> rescales
+        it to mean 0 and variance 1, which keeps training stable.
+      </>
+    ),
     input: [
       [F.P, F.DM],
       <>
