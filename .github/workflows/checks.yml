@@ -1,0 +1,32 @@
+name: Checks
+
+# Lint, type-check and the e2e smoke test. Runs on every PR, and deploy.yml runs it before deploying.
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Lint and type-check
+        run: docker compose -f docker-compose.test.yml run --rm front-end-lint
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: End-to-end test
+        run: docker compose -f docker-compose.test.yml run --rm --build e2e
+
+      - name: Stop the site
+        if: always()
+        run: docker compose -f docker-compose.test.yml down

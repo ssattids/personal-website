@@ -21,14 +21,17 @@ Built with React, Vite, Tailwind CSS, [shadcn/ui](https://ui.shadcn.com), and [M
 ## Development
 
 Everything runs in Docker, so a new machine only needs Docker Desktop and git. Three Compose files build from
-`front-end/Dockerfile`:
+`front-end/Dockerfile`, and the e2e test from `e2e/Dockerfile`:
 
 ```sh
 # The dev server with hot reload, at http://localhost:3000
 docker compose -f docker-compose.dev.yml up --build
 
-# The checks CI runs: lint and type-check
+# The checks CI runs before every deploy: lint and type-check, then an end-to-end test that loads the
+# homepage of the production build in Chromium and fails on any crash or console error
 docker compose -f docker-compose.test.yml run --rm front-end-lint
+docker compose -f docker-compose.test.yml run --rm --build e2e
+docker compose -f docker-compose.test.yml down
 
 # The production build, served by Wrangler the way Cloudflare serves it, at http://localhost:8787
 docker compose up --build
@@ -65,6 +68,9 @@ Wrap anything new the same way. Outside dev mode, and in every build, a `Locator
 
 The site runs on Cloudflare Workers at [salarsatti.com](https://salarsatti.com). `docs/deploy-cloudflare.md` covers
 the setup: the account, tokens, domain and CI/CD.
+
+Every push to `main` deploys on its own, through GitHub Actions: `.github/workflows/deploy.yml` runs the checks above
+and deploys only if they all pass. Each PR also gets the checks and a preview URL, posted as a comment.
 
 To deploy an update by hand, run this from the repo root. It needs the root `.env` from step 2 of that guide.
 
