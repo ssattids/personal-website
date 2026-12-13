@@ -10,6 +10,7 @@ import { CrossEntropyNote } from "@/notes/cross-entropy-loss"
 import { EmbeddingsNote } from "@/notes/embeddings"
 import { EuclideanDistanceNote } from "@/notes/euclidean-distance"
 import { LayerNormNote } from "@/notes/layer-norm"
+import { NetworkNormalizationNote } from "@/notes/network-normalization"
 import { NegativeLogLikelihoodNote } from "@/notes/negative-log-likelihood"
 import { SigmoidNote } from "@/notes/sigmoid"
 import { SoftmaxNote } from "@/notes/softmax"
@@ -26,7 +27,8 @@ export const notes: Record<string, ComponentType> = {
   "cross-entropy-loss": CrossEntropyNote,
   "embeddings": EmbeddingsNote,
   "euclidean-distance": EuclideanDistanceNote,
-  "network-normalization": LayerNormNote,
+  "layer-norm": LayerNormNote,
+  "network-normalization": NetworkNormalizationNote,
   "negative-log-likelihood": NegativeLogLikelihoodNote,
   "sigmoid": SigmoidNote,
   "softmax": SoftmaxNote,
