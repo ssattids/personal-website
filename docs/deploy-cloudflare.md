@@ -2,7 +2,7 @@
 
 Deploy this static site to Cloudflare Workers with optional custom domain (Terraform) and GitHub Actions CI/CD. Do the steps in order.
 
-> Written Dec 2026 for Wrangler 4.172, Terraform 1.17, and Cloudflare Terraform provider 5.30. Steps 1–3 have been run against a live Cloudflare account; Step 4's workflows pass `actionlint` but haven't run yet. Replace `example.com` and `<subdomain>` with your own values.
+> Written Dec 2026 for Wrangler 4.172, Terraform 1.17, and Cloudflare Terraform provider 5.30. Steps 1–3 have been run against a live Cloudflare account; Step 4's workflows pass `actionlint`, and the e2e test passes locally. Replace `example.com` and `<subdomain>` with your own values.
 
 ## Overview & cost
 
@@ -244,106 +244,17 @@ Copy the two values in `.env` (Step 2) into GitHub's repo secrets (`brew install
 gh secret set -f .env
 ```
 
-### Add the workflows
+### The workflows
 
-Create `.github/workflows/deploy.yml` (lints, builds, and deploys on pushes to `main` or manual dispatch):
+The workflows are in `.github/workflows/`. Every step runs the same Docker Compose command you'd run by hand:
 
-```yaml
-name: Deploy
+| Workflow | Runs on | What it does |
+|---|---|---|
+| `checks.yml` | every PR, and called by `deploy.yml` | Lint and type-check (`front-end-lint`), then the e2e smoke test (`e2e`). The test loads the homepage of the production build in Chromium and fails on any crash, uncaught error or console error. |
+| `deploy.yml` | pushes to `main`, or by hand | Runs `checks.yml`. The `deploy` job `needs: checks`, so a failing check stops the deploy. |
+| `preview.yml` | PRs opened or updated, and closed | Deploys `pr-<N>-personal-website.<subdomain>.workers.dev` and comments the URL on the PR. It deletes the preview when the PR closes. It skips PRs from forks, because they don't get the secrets. |
 
-on:
-  push:
-    branches: [main]
-  workflow_dispatch:
-
-permissions:
-  contents: read
-
-concurrency:
-  group: deploy-production
-  cancel-in-progress: false
-
-jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Lint and type-check
-        run: docker compose -f docker-compose.test.yml run --rm front-end-lint
-
-      - name: Build and deploy to Cloudflare
-        run: docker compose --profile deploy run --rm deploy
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-```
-
-Create `.github/workflows/preview.yml` (deploys `pr-<N>-personal-website.<subdomain>.workers.dev` on PRs, comments the URL, and deletes on close; skips fork PRs since they lack secrets):
-
-```yaml
-name: Preview
-
-on:
-  pull_request:
-    types: [opened, synchronize, reopened, closed]
-
-permissions:
-  contents: read
-  pull-requests: write
-
-env:
-  PREVIEW_NAME: pr-${{ github.event.pull_request.number }}
-
-jobs:
-  preview:
-    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Build
-        run: docker compose --profile deploy build deploy
-
-      - id: preview
-        name: Create or update the preview
-        run: |
-          set -o pipefail
-          output="$(docker compose --profile deploy run --rm deploy npx wrangler preview --name "$PREVIEW_NAME" --json)"
-          printf '%s\n' "$output"
-          preview_url="$(printf '%s' "$output" | jq -er '.preview.urls[0]')"
-          echo "url=$preview_url" >> "$GITHUB_OUTPUT"
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-
-      - name: Comment the preview URL
-        run: |
-          gh pr comment "$PR_NUMBER" --edit-last --create-if-none --body "Preview: $PREVIEW_URL"
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PREVIEW_URL: ${{ steps.preview.outputs.url }}
-
-  cleanup:
-    if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Delete the preview
-        run: |
-          docker compose --profile deploy run --rm deploy \
-            npx wrangler preview delete --name "$PREVIEW_NAME" --skip-confirmation
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-```
-
-Open a PR with both files—the preview comment confirms `preview.yml`, and merging confirms `deploy.yml`.
+The preview doesn't wait for the checks. A broken PR still gets a preview, and its checks show red.
 
 ## Day-2 commands
 

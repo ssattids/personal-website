@@ -1,5 +1,6 @@
 # Isolated checks (no host ports). CI runs exactly these commands:
-#   docker compose -f docker-compose.test.yml run --rm <service>
+#   docker compose -f docker-compose.test.yml run --rm front-end-lint
+#   docker compose -f docker-compose.test.yml run --rm e2e
 name: personal-website-test
 
 services:
@@ -10,3 +11,22 @@ services:
       - ./front-end:/repo/front-end
       - /repo/front-end/node_modules
     command: ["sh", "-c", "npm run lint && npx tsc -b"]
+
+  # The production build, served by Wrangler the way Cloudflare serves it. e2e tests run against it.
+  site:
+    build: { context: front-end, target: production }
+    environment:
+      WRANGLER_SEND_METRICS: "false"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:8787').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  e2e:
+    build: { context: e2e }
+    depends_on:
+      site: { condition: service_healthy }
+    environment:
+      CI: ${CI:-}
+      BASE_URL: http://site:8787
