@@ -101,6 +101,8 @@ const PARTS: Part[] = [
       { sym: "b_O", factors: [F.DM] },
     ],
   },
+  // the residual adds have no weights: they get a step, and their own box, but no rows in the table
+  { id: "add1", cat: "norm", tensors: [] },
   { id: "norm1", cat: "norm", tensors: [{ sym: "\\gamma_1, \\beta_1", factors: [F.TWO, F.DM] }] },
   {
     id: "up",
@@ -118,6 +120,7 @@ const PARTS: Part[] = [
       { sym: "b_2", factors: [F.DM] },
     ],
   },
+  { id: "add2", cat: "norm", tensors: [] },
   { id: "norm2", cat: "norm", tensors: [{ sym: "\\gamma_2, \\beta_2", factors: [F.TWO, F.DM] }] },
   {
     id: "pool",
@@ -131,7 +134,7 @@ const PARTS: Part[] = [
 const part = (id: string) => PARTS.find((p) => p.id === id)!
 const partSize = (p: Part) => p.tensors.reduce((s, t) => s + size(t.factors), 0)
 const EMB_IDS = ["tok", "pos", "seg", "embNorm"]
-const LAYER_IDS = ["qkv", "out", "norm1", "up", "down", "norm2"]
+const LAYER_IDS = ["qkv", "out", "add1", "norm1", "up", "down", "add2", "norm2"]
 const total = (ids: string[]) => ids.reduce((s, id) => s + partSize(part(id)), 0)
 const EMB_TOTAL = total(EMB_IDS)
 const LAYER_TOTAL = total(LAYER_IDS)
@@ -218,8 +221,9 @@ const ROWS: Row[] = STEPS.flatMap((s, i): Row[] => {
 // a shape a box takes in or gives out, as factors so its symbols and numbers can't disagree, and what it holds
 type Shape = [factors: Factor[], what: ReactNode]
 // a count bullet is a lead-in and the expression for its tick's count. Every one ends "resulting in {expression} =
-// {total} parameters.", the total being what the tick counts in the table, so the two can't disagree
-type Count = [lead: ReactNode, expression: string]
+// {total} parameters.", the total being what the tick counts in the table, so the two can't disagree. An add counts
+// nothing, so its bullet is the lead-in alone
+type Count = [lead: ReactNode, expression?: string]
 type CaptionText = { why: ReactNode; input?: Shape; output?: Shape; count?: Count }
 // what the embeddings, and so BERT as a whole, take in
 const IDS: Shape = [
@@ -350,12 +354,18 @@ const CAPTION_TEXT: CaptionText[] = [
     ],
   },
   {
-    why: "The residual add puts attention's output on top of each token's vector, so the layer refines it rather than replacing it. LayerNorm then rescales the sum.",
-    input: [[F.P, F.DM], "attention's output added to the layer's input, which has the same shape"],
+    why: "The residual add adds two things: each token's vector coming into the layer (in the first layer, its embedding) and attention's output for that token.",
+    input: [[F.P, F.DM], "attention's output, and the layer's input, which has the same shape"],
+    output: [[F.P, F.DM], "the two added together"],
+    count: ["The add has no weights, so it adds no parameters"],
+  },
+  {
+    why: "LayerNorm rescales each token's sum to mean 0 and variance 1, which keeps training stable.",
+    input: [[F.P, F.DM], "each token's sum from the add"],
     output: [[F.P, F.DM], "since it is a layer normalization and dimensions don't change"],
     count: [
       <>
-        The add has no weights, and the LayerNorm has its own <M>{"\\gamma_1"}</M> and <M>{"\\beta_1"}</M> for each of
+        The LayerNorm has its own <M>{"\\gamma_1"}</M> and <M>{"\\beta_1"}</M> for each of
         the <M>{`${D_MODEL} = 768`}</M> numbers
       </>,
       "2 \\times 768",
@@ -386,12 +396,18 @@ const CAPTION_TEXT: CaptionText[] = [
     ],
   },
   {
-    why: "As after attention, the feed-forward output is added onto each token's vector, and LayerNorm rescales the sum for the next layer.",
-    input: [[F.P, F.DM], "the feed-forward output added to its input"],
+    why: "As after attention, the add adds two things: each token's vector going into the feed-forward network and the network's output for that token.",
+    input: [[F.P, F.DM], "the feed-forward output, and its input, which has the same shape"],
+    output: [[F.P, F.DM], "the two added together"],
+    count: ["Again the add has no weights, so it adds no parameters"],
+  },
+  {
+    why: "LayerNorm rescales each token's sum again, ready for the next layer.",
+    input: [[F.P, F.DM], "each token's sum from the add"],
     output: [[F.P, F.DM], "since it is a layer normalization and dimensions don't change"],
     count: [
       <>
-        Again the add has no weights, and this LayerNorm has its own <M>{"\\gamma_2"}</M> and <M>{"\\beta_2"}</M> for
+        This LayerNorm has its own <M>{"\\gamma_2"}</M> and <M>{"\\beta_2"}</M> for
         each of the <M>{`${D_MODEL} = 768`}</M> numbers
       </>,
       "2 \\times 768",
@@ -451,10 +467,12 @@ const CAPTIONS = CAPTION_TEXT.map(({ why, input, output, count }, tick): { count
   if (!count) return { count: why, background: [] }
   const [lead, expression] = count
   return {
-    count: (
+    count: expression ? (
       <>
         {lead}, resulting in <M>{`${expression} = ${texNum(countAt(tick))}`}</M> parameters.
       </>
+    ) : (
+      <>{lead}.</>
     ),
     background: [why, input && dimensions("Input", input), output && dimensions("Output", output)].filter(Boolean),
   }
@@ -777,39 +795,42 @@ function Key({ lit }: { lit: Set<string> }) {
 
 // the diagram's viewBox units, drawn bottom up around the centre line DX
 const DW = 248
-const DH = 546
+const DH = 606
 const DX = 119
 const MINI_W = 58 // the three embedding tables, and Q, K, V, side by side
 const MINI_GAP = 14 // room for the heads' cards stacked behind Q, K and V
 const BOX_W = 3 * MINI_W + 2 * MINI_GAP // a full-width box
 const GROUP_W = BOX_W + 28 // the embeddings and encoder-layer outlines
 const BOX_H = 24
-const NORM_H = 22 // the LayerNorm boxes, a little slimmer
+const NORM_H = 22 // the add and LayerNorm boxes, a little slimmer
 const OUT_H = 36 // the attention-out box once it takes in every head's output
 const CARDS = 3 // the cards stacked behind each of Q, K and V once the heads are counted
 const CARD_D = 3 // how far each card is offset
 const POOL_Y = 6 // top edges, top down
 const LAYER_TOP = 52
 const LAYER_LABEL = 67
-const NORM2_Y = 80
-const DOWN_Y = 116
-const UP_Y = 154
-const NORM1_Y = 192
-const OUT_C = 246 // the attention-out box's centre, which stays put as it thickens
-const QKV_Y = 282
-const QKV_FORK = 314 // where the line up from the embeddings splits for Q, K and V
-const HEADS_LABEL = 328 // under the fork
-const LAYER_BOTTOM = 334
+const NORM2_Y = 80 // each LayerNorm sits just above the add that feeds it
+const ADD_GAP = 8
+const ADD2_Y = NORM2_Y + NORM_H + ADD_GAP
+const DOWN_Y = 146
+const UP_Y = 184
+const NORM1_Y = 222
+const ADD1_Y = NORM1_Y + NORM_H + ADD_GAP
+const OUT_C = 306 // the attention-out box's centre, which stays put as it thickens
+const QKV_Y = 342
+const QKV_FORK = 374 // where the line up from the embeddings splits for Q, K and V
+const HEADS_LABEL = 388 // under the fork
+const LAYER_BOTTOM = 394
 // the 12 layers, each collapsed to a box, one after another in the height the one drawn out takes
 const ENC_GAP = 6 // the wire from one layer up into the next
 const ENC_H = (LAYER_BOTTOM - LAYER_TOP - (LAYERS - 1) * ENC_GAP) / LAYERS
-const EMB_TOP = 360
-const EMB_LABEL = 375
-const EMB_NORM_Y = 386
-const TABLES_Y = 440
-const TABLES_FORK = 471 // where the line up from the input tokens splits for the token and segment tables
-const EMB_BOTTOM = 478
-const TOK_C = 502 // the input tokens' centre
+const EMB_TOP = 420
+const EMB_LABEL = 435
+const EMB_NORM_Y = 446
+const TABLES_Y = 500
+const TABLES_FORK = 531 // where the line up from the input tokens splits for the token and segment tables
+const EMB_BOTTOM = 538
+const TOK_C = 562 // the input tokens' centre
 
 const INPUT = ["[CLS]", "my", "dog", "[SEP]"]
 
@@ -870,6 +891,11 @@ function Diagram({ lit, heads, thick, layers }: { lit: Set<string>; heads: boole
   // the routes into each box, each drawn up from where its input comes from. Dashes march along the routes into what
   // the step lights, so a sum's run into all it adds up; once the 12 layers are boxes, the routes inside one go with it
   const straight = (x: number, from: number, to: number) => `M${x},${from} V${to}`
+  // the residual connections, round the left of the boxes (the heads' cards fan out to the right): the layer's input,
+  // off the middle line under the fork to Q, K and V, into the first add, and the first LayerNorm's output into the second
+  const RES_X = DX - BOX_W / 2 - 7
+  const residual1 = `M${DX},${(QKV_FORK + LAYER_BOTTOM) / 2} H${RES_X} V${ADD1_Y + NORM_H / 2} H${DX - BOX_W / 2}`
+  const residual2 = `M${DX},${(UP_Y + BOX_H + NORM1_Y) / 2} H${RES_X} V${ADD2_Y + NORM_H / 2} H${DX - BOX_W / 2}`
   // from the middle of the input tokens, up the spine and along the fork under the tables, into table i
   const table = (i: number) => `M${DX},${TOK_C - 11} V${TABLES_FORK} H${miniX(i)} V${TABLES_Y + BOX_H}`
   const routes: Record<string, string[]> = {
@@ -880,10 +906,12 @@ function Diagram({ lit, heads, thick, layers }: { lit: Set<string>; heads: boole
     // from the embeddings, up the spine and along the fork under Q, K and V
     qkv: [0, 1, 2].map((i) => `M${DX},${EMB_NORM_Y} V${QKV_FORK} H${miniX(i)} V${QKV_Y + BOX_H}`),
     out: [0, 1, 2].map((i) => straight(miniX(i), QKV_Y, OUT_C + outH / 2)),
-    norm1: [straight(DX, OUT_C - outH / 2, NORM1_Y + NORM_H)],
+    add1: [straight(DX, OUT_C - outH / 2, ADD1_Y + NORM_H), residual1],
+    norm1: [straight(DX, ADD1_Y, NORM1_Y + NORM_H)],
     up: [straight(DX, NORM1_Y, UP_Y + BOX_H)],
     down: [straight(DX, UP_Y, DOWN_Y + BOX_H)],
-    norm2: [straight(DX, DOWN_Y, NORM2_Y + NORM_H)],
+    add2: [straight(DX, DOWN_Y, ADD2_Y + NORM_H), residual2],
+    norm2: [straight(DX, ADD2_Y, NORM2_Y + NORM_H)],
     // from the embeddings up through all 12 layers
     encoders: [straight(DX, EMB_NORM_Y, encY(LAYERS - 1) + ENC_H)],
     pool: [straight(DX, encY(LAYERS - 1), POOL_Y + BOX_H)],
@@ -907,10 +935,14 @@ function Diagram({ lit, heads, thick, layers }: { lit: Set<string>; heads: boole
         <text x={DX - GROUP_W / 2 + 8} y={LAYER_LABEL} fill={LAYER} className="font-mono text-[11px]">
           encoder
         </text>
-        {box("norm2", DX, NORM2_Y, BOX_W, NORM_H, "add & LayerNorm")}
+        <path d={residual1} fill="none" strokeWidth={1.5} className={wire(false)} />
+        <path d={residual2} fill="none" strokeWidth={1.5} className={wire(false)} />
+        {box("norm2", DX, NORM2_Y, BOX_W, NORM_H, "LayerNorm")}
+        {box("add2", DX, ADD2_Y, BOX_W, NORM_H, "Add")}
         {box("down", DX, DOWN_Y, BOX_W, BOX_H, "feed-forward down")}
         {box("up", DX, UP_Y, BOX_W, BOX_H, "feed-forward up")}
-        {box("norm1", DX, NORM1_Y, BOX_W, NORM_H, "add & LayerNorm")}
+        {box("norm1", DX, NORM1_Y, BOX_W, NORM_H, "LayerNorm")}
+        {box("add1", DX, ADD1_Y, BOX_W, NORM_H, "Add")}
         {/* attention out thickens once every head's output is joined in it */}
         {box("out", DX, OUT_C - outH / 2, BOX_W, outH, "attention out")}
         {/* the spine feeds K; this fork off it feeds Q and V, so each of the three gets the embeddings' output */}
