@@ -12,7 +12,8 @@ const Outer = createContext("")
 // clicking the id copies it, to point an agent like Claude Code at it. The id leads with the names of the Locators
 // around it, "activation-functions › layer-matrix", and a figure that plays in steps adds the step on show:
 // "activation-functions › layer-matrix step 3/5". Otherwise a Locator only shows what it wraps, and so its className,
-// for the wrapper in dev mode, goes unused
+// for the wrapper in dev mode, goes unused. The copy also leads with the page's path,
+// "url: /notes/activation-functions/ › activation-functions › layer-matrix", which the tooltip leaves out
 export function Locator({ name, className, children }: { name: string; className?: string; children: ReactNode }) {
   const outer = use(Outer)
   const box = useRef<HTMLDivElement>(null)
@@ -38,7 +39,7 @@ export function Locator({ name, className, children }: { name: string; className
   const path = outer ? `${outer} › ${name}` : name
   const id = step ? `${path} step ${step}` : path
   const copy = () =>
-    navigator.clipboard.writeText(id).then(() => {
+    navigator.clipboard.writeText(`url: ${window.location.pathname.replace(/\/?$/, "/")} › ${id}`).then(() => {
       setCopied(true)
       setTimeout(() => setCopied(false), 1200)
     })

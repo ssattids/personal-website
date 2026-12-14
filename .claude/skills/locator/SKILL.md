@@ -3,7 +3,7 @@ name: locator
 description: Wrap a note's pieces in Locators so each one can be pointed at by id. Use when adding or changing anything in a note: a title, paragraph, bullet, figure or accordion.
 ---
 
-`Locator` from `@/components/locator` names what it wraps. In dev mode (`VITE_DEV_MODE=1`) hovering it shows its id, and clicking copies it, so the user can point Claude Code at one exact piece of a note: `network-normalization › depth-figures › too-big-with step 3/7`. Outside dev mode it renders only its children.
+`Locator` from `@/components/locator` names what it wraps. In dev mode (`VITE_DEV_MODE=1`) hovering it shows its id, and clicking copies it led by the page's path, so the user can point Claude Code at one exact piece of a note: `url: /notes/network-normalization/ › network-normalization › depth-figures › too-big-with step 3/7`. Outside dev mode it renders only its children.
 
 ## The rule
 
