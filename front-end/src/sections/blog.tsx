@@ -53,7 +53,7 @@ export function Blog({ className }: { className?: string }) {
           <Card className="overflow-hidden p-0">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 font-mono text-xs text-muted-foreground">
               <span>
-                <span className="text-signal-3">$</span> ls -lt ~/blog/posts{tag && ` | grep "${tag}"`}
+                <span className="text-signal-3">$</span> ls -lt ~/notes{tag && ` | grep "${tag}"`}
               </span>
               <span>
                 {published} published · {shown.length - published} drafting

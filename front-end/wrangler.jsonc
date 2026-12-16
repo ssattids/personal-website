@@ -5,7 +5,7 @@
   "compatibility_date": "2026-12-09",
   "assets": {
     "directory": "./dist",
-    // Serve index.html for client-side routes like /blog and /experience/:id
+    // Serve index.html for client-side routes like /notes and /experience/:id
     "not_found_handling": "single-page-application"
   },
   // Keep the free workers.dev address, and allow PR preview URLs there.

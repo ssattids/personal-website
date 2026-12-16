@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { MotionConfig } from "motion/react"
-import { BrowserRouter, Route, Routes } from "react-router"
+import { BrowserRouter, Navigate, Route, Routes } from "react-router"
 
 import { CommandPalette } from "@/components/command-palette"
 import { Locator } from "@/components/locator"
@@ -25,7 +25,8 @@ export default function App() {
           <SiteHeader onOpenPalette={() => setPaletteOpen(true)} />
           <Routes>
             <Route path="/" element={<AboutPage />} />
-            <Route path="/blog" element={<BlogPage />} />
+            <Route path="/notes" element={<BlogPage />} />
+            <Route path="/blog" element={<Navigate to="/notes" replace />} />
             <Route path="/notes/:slug" element={<NotePage />} />
             <Route path="/contact" element={<ContactPage />} />
             <Route path="/experience/:id" element={<ExperiencePage />} />

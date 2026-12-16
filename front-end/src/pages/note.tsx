@@ -21,7 +21,7 @@ export function NotePage() {
     window.scrollTo({ top: 0, behavior: "instant" })
   }, [post])
 
-  if (!post || !Body) return <Navigate to="/blog" replace />
+  if (!post || !Body) return <Navigate to="/notes" replace />
 
   return (
     <main>
@@ -29,7 +29,7 @@ export function NotePage() {
         <Locator name={slug}>
           <article className="mx-auto max-w-[52rem] px-6 pt-32 pb-28">
             <Button variant="ghost" size="sm" className="-ml-3 rounded-full text-muted-foreground" asChild>
-              <Link to="/blog">
+              <Link to="/notes">
                 <ArrowLeft /> All notes
               </Link>
             </Button>
@@ -48,7 +48,7 @@ export function NotePage() {
                 <div className="mt-6 flex flex-wrap gap-1.5">
                   {post.tags.map((t) => (
                     <Badge key={t} variant="secondary" className="font-mono text-[11px]" asChild>
-                      <Link to={`/blog?tag=${encodeURIComponent(t)}`}>{t}</Link>
+                      <Link to={`/notes?tag=${encodeURIComponent(t)}`}>{t}</Link>
                     </Badge>
                   ))}
                 </div>
