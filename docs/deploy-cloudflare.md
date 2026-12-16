@@ -52,14 +52,14 @@ Create a deploy token, used by your Mac and GitHub Actions: **Manage Account →
 Test locally, then run your first manual deploy:
 
 ```sh
-# 1. Test the prod build locally at http://localhost:8787 (refresh /blog to verify SPA fallback; Ctrl-C to stop)
+# 1. Test the prod build locally at http://localhost:8787 (refresh /notes to verify SPA fallback; Ctrl-C to stop)
 docker compose up --build
 
 # 2. Build the image and deploy (--build rebuilds it, so the deploy has your latest files)
 docker compose --profile deploy run --rm --build deploy
 ```
 
-If the first deploy asks you to register a workers.dev subdomain, pick one you're happy to be public: it's in every workers.dev and preview URL. Check the printed `https://personal-website.<subdomain>.workers.dev` URL (home, `/blog`, `/contact`, and a note with a 3D figure). Commit `front-end/public/_headers`, `.env.example`, and any uncommitted Docker/Wrangler setup files.
+If the first deploy asks you to register a workers.dev subdomain, pick one you're happy to be public: it's in every workers.dev and preview URL. Check the printed `https://personal-website.<subdomain>.workers.dev` URL (home, `/notes`, `/contact`, and a note with a 3D figure). Commit `front-end/public/_headers`, `.env.example`, and any uncommitted Docker/Wrangler setup files.
 
 ## 3. Connect your domain with Terraform *(optional)*
 
@@ -229,7 +229,7 @@ docker compose -f docker-compose.dev.yml run --rm terraform apply
 ```
 
 1. Click Cloudflare's verification email (if using `email.tf`), then test sending to `hello@example.com`.
-2. Open `https://example.com` (the TLS cert can take a few minutes) and check `curl -sI https://www.example.com/blog` returns `301` to `https://example.com/blog`.
+2. Open `https://example.com` (the TLS cert can take a few minutes) and check `curl -sI https://www.example.com/notes` returns `301` to `https://example.com/notes`.
 3. Commit `infra/*.tf` and `infra/.terraform.lock.hcl`.
 
 *State:* `infra/terraform.tfstate` stays local (gitignored, $0). If you lose it, the live site is unaffected—re-import or delete those resources in the dashboard and re-apply. (HCP Terraform's free tier is an option later if you want remote state.)
@@ -271,7 +271,7 @@ The preview doesn't wait for the checks. A broken PR still gets a preview, and i
 
 | Symptom | Fix |
 | --- | --- |
-| Refreshing `/blog` returns 404 | Ensure `"not_found_handling": "single-page-application"` is in `front-end/wrangler.jsonc` |
+| Refreshing `/notes` returns 404 | Ensure `"not_found_handling": "single-page-application"` is in `front-end/wrangler.jsonc` |
 | Deploy says you're not authenticated | `.env` is missing from the repo root, or its values are blank |
 | `Authentication error [code: 10000]` | Missing token permission or wrong Account ID: fix `.env`, then `gh secret set -f .env` for CI |
 | Terraform can't find the zone | Domain isn't active yet, or token is scoped to a different zone |

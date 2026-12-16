@@ -6,7 +6,7 @@ Built with React, Vite, Tailwind CSS, [shadcn/ui](https://ui.shadcn.com), and [M
 ## Pages
 
 - **About** (`/`) — everything below, plus education
-- **Blog** (`/blog`) — posts, published and drafting
+- **Blog** (`/notes`) — posts, published and drafting
 - **Contact** (`/contact`) — a terminal that types out how to reach me
 
 ## What's on About
@@ -89,5 +89,5 @@ docker compose --profile deploy run --rm --build deploy
 - The update is live within seconds, at salarsatti.com and the workers.dev address. To undo it, run
   `docker compose --profile deploy run --rm deploy npx wrangler rollback`.
 
-Pages use client-side routes (`/blog`, `/contact`, `/experience/:id`), so `front-end/wrangler.jsonc` has Cloudflare
+Pages use client-side routes (`/notes`, `/contact`, `/experience/:id`), so `front-end/wrangler.jsonc` has Cloudflare
 serve `index.html` for any path that isn't a file.

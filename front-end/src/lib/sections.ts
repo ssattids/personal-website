@@ -1,6 +1,6 @@
 export const PAGES = [
   { path: "/", label: "About" },
-  { path: "/blog", label: "Notes" },
+  { path: "/notes", label: "Notes" },
   { path: "/contact", label: "Contact" },
 ] as const
 
