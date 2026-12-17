@@ -391,6 +391,15 @@ export const posts: Post[] = [
     url: "/notes/network-normalization",
   },
   {
+    slug: "bert-3d",
+    title: "Explore BERT in 3D",
+    summary: "Every matrix BERT-base multiplies, drawn to scale in 3D, step by step from token ids to the pooled vector.",
+    tags: ["ML fundamentals", "transformers"],
+    date: "Dec 2026",
+    readingTime: "5 min",
+    url: "/notes/bert-3d",
+  },
+  {
     slug: "bert-parameters",
     title: "Visualize BERT's 110 million parameters",
     summary: "Where every one of BERT-base's 110 million parameters lives, counted layer by layer.",

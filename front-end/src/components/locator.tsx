@@ -8,6 +8,15 @@ const DEV_MODE = import.meta.env.DEV && import.meta.env.VITE_DEV_MODE === "1"
 // the id of the Locator around this one
 const Outer = createContext("")
 
+// the id of the Locator around it, read out, and handed on by hand: for Locators rendered in a separate React root,
+// like a label pinned in a 3D scene by drei's Html, which the context doesn't reach
+export function LocatorPath({ children }: { children: (path: string) => ReactNode }) {
+  return children(use(Outer))
+}
+export function LocatorScope({ path, children }: { path: string; children: ReactNode }) {
+  return <Outer value={path}>{children}</Outer>
+}
+
 // in dev mode (VITE_DEV_MODE=1), a Locator names what it wraps: hovering it shows its id in its top right corner, and
 // clicking the id copies it, to point an agent like Claude Code at it. The id leads with the names of the Locators
 // around it, "activation-functions › layer-matrix", and a figure that plays in steps adds the step on show:
