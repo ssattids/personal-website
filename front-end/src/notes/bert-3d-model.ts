@@ -93,6 +93,9 @@ export type Station = {
   min: V3
   max: V3
   note?: { to: string; text: string }
+  // the heading over the step's learned matrices in the sidebar, if not "Weights"
+  weights?: string
+  sharedInputs?: Mat[]
 }
 
 // a deterministic hash of a matrix's id and a cell, in [0, 1)
@@ -129,6 +132,9 @@ const weight = (id: string, sym: string, name: string, rows: number, cols: numbe
 
 // the matrices, in the order BERT meets them
 const M = {
+  eSum: mat("e_sum", "e_{\\text{sum}}", "sum of the embeddings", tok, num(D)),
+  normWeights: weight("normWeights", "W_{\\text{LN}}", "LayerNorm weights", 2, D),
+  hidden: mat("hidden", "H_0", "normalized embeddings", tok, num(D)),
   ids: {
     ...mat("ids", "\\text{ids}", "the token ids", tok, one, (r) => IDS[r] / VOCAB),
     example: `“${TEXT}” splits into ${TOKENS.map((t) => `“${t}”`).join(", ")}, so the ids are ${IDS.join(", ")}.`,
@@ -164,8 +170,7 @@ const full = (a: Axis): Range => [0, a.count]
 
 // a table looked up by id, drawn as one flat plane: rows back from the front edge, columns left to right, its middle
 // at depth cz. The ids sit right above the plane's middle, named on their left, and the output right under it, joined by one straight line
-// through the middle. Every one of them is `per` world units a row or column, so each one's area is in proportion to
-// how many numbers it holds, even where that leaves a matrix too small to see
+// through the middle. The ids and output keep their original scale while the table uses WEIGHT_SCALE.
 const DROP = 4 // from the table up to the ids, and down to the output
 // a texture can't be much over 16,384 texels a side, so the plane is drawn as pieces this many rows long, flush
 const PIECE_ROWS = 8192
@@ -173,8 +178,8 @@ function lookup(x0: number, p: { ids: Use; table: Use; out: Use; per: number; cz
   const { ids, table, out, cz } = p
   const rows = table.m.rows.count
   const per = p.per
-  const width = table.m.cols.count * per
-  const depth = rows * per
+  const width = table.m.cols.count * WEIGHT_SCALE
+  const depth = rows * WEIGHT_SCALE
   const z0 = cz + depth / 2 // the table's front edge
   const n = ids.m.rows.count
   const h = n * per // the ids' and the output's depth, a row per token
@@ -189,9 +194,9 @@ function lookup(x0: number, p: { ids: Use; table: Use; out: Use; per: number; cz
       color: table.color,
       r: sg,
       c: full(table.m.cols),
-      origin: [x0, 0, z0 - r0 * per],
+      origin: [x0, 0, z0 - r0 * WEIGHT_SCALE],
       colVec: [width, 0, 0],
-      rowVec: [0, 0, -span(sg) * per],
+      rowVec: [0, 0, -span(sg) * WEIGHT_SCALE],
       seams: { first: r0 > 0, last: sg[1] < rows },
       ...(r0 === 0 && {
         label: { at: [x0 + width + 0.3, 0, z0 - depth / 4], side: "right" as Side, sym: table.sym ?? table.m.sym },
@@ -216,6 +221,8 @@ function lookup(x0: number, p: { ids: Use; table: Use; out: Use; per: number; cz
     dims: [dim([cx + 0.4, DROP, cz], n, "right")],
   })
   // the output, right under the middle of the table, flat like it, a row per token
+  const outWidth = out.m.cols.count * per
+  const left = cx - outWidth / 2
   const oz = iz
   plates.push({
     mat: out.m,
@@ -223,14 +230,14 @@ function lookup(x0: number, p: { ids: Use; table: Use; out: Use; per: number; cz
     color: out.color,
     r: full(out.m.rows),
     c: full(out.m.cols),
-    origin: [x0, -DROP, oz],
-    colVec: [width, 0, 0],
+    origin: [left, -DROP, oz],
+    colVec: [outWidth, 0, 0],
     rowVec: [0, 0, -h],
     // its name under its width, not to its right, where the table passes
-    label: { at: [x0 + width / 2, -DROP - 2.2, oz], side: "below", sym: out.sym ?? out.m.sym },
+    label: { at: [cx, -DROP - 2.2, oz], side: "below", sym: out.sym ?? out.m.sym },
     dims: [
-      dim([x0 - 0.15, -DROP, oz - h / 2], n, "left"),
-      dim([x0 + width / 2, -DROP - 0.15, oz], out.m.cols.count, "below"),
+      dim([left - 0.15, -DROP, oz - h / 2], n, "left"),
+      dim([cx, -DROP - 0.15, oz], out.m.cols.count, "below"),
     ],
   })
   // one straight line through the middle of the table: in from the ids above, out to the output below
@@ -239,12 +246,13 @@ function lookup(x0: number, p: { ids: Use; table: Use; out: Use; per: number; cz
   return { plates, traces, signs, min: [x0, -DROP, z0 - depth] as V3, max: [x0 + width, DROP, z0] as V3 }
 }
 
-// the three embedding lookups side by side: token, position and segment. Everything in them shares one scale, set by
-// the token table being LOOKUP_DEPTH deep, so every matrix's area is in proportion to its count of numbers
+// the three embedding lookups side by side: token, position and segment. Learned planes share a larger cell size.
 const LOOKUP_DEPTH = 48
+const EMBEDDING_SCALE = LOOKUP_DEPTH / VOCAB
+const WEIGHT_SCALE = EMBEDDING_SCALE * 1.5
 const LOOKUP_GAP = 12 // between one table and the next, so the long token table seen slanting doesn't cross the others
 function embeddings(x0: number, parts: { ids: Mat; table: Mat; out: Mat; color: string }[]): Built {
-  const per = LOOKUP_DEPTH / VOCAB
+  const per = EMBEDDING_SCALE
   let x = x0
   const built = parts.map((q) => {
     const b = lookup(x, { ids: IN(q.ids), table: W(q.table, q.color), out: OUT(q.out), per, cz: -LOOKUP_DEPTH / 2 })
@@ -276,6 +284,48 @@ type Built = {
 }
 type Spec = Omit<Station, "plates" | "traces" | "signs" | "blocks" | "min" | "max" | "view"> & {
   build: (x0: number) => Built
+}
+
+function embeddingNorm(): Built {
+  const z = -LOOKUP_DEPTH / 2
+  const weightWidth = D * WEIGHT_SCALE
+  const point = (x: number, y: number): V3 => [x, y, z]
+  const plate = ({ m, role, color }: Use, y: number, x = 0): Plate => {
+    const scale = role === "weight" ? WEIGHT_SCALE : EMBEDDING_SCALE
+    const width = m.cols.count * scale
+    const depth = m.rows.count * scale
+    return {
+      mat: m, role, color, r: full(m.rows), c: full(m.cols),
+      origin: [x - width / 2, y, z + depth / 2],
+      colVec: [width, 0, 0],
+      rowVec: [0, 0, -depth],
+      label: { at: point(x + width / 2 + 0.3, y), side: "right", sym: m.sym },
+      dims: m === M.eSum ? [
+        dim(point(x - width / 2 - 0.15, y), m.rows.count, "left"),
+        dim([x, y - 0.15, z + depth / 2], m.cols.count, "below"),
+      ] : undefined,
+    }
+  }
+  const plus = point(0, -4.5)
+  const norm = point(0, -18)
+  return {
+    view: "box",
+    min: point(-weightWidth / 2, -26),
+    max: point(weightWidth / 2, 3),
+    plates: [
+      plate({ m: M.eSum, role: "act", color: WEIGHT }, -12),
+      plate(W(M.normWeights, QUERY), norm[1]),
+      plate(OUT(M.hidden), -23),
+    ],
+    signs: [
+      { at: plus, text: "⊕", big: true },
+    ],
+    traces: [
+      { points: [plus, point(0, -12)], color: SCORE },
+      { points: [point(0, -12), norm], color: EMBED },
+      { points: [norm, point(0, -23)], color: SCORE },
+    ],
+  }
 }
 
 const TOKENIZE_DROP = 6 // from the raw sentence down to its array of tokens
@@ -314,12 +364,22 @@ const SPECS: Spec[] = [
     shapes:
       "\\begin{aligned} [4] \\text{ into } [30{,}522 \\times 768] &\\to [4 \\times 768] \\\\ [4] \\text{ into } [512 \\times 768] &\\to [4 \\times 768] \\\\ [4] \\text{ into } [2 \\times 768] &\\to [4 \\times 768] \\end{aligned}",
     note: { to: "/notes/embeddings", text: "Embeddings" },
+    weights: "Embeddings",
     build: (x0) =>
       embeddings(x0, [
         { ids: M.ids, table: M.Etok, out: M.eTok, color: QUERY },
         { ids: M.posIds, table: M.Epos, out: M.ePos, color: KEY },
         { ids: M.segIds, table: M.Eseg, out: M.eSeg, color: VALUE },
       ]),
+  },
+  {
+    id: "embedding-norm",
+    sharedInputs: [M.eTok, M.ePos, M.eSeg],
+    title: "Add embeddings and apply LayerNorm",
+    text: "Add the three embeddings element by element. LayerNorm normalizes each token’s 768 numbers independently. The two rows of the weights matrix hold the learned scale (γ) and shift (β) shared by all four tokens.",
+    formula: String.raw`\begin{aligned} e_{\text{sum}} &= e_{\text{tok}} + e_{\text{pos}} + e_{\text{seg}} \\ H_0 &= \operatorname{LayerNorm}(e_{\text{sum}};\gamma,\beta) \end{aligned}`,
+    shapes: String.raw`\begin{aligned}e_{\text{sum}},H_0 &: 4 \times 768 \\ W_{\text{LN}} &: 2 \times 768\end{aligned}`,
+    build: embeddingNorm,
   },
 ]
 
@@ -371,10 +431,13 @@ export type Link = { mat: Mat; role: Role; color: string; params?: number; from?
 const madeIn = (id: string) =>
   STATIONS.findIndex((s) => s.plates.some((p) => p.mat.id === id && (p.role === "output" || p.role === "act")))
 const usedAfter = (id: string, i: number) =>
-  STATIONS.findIndex((s, j) => j > i && s.plates.some((p) => p.mat.id === id && p.role === "input"))
+  STATIONS.findIndex((s, j) => j > i && (s.sharedInputs?.some((m) => m.id === id) || s.plates.some((p) => p.mat.id === id && p.role === "input")))
 // the matrices of step i, once each, in the order they're drawn
 export function linksOf(i: number): Link[] {
   const seen = new Map<string, Link>()
+  for (const mat of STATIONS[i].sharedInputs ?? []) {
+    seen.set(mat.id, { mat, role: "input", color: EMBED, from: madeIn(mat.id) })
+  }
   for (const p of STATIONS[i].plates) {
     if (seen.has(p.mat.id)) continue
     const l: Link = { mat: p.mat, role: p.role, color: p.color }
@@ -397,6 +460,13 @@ export const plateCenter = (p: Plate): V3 =>
 // lookup's ids: the token ids, positions and segments
 const TEXT_STEP = STATIONS.findIndex((s) => s.id === "text")
 const EMBED_STEP = STATIONS.findIndex((s) => s.id === "embed")
+// Connect the original lookup outputs after both steps have been placed in world coordinates.
+const norm = STATIONS.find((s) => s.id === "embedding-norm")!
+for (const mat of norm.sharedInputs!) {
+  const output = STATIONS[EMBED_STEP].plates.find((p) => p.mat === mat)!
+  norm.traces.push({ points: [plateCenter(output), norm.signs[0].at], color: EMBED })
+}
+
 const [SENTENCE, ARRAY] = STATIONS[TEXT_STEP].signs.map((g) => g.at)
 export const TEXT_LINKS = {
   from: TEXT_STEP,

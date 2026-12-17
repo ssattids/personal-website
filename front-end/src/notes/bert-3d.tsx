@@ -27,8 +27,6 @@ import { Bullets, Figure, H2, M, NoteLink, Section, Wide } from "@/notes/parts"
 // three.js is heavy, so the scene loads only when the figure comes near the screen
 const Bert3D = lazy(() => import("@/components/bert-3d"))
 
-// the figure opens at the top, on the first step, and the steps run down from there
-const START = 0
 const ZOOM_STEP = 0.7 // how much nearer, or 1 / it further, each zoom click moves the camera
 const ROLE: Record<Link["role"], string> = {
   input: "input",
@@ -36,6 +34,13 @@ const ROLE: Record<Link["role"], string> = {
   output: "output",
   act: "activation",
 }
+// the step's matrices are listed in groups by kind, in this order; a step can rename its weights' group
+const GROUPS: { role: Link["role"]; title: string }[] = [
+  { role: "weight", title: "Weights" },
+  { role: "input", title: "Inputs" },
+  { role: "output", title: "Outputs" },
+  { role: "act", title: "Activations" },
+]
 const fmt = (n: number) => n.toLocaleString("en-US")
 
 export function Bert3DNote() {
@@ -95,7 +100,8 @@ export function Bert3DNote() {
 function Explorer() {
   const wrap = useRef<HTMLDivElement>(null)
   const near = useInView(wrap, { once: true, margin: "300px" })
-  const [step, setStep] = useState<number | null>(START)
+  // none picked at first: the figure opens on every step
+  const [step, setStep] = useState<number | null>(null)
   const [focus, setFocus] = useState<string | null>(null)
   const [zoom, setZoom] = useState<Zoom>({ n: 0, factor: 1 })
   const [full, setFull] = useState(false)
@@ -482,7 +488,7 @@ function Overview() {
       </Locator>
       <Locator name="overview-text">
         <p className="text-muted-foreground">
-          From the raw sentence at the top to its token, position and segment embeddings: {STATIONS.length} steps. Click
+          Follow {STATIONS.length} steps from the raw sentence to the normalized embeddings. Click
           a step's number to fly to it.
         </p>
       </Locator>
@@ -522,16 +528,6 @@ function Panel({
           <p className="mt-1 text-pretty text-muted-foreground">{s.text}</p>
         </Locator>
       </div>
-      <div className="space-y-1 rounded-md bg-muted/50 px-3 py-2 [&_.katex-display]:my-1">
-        <Locator name="formula">
-          <Tex display>{s.formula}</Tex>
-        </Locator>
-        <Locator name="shapes">
-          <Tex display className="text-xs text-muted-foreground">
-            {s.shapes}
-          </Tex>
-        </Locator>
-      </div>
       {trail && followed && (
         <Locator name="followed">
           <p className="flex flex-wrap items-baseline gap-x-1.5 rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
@@ -541,8 +537,7 @@ function Panel({
               {fmt(followed.mat.rows.count)} × {fmt(followed.mat.cols.count)}
             </span>
             <span>
-              {trail.from < trail.to ? "made" : "used"} in {trail.from + 1}. {STATIONS[trail.from].title}, lit in both
-              steps and joined by the dashed line
+              {trail.from < trail.to ? "made" : "used"} in {trail.from + 1}. {STATIONS[trail.from].title}
             </span>
           </p>
         </Locator>
@@ -559,49 +554,65 @@ function Panel({
       {/* the raw text step has no matrices, so no list */}
       {links.length > 0 && (
         <Locator name="matrices">
-          <ul className="divide-y rounded-md border text-xs">
-            {links.map((l) => {
-              const on = focus === l.mat.id
+          <div className="space-y-3">
+            {GROUPS.map(({ role, title: t }) => {
+              const g = { role, title: role === "weight" ? (s.weights ?? t) : t }
+              const group = links.filter((l) => l.role === g.role)
+              if (group.length === 0) return null
               return (
-                <Locator key={l.mat.id} name={l.mat.id}>
-                  {/* stacked, so a row fits the narrow sidebar: name, then shape and kind, then where it comes from or goes */}
-                  <li className={cn("space-y-1 px-2 py-1.5 transition-colors", on && "bg-muted")}>
-                    <button
-                      type="button"
-                      onClick={() => setFocus(on ? null : l.mat.id)}
-                      className="flex w-full items-baseline gap-2 text-left"
-                    >
-                      <span
-                        className="size-2 shrink-0 translate-y-[-1px] self-center rounded-full"
-                        style={{ background: l.color }}
-                      />
-                      <span className="w-12 shrink-0 [&_.katex]:text-[1.1em]">
-                        <Tex className="text-foreground">{l.mat.sym}</Tex>
-                      </span>
-                      <span className="min-w-0 flex-1 text-pretty text-muted-foreground">{l.mat.name}</span>
-                    </button>
-                    <p className="pl-[4.5rem] font-mono text-[11px] text-muted-foreground">
-                      <span className="text-foreground">
-                        {fmt(l.mat.rows.count)} × {fmt(l.mat.cols.count)}
-                      </span>{" "}
-                      {ROLE[l.role]}
-                      {l.params !== undefined && `, ${fmt(l.params)} parameters`}
-                    </p>
-                    {l.from !== undefined && (
-                      <button type="button" className={jump} onClick={() => follow(step, l.from!, l.mat.id)}>
-                        ← made in {l.from + 1}. {STATIONS[l.from].title}
-                      </button>
-                    )}
-                    {l.to !== undefined && (
-                      <button type="button" className={jump} onClick={() => follow(step, l.to!, l.mat.id)}>
-                        used in {l.to + 1}. {STATIONS[l.to].title} →
-                      </button>
-                    )}
-                  </li>
+                <Locator key={g.role} name={g.title.toLowerCase()}>
+                  <div>
+                    <Locator name="title">
+                      <p className="mb-1 text-xs font-medium text-muted-foreground">{g.title}</p>
+                    </Locator>
+                <ul className="divide-y rounded-md border text-xs">
+                  {group.map((l) => {
+                    const on = focus === l.mat.id
+                    return (
+                      <Locator key={l.mat.id} name={l.mat.id}>
+                        {/* stacked, so a row fits the narrow sidebar: name, then shape and kind, then where it comes from or goes */}
+                        <li className={cn("space-y-1 px-2 py-1.5 transition-colors", on && "bg-muted")}>
+                          <button
+                            type="button"
+                            onClick={() => setFocus(on ? null : l.mat.id)}
+                            className="flex w-full items-baseline gap-2 text-left"
+                          >
+                            <span
+                              className="size-2 shrink-0 translate-y-[-1px] self-center rounded-full"
+                              style={{ background: l.color }}
+                            />
+                            <span className="w-12 shrink-0 [&_.katex]:text-[1.1em]">
+                              <Tex className="text-foreground">{l.mat.sym}</Tex>
+                            </span>
+                            <span className="min-w-0 flex-1 text-pretty text-muted-foreground">{l.mat.name}</span>
+                          </button>
+                          <p className="pl-[4.5rem] font-mono text-[11px] text-muted-foreground">
+                            <span className="text-foreground">
+                              {fmt(l.mat.rows.count)} × {fmt(l.mat.cols.count)}
+                            </span>{" "}
+                            {ROLE[l.role]}
+                            {l.params !== undefined && `, ${fmt(l.params)} parameters`}
+                          </p>
+                          {l.from !== undefined && (
+                            <button type="button" className={jump} onClick={() => follow(step, l.from!, l.mat.id)}>
+                              ← made in {l.from + 1}. {STATIONS[l.from].title}
+                            </button>
+                          )}
+                          {l.to !== undefined && (
+                            <button type="button" className={jump} onClick={() => follow(step, l.to!, l.mat.id)}>
+                              used in {l.to + 1}. {STATIONS[l.to].title} →
+                            </button>
+                          )}
+                        </li>
+                      </Locator>
+                    )
+                  })}
+                </ul>
+                  </div>
                 </Locator>
               )
             })}
-          </ul>
+          </div>
         </Locator>
       )}
 
@@ -612,6 +623,17 @@ function Panel({
           </p>
         </Locator>
       )}
+      {/* the formula, and the same with each matrix's shape, last */}
+      <div className="space-y-1 rounded-md bg-muted/50 px-3 py-2 [&_.katex-display]:my-1">
+        <Locator name="formula">
+          <Tex display>{s.formula}</Tex>
+        </Locator>
+        <Locator name="shapes">
+          <Tex display className="text-xs text-muted-foreground">
+            {s.shapes}
+          </Tex>
+        </Locator>
+      </div>
     </div>
   )
 }

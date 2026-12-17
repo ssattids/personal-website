@@ -31,6 +31,7 @@ import { Tex } from "@/components/tex"
 import { useTheme } from "@/components/theme-provider"
 import { cn } from "@/lib/utils"
 import {
+  EMBED,
   TEXT_LINKS,
   SCENE_MAX,
   SCENE_MIN,
@@ -43,13 +44,17 @@ import {
 } from "@/notes/bert-3d-model"
 
 const FOV = 35
+const SCRUB_MS = 200
 const FLY_MS = 900
-// the camera looks at a step from the front, a little to the left and above, so the left wall and ceiling both show
-const VIEW_DIR = new Vector3(-0.45, 0.55, 1).normalize()
-// flat steps, like an add and LayerNorm, are seen nearly square on
-const FRONT_DIR = new Vector3(-0.12, 0.18, 1).normalize()
-// the overview looks down the column of steps from above its top, so the near steps show large and the far ones small
-const OVERVIEW_DIR = new Vector3(-0.35, 0.75, 0.6).normalize()
+// the camera looks at every step, and the overview, from the same angle: nearly straight on, a little to the right
+// and above, azimuth 7° and elevation 6°
+const AZIMUTH = (7 * Math.PI) / 180
+const ELEVATION = (6 * Math.PI) / 180
+const VIEW_DIR = new Vector3(
+  Math.cos(ELEVATION) * Math.sin(AZIMUTH),
+  Math.sin(ELEVATION),
+  Math.cos(ELEVATION) * Math.cos(AZIMUTH),
+)
 const DISC_TEXELS = 8 // texels per row of a discrete axis; the last is left empty, the gap between tokens
 // how strongly a matrix is drawn: in the step on show, in the step on show but not the matrix picked, in the overview
 const LIT = 1
@@ -78,8 +83,8 @@ export type Trail = { mat: string; from: number; to: number }
 type Controls = {
   target: Vector3
   update: () => void
-  addEventListener: (type: "start", fn: () => void) => void
-  removeEventListener: (type: "start", fn: () => void) => void
+  addEventListener: (type: "start" | "change", fn: () => void) => void
+  removeEventListener: (type: "start" | "change", fn: () => void) => void
 }
 
 // The explorer's 3D scene. `active` is the step on show, or null for the overview of every step; `focus` names the
@@ -106,18 +111,69 @@ export default function Bert3D({
   onSelect: (step: number | null, mat?: string) => void
 }) {
   const overlay = useRef<HTMLDivElement>(null)
+  const angles = useRef<HTMLSpanElement>(null)
+  const zoomed = useRef<HTMLSpanElement>(null)
+  // the distance the camera was last fitted at, for a step: zoom 1×
+  const fit = useRef(0)
   return (
     <div className="relative isolate size-full">
       <Canvas frameloop="demand" camera={{ fov: FOV, near: 0.1, far: 4000 }} dpr={[1, 2]} className="touch-none">
         <Overlay value={overlay}>
           <Scene active={active} focus={focus} trail={trail} show={show} onSelect={onSelect} />
         </Overlay>
-        <Rig active={active} trail={trail} zoom={zoom} pan={pan} inset={inset} />
+        <Rig
+          active={active}
+          trail={trail}
+          zoom={zoom}
+          pan={pan}
+          inset={inset}
+          onFit={(d) => {
+            fit.current = d
+          }}
+        />
         <OrbitControls makeDefault enableZoom={false} enableDamping={false} rotateSpeed={0.6} screenSpacePanning />
+        <WatchAngles
+          onChange={(text, distance) => {
+            if (angles.current) angles.current.textContent = text
+            if (zoomed.current)
+              zoomed.current.textContent = `zoom ${(fit.current ? fit.current / distance : 1).toFixed(2)}×`
+          }}
+        />
       </Canvas>
       <div ref={overlay} className="pointer-events-none absolute inset-0 overflow-hidden" />
+      {/* the camera's angles and zoom, at the bottom right */}
+      <div className="pointer-events-none absolute right-2 bottom-2 flex items-center gap-2 rounded-md border bg-card/90 px-2 py-1 font-mono text-[11px] text-muted-foreground">
+        <Locator name="viewing-angles" className="pointer-events-auto">
+          <span ref={angles} />
+        </Locator>
+        <span aria-hidden>·</span>
+        <Locator name="zoom-level" className="pointer-events-auto">
+          <span ref={zoomed} />
+        </Locator>
+      </div>
     </div>
   )
+}
+
+// reports the camera's angles around what it looks at, in whole degrees, and its distance from it, as it moves:
+// azimuth, turned left of straight on (negative) or right; elevation, up from level. They're written straight to the
+// page, so turning doesn't re-render the scene
+function WatchAngles({ onChange }: { onChange: (text: string, distance: number) => void }) {
+  const { camera } = useThree()
+  const controls = useThree((s) => s.controls) as unknown as Controls | null
+  useEffect(() => {
+    if (!controls) return
+    const read = () => {
+      const v = camera.position.clone().sub(controls.target)
+      const d = v.clone().normalize()
+      const deg = (r: number) => Math.round((r * 180) / Math.PI)
+      onChange(`azimuth ${deg(Math.atan2(d.x, d.z))}° · elevation ${deg(Math.asin(d.y))}°`, v.length())
+    }
+    read()
+    controls.addEventListener("change", read)
+    return () => controls.removeEventListener("change", read)
+  }, [controls, camera, onChange])
+  return null
 }
 
 // the labels and buttons pinned in the scene all go in one overlay over the canvas. Left to itself, drei's Html finds
@@ -184,26 +240,30 @@ function Rig({
   zoom,
   pan,
   inset,
+  onFit,
 }: {
   active: number | null
   trail: Trail | null
   zoom: Zoom
   pan: Pan
   inset: number
+  // told the distance each step is fitted at
+  onFit: (distance: number) => void
 }) {
   const { camera, size, invalidate } = useThree()
   const controls = useThree((s) => s.controls) as unknown as Controls | null
-  const fly = useRef<{ t0: number; ms: number; fromP: Vector3; fromT: Vector3; toP: Vector3; toT: Vector3 } | null>(
+  const fly = useRef<{ t0: number; ms: number; scrub: boolean; fromP: Vector3; fromT: Vector3; toP: Vector3; toT: Vector3 } | null>(
     null,
   )
   const placed = useRef(false)
 
-  const start = (toP: Vector3, toT: Vector3) => {
+  const start = (toP: Vector3, toT: Vector3, scrub = false) => {
     if (!controls) return
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches
     fly.current = {
       t0: performance.now(),
-      ms: reduce || !placed.current ? 0 : FLY_MS,
+      scrub,
+      ms: reduce || !placed.current ? 0 : scrub ? SCRUB_MS : FLY_MS,
       fromP: camera.position.clone(),
       fromT: controls.target.clone(),
       toP,
@@ -234,28 +294,34 @@ function Rig({
     const lo: V3 = [min[0] - pad, min[1] - 1, min[2]]
     const hi: V3 = [max[0] + pad, max[1] + 1, max[2]]
     const centre = new Vector3(...lo).add(new Vector3(...hi)).multiplyScalar(0.5)
-    const dir = active === null ? OVERVIEW_DIR : STATIONS[active].view === "front" ? FRONT_DIR : VIEW_DIR
+    const dir = VIEW_DIR
     // fitted to the part of the canvas left uncovered
     const dist = fitDistance(lo, hi, centre, dir, Math.max(size.width - inset, 1) / size.height)
+    onFit(dist)
     start(centre.clone().addScaledVector(dir, dist), centre)
     // only a new step re-fits the camera; a resize keeps wherever the reader turned it
   }, [active, trail, controls])
 
-  useEffect(() => {
+  // Accumulate quick presses at the pending destination, but glide from the visible pose.
+  const scrubFrom = (target: Vector3) => {
+    const f = fly.current
+    return f?.scrub ? { position: f.toP, target: f.toT } : { position: camera.position, target }
+  }
+
+  useLayoutEffect(() => {
     if (!zoom.n || !controls) return
-    const t = controls.target.clone()
-    start(t.clone().add(camera.position.clone().sub(t).multiplyScalar(zoom.factor)), t)
+    const { position, target } = scrubFrom(controls.target)
+    start(position.clone().sub(target).multiplyScalar(zoom.factor).add(target), target.clone(), true)
   }, [zoom.n])
 
-  // slides the camera and what it looks at together, along the screen's right and up, for the pan buttons
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!pan.n || !controls) return
-    const t = controls.target.clone()
-    const step = camera.position.distanceTo(t) * PAN_STEP
-    const right = new Vector3().setFromMatrixColumn(camera.matrixWorld, 0).multiplyScalar(pan.dx * step)
-    const up = new Vector3().setFromMatrixColumn(camera.matrixWorld, 1).multiplyScalar(pan.dy * step)
-    const d = right.add(up)
-    start(camera.position.clone().add(d), t.add(d))
+    const { position, target } = scrubFrom(controls.target)
+    const step = position.distanceTo(target) * PAN_STEP
+    const right = new Vector3().setFromMatrixColumn(camera.matrixWorld, 0)
+    const up = new Vector3().setFromMatrixColumn(camera.matrixWorld, 1)
+    const delta = right.multiplyScalar(pan.dx * step).addScaledVector(up, pan.dy * step)
+    start(position.clone().add(delta), target.clone().add(delta), true)
   }, [pan.n])
 
   // dragging takes over from a flight
@@ -283,7 +349,7 @@ function Rig({
     const f = fly.current
     if (!f || !controls) return
     const t = f.ms ? Math.min((performance.now() - f.t0) / f.ms, 1) : 1
-    const e = t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2
+    const e = f.scrub ? 1 - (1 - t) ** 3 : t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2
     camera.position.lerpVectors(f.fromP, f.toP, e)
     controls.target.lerpVectors(f.fromT, f.toT, e)
     controls.update()
@@ -328,11 +394,13 @@ function Scene({
   const muted = col("var(--muted-foreground)")
   useLayoutEffect(() => invalidate(), [active, focus, trail, theme, invalidate])
   // the followed matrix's plates in the step it came from, lit and labelled as if that step were on show
-  const left = trail && active === trail.to ? trailPlates(trail, trail.from) : []
+  const destination = trail && active === trail.to ? trailPlates(trail, trail.to) : []
+  const left = trail && destination.length ? trailPlates(trail, trail.from) : []
+  const shared = active === null ? undefined : STATIONS[active].sharedInputs
 
   const strengthOfPlate = (i: number, p: Plate) => {
     if (active === null) return OVERVIEW
-    if (left.includes(p)) return LIT
+    if (left.includes(p) || (shared?.includes(p.mat) && (!focus || focus === p.mat.id))) return LIT
     return strengthOf(active, i, !focus || p.mat.id === focus)
   }
   const pick = (i: number, id?: string) => (e: ThreeEvent<MouseEvent>) => {
@@ -356,7 +424,7 @@ function Scene({
               <PlateMesh
                 key={k}
                 plate={p}
-                color={col(p.color)}
+                color={col(shared?.includes(p.mat) ? EMBED : p.color)}
                 strength={strengthOfPlate(i, p)}
                 onClick={pick(i, p.mat.id)}
               />
@@ -397,7 +465,7 @@ function Scene({
                 />
               ))}
             {plates.map((p, k) => (
-              <PlateLabels key={k} plate={p} step={s.id} faint={faint} />
+              <PlateLabels key={k} plate={p} step={s.id} faint={faint && !shared?.includes(p.mat)} />
             ))}
             {!weights &&
               s.signs.map((g, k) => (
@@ -409,7 +477,11 @@ function Scene({
                   big={g.big}
                   faint={faint}
                 >
-                  <span className={g.big ? "text-foreground" : "text-muted-foreground"}>{g.text}</span>
+                  {g.text === "⊕" ? (
+                    <span className="grid size-6 place-items-center rounded-full border-2 border-current bg-card text-lg leading-none">+</span>
+                  ) : (
+                    <span className={g.big ? "text-foreground" : "text-muted-foreground"}>{g.text}</span>
+                  )}
                 </Label>
               ))}
           </group>
@@ -423,7 +495,7 @@ function Scene({
       ))}
       {trail && left.length > 0 && (
         <Line
-          points={[plateCenter(left[0]), plateCenter(trailPlates(trail, trail.to)[0])]}
+          points={[plateCenter(left[0]), plateCenter(destination[0])]}
           color={col(left[0].color)}
           lineWidth={2}
           dashed
@@ -507,7 +579,7 @@ function Label({
       <div
         className={cn(
           "w-max rounded bg-card/80 px-1 leading-snug [&_.katex]:text-[1.05em]",
-          big ? "px-2 py-1 text-xl font-medium" : "font-mono text-[11px]",
+          big ? "px-1.5 py-0.5 text-[13px] font-medium" : "font-mono text-[11px]",
           faint && "opacity-40",
         )}
       >
