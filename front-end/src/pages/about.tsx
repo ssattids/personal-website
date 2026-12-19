@@ -5,6 +5,7 @@ import { Locator } from "@/components/locator"
 import { Education } from "@/sections/education"
 import { Experience } from "@/sections/experience"
 import { Hero } from "@/sections/hero"
+import { LatestNotes } from "@/sections/latest-notes"
 import { Projects } from "@/sections/projects"
 import { Skills } from "@/sections/skills"
 import { Stats } from "@/sections/stats"
@@ -27,6 +28,9 @@ export function AboutPage() {
     <main>
       <Locator name="hero">
         <Hero />
+      </Locator>
+      <Locator name="latest-notes">
+        <LatestNotes />
       </Locator>
       <Locator name="stats">
         <Stats />
