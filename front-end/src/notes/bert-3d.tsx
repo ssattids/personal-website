@@ -1,10 +1,11 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react"
+import { lazy, Suspense, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react"
 import { useInView } from "motion/react"
 import {
   ArrowDown,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Check,
   ChevronLeft,
   ChevronRight,
   Hand,
@@ -17,11 +18,11 @@ import {
   X,
 } from "lucide-react"
 
-import type { Pan, Show, Trail, Zoom } from "@/components/bert-3d"
+import type { Labels, Pan, Show, Trail, Zoom } from "@/components/bert-3d"
 import { Locator } from "@/components/locator"
 import { Tex } from "@/components/tex"
 import { cn } from "@/lib/utils"
-import { linksOf, STATIONS, type Link } from "@/notes/bert-3d-model"
+import { linksOf, shape, STATIONS, type Link } from "@/notes/bert-3d-model"
 import { Bullets, Figure, H2, M, NoteLink, Section, Wide } from "@/notes/parts"
 
 // three.js is heavy, so the scene loads only when the figure comes near the screen
@@ -59,8 +60,8 @@ export function Bert3DNote() {
                 ids to the pooled vector, drawn to scale.
               </>,
               <>
-                The input is the sentence “my dog is great”, four tokens, so every token matrix has <M>{"n = 4"}</M>{" "}
-                rows.
+                The input is the sentence “my dog is great”, padded to the longest input BERT reads,{" "}
+                <M>{"P = 512"}</M> tokens, so every token matrix has 512 rows.
               </>,
             ]}
           />
@@ -74,10 +75,11 @@ export function Bert3DNote() {
         <Locator name="reading-a-box">
           <Bullets
             items={[
-              "Most steps multiply two matrices, drawn as a box: the left matrix on the left wall, the right matrix on the ceiling, their product on the front.",
-              "The box's depth is the length the two matrices share, so each output cell sits at the end of the line through the box where its row and its column meet. The bright lines trace one such cell.",
-              "Lengths are to scale, one unit for every 64 numbers: a head's 64-wide query is one unit, the 768-wide hidden size twelve. Tokens are counted rather than scaled: each one is a row of its own.",
-              "Inputs are green, learned weights purple, orange or blue, outputs pink and activations yellow. Each cell is shaded by its value; the values are made up, the shapes are BERT-base's.",
+              "Attention out and the feed-forward network stand facing you: the weights, their bias right under them and the output under that. The pooler multiplies two matrices drawn as a box: the left matrix on the left wall, the right matrix on the ceiling, their product just under the box.",
+              "The box's depth is the length the two matrices share, so a row's line and a column's line through the box meet on its front face, over the output cell they make. The bright lines trace one such cell.",
+              "Lengths are to scale, one unit for every 64 numbers: a head's 64-wide query is one unit, the 768-wide hidden size twelve and the 512 tokens eight. Only the heads are counted rather than scaled: each is a slice half a unit deep.",
+              "The embedding tables are too big for that: the token table alone would be 477 units deep. So above the grey plane they're drawn 8 times smaller, one unit for every 512 numbers.",
+              "Data flowing through the network is brown, each matrix drawn once, where it's made, with a line to wherever it's used. Learned weights have colours of their own: the embedding tables red, LayerNorm's γ and β grey, as in the parameter count, and attention's weights purple. Each cell is shaded by its value; the values are made up, the shapes are BERT-base's.",
             ]}
           />
         </Locator>
@@ -97,12 +99,108 @@ export function Bert3DNote() {
   )
 }
 
+// what the scene shows, on a card: a checklist of the matrices, then one of the labels, each line on or off by itself;
+// its two sections one under the other, or side by side in a `row`
+function ViewCard({
+  name,
+  row,
+  show,
+  setShow,
+  labels,
+  setLabels,
+}: {
+  name: string
+  row?: boolean
+  show: Show
+  setShow: Dispatch<SetStateAction<Show>>
+  labels: Labels
+  setLabels: Dispatch<SetStateAction<Labels>>
+}) {
+  return (
+    <Locator name={name}>
+      <div className={cn("flex w-max gap-1.5 rounded-md border bg-card/90 p-1.5 text-xs", !row && "flex-col")}>
+        <Locator name="matrices">
+          <Checklist
+            title="Matrices"
+            options={[
+              ["weights", "Learnable Weights"],
+              ["activations", "Activations"],
+            ]}
+            value={show}
+            onToggle={(k) => setShow((v) => ({ ...v, [k]: !v[k] }))}
+          />
+        </Locator>
+        <div className={row ? "border-l" : "border-t"} />
+        <Locator name="labels">
+          <Checklist
+            title="Labels"
+            options={[
+              ["names", "Labels"],
+              ["sizes", "Dimensions"],
+            ]}
+            value={labels}
+            onToggle={(k) => setLabels((v) => ({ ...v, [k]: !v[k] }))}
+          />
+        </Locator>
+      </div>
+    </Locator>
+  )
+}
+
+// one section of the view card: its title, then a checkbox for each option, one under the other, each ticked or not by
+// itself
+function Checklist<K extends string>({
+  title,
+  options,
+  value,
+  onToggle,
+}: {
+  title: string
+  options: [K, string][]
+  value: Record<K, boolean>
+  // ticks or unticks an option, from the latest state, so two clicks before a render both count
+  onToggle: (k: K) => void
+}) {
+  return (
+    <div role="group" aria-label={title}>
+      <Locator name="title">
+        <p className="mb-0.5 px-1.5 font-medium text-muted-foreground">{title}</p>
+      </Locator>
+      {/* no Locator for each option: in dev mode its id would pop up over the option above, where the pointer clicks */}
+      {options.map(([k, text]) => (
+        <button
+          key={k}
+          type="button"
+          role="checkbox"
+          aria-checked={value[k]}
+          onClick={() => onToggle(k)}
+          className={cn(
+            "flex w-full items-center gap-1.5 rounded px-1.5 py-0.5 text-left whitespace-nowrap hover:bg-muted",
+            value[k] ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <span
+            className={cn(
+              "grid size-3.5 shrink-0 place-items-center rounded-[3px] border",
+              value[k] ? "border-foreground bg-foreground text-background" : "border-muted-foreground",
+            )}
+          >
+            {value[k] && <Check className="size-3" strokeWidth={3} />}
+          </span>
+          {text}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 function Explorer() {
   const wrap = useRef<HTMLDivElement>(null)
   const near = useInView(wrap, { once: true, margin: "300px" })
   // none picked at first: the figure opens on every step
   const [step, setStep] = useState<number | null>(null)
   const [focus, setFocus] = useState<string | null>(null)
+  const [head, setHead] = useState<number | null>(null)
   const [zoom, setZoom] = useState<Zoom>({ n: 0, factor: 1 })
   const [full, setFull] = useState(false)
   // the matrix followed by its "made in" or "used in" link, lit in the step it left as well as the one it reached
@@ -111,18 +209,28 @@ function Explorer() {
   const [side, setSide] = useState(true)
   // how wide the sidebar is while it's out: none on a phone, where it's hidden
   const [inset, setInset] = useState(0)
-  // the whole scene, or only the learned weight matrices
-  const [show, setShow] = useState<Show>("all")
+  // which kinds of matrix are on show: the learned weights, the activations, or both
+  const [show, setShow] = useState<Show>({ weights: true, activations: true })
+  // which labels are written: the names, the sizes, both or neither, which leaves the matrices alone
+  const [labels, setLabels] = useState<Labels>({ names: true, sizes: true })
   const go = (i: number | null, mat?: string) => {
     setStep(i)
+    if (i !== step || !mat) setHead(null)
     setFocus(mat ?? null)
     setTrail(null)
     if (mat) setSide(true)
   }
   const follow = (from: number, to: number, mat: string) => {
-    setStep(to)
-    setFocus(mat)
+    go(to, mat)
     setTrail({ mat, from, to })
+  }
+  const heads = {
+    selected: head,
+    select: (h: number | null) => {
+      setHead(h)
+      setFocus(null)
+      setTrail(null)
+    },
   }
 
   // Escape closes the picked matrix's details
@@ -149,25 +257,28 @@ function Explorer() {
       <div ref={wrap} className={cn(full && "overflow-y-auto bg-background p-4")}>
         <div
           className={cn(
-            "relative overflow-hidden rounded-md border",
-            full ? "h-[62vh]" : "aspect-[4/3] max-h-[75vh] w-full sm:aspect-[16/10]",
+            "relative overflow-hidden rounded-md border max-sm:pt-[76px]",
+            full ? "h-[62vh]" : "aspect-square max-h-[75vh] w-full sm:aspect-[16/10]",
           )}
         >
           {near && (
             <Suspense fallback={null}>
               <Bert3D
                 active={step}
+                head={head}
                 focus={focus}
                 trail={trail}
                 zoom={zoom}
                 pan={pan}
                 inset={side ? inset : 0}
                 show={show}
+                labels={labels}
                 onSelect={go}
               />
             </Suspense>
           )}
           <Sidebar
+            heads={heads}
             open={side}
             close={() => setSide(false)}
             onWidth={setInset}
@@ -192,33 +303,9 @@ function Explorer() {
                 <PanelLeftOpen className="size-3.5" />
               </button>
             )}
-            <Locator name="show-toggle">
-              <div
-                role="group"
-                aria-label="what to show"
-                className="flex h-7 rounded-md border bg-card/90 p-0.5 text-xs"
-              >
-                {(
-                  [
-                    ["all", "all"],
-                    ["weights", "weights only"],
-                  ] as const
-                ).map(([v, text]) => (
-                  <button
-                    key={v}
-                    type="button"
-                    aria-pressed={show === v}
-                    onClick={() => setShow(v)}
-                    className={cn(
-                      "rounded px-2 whitespace-nowrap",
-                      show === v ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {text}
-                  </button>
-                ))}
-              </div>
-            </Locator>
+            <div className="hidden sm:block">
+              <ViewCard name="view-card" show={show} setShow={setShow} labels={labels} setLabels={setLabels} />
+            </div>
           </div>
           <div className="absolute top-2 right-2 flex flex-col items-end gap-1.5">
             <div className="flex gap-1.5">
@@ -240,8 +327,8 @@ function Explorer() {
                 {full ? <Minimize2 className="size-3.5" /> : <Maximize2 className="size-3.5" />}
               </button>
             </div>
-            {/* a pad of arrows that slides the view a little each press, on the same grid as the buttons above */}
-            <div className="grid grid-cols-3 gap-1.5">
+            {/* On phones keep the arrows in one row above the planes. */}
+            <div className="flex grid-cols-3 gap-1.5 sm:grid">
               <button type="button" aria-label="pan up" className={cn(tool, "col-start-2")} onClick={() => panBy(0, 1)}>
                 <ArrowUp className="size-3.5" />
               </button>
@@ -272,6 +359,10 @@ function Explorer() {
             </div>
           </div>
         </div>
+        {/* on a phone the card goes under the scene, where it doesn't cover the zoom and pan buttons */}
+        <div className="mt-2 sm:hidden">
+          <ViewCard name="view-card-below" row show={show} setShow={setShow} labels={labels} setLabels={setLabels} />
+        </div>
         <p className="mt-2 flex items-center justify-end gap-1.5 font-mono text-xs text-muted-foreground">
           <Hand className="size-3.5" />
           drag to turn, right-drag to slide, click a matrix to pick it
@@ -284,7 +375,7 @@ function Explorer() {
             {step === null ? (
               <Overview />
             ) : (
-              <Panel step={step} focus={focus} trail={trail} setFocus={setFocus} follow={follow} />
+              <Panel heads={heads} step={step} focus={focus} trail={trail} setFocus={setFocus} follow={follow} />
             )}
           </Locator>
         </div>
@@ -293,9 +384,12 @@ function Explorer() {
   )
 }
 
+type HeadPicker = { selected: number | null; select: (h: number | null) => void }
+
 // on desktop, a sidebar over the scene's left side: the picked matrix's details, then the step on show, as the panel
 // under the scene has them on a phone
 function Sidebar({
+  heads,
   open,
   close,
   onWidth,
@@ -305,6 +399,7 @@ function Sidebar({
   setFocus,
   follow,
 }: {
+  heads: HeadPicker
   open: boolean
   close: () => void
   onWidth: (px: number) => void
@@ -314,7 +409,7 @@ function Sidebar({
   setFocus: (id: string | null) => void
   follow: (from: number, to: number, mat: string) => void
 }) {
-  const link = step === null || !focus ? undefined : linksOf(step).find((l) => l.mat.id === focus)
+  const link = step === null || !focus ? undefined : linksOf(step, heads.selected).find((l) => l.mat.id === focus)
   // its width, 0 while hidden on a phone, for the scene to centre in what's left
   const box = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -344,12 +439,12 @@ function Sidebar({
       </button>
       <Locator name="sidebar">
         {link && step !== null && (
-          <MatrixDetails link={link} step={step} close={() => setFocus(null)} follow={follow} />
+          <MatrixDetails link={link} head={heads.selected} step={step} close={() => setFocus(null)} follow={follow} />
         )}
         {step === null ? (
           <Overview />
         ) : (
-          <Panel step={step} focus={focus} trail={trail} setFocus={setFocus} follow={follow} />
+          <Panel heads={heads} step={step} focus={focus} trail={trail} setFocus={setFocus} follow={follow} />
         )}
       </Locator>
     </aside>
@@ -359,11 +454,13 @@ function Sidebar({
 // the picked matrix: its name, shape, kind, parameters, step and where it comes from or goes, each its own Locator
 function MatrixDetails({
   link,
+  head,
   step,
   close,
   follow,
 }: {
   link: Link
+  head: number | null
   step: number
   close: () => void
   follow: (from: number, to: number, mat: string) => void
@@ -407,13 +504,14 @@ function MatrixDetails({
             "shape",
             "shape",
             <span className="font-mono">
-              {fmt(link.mat.rows.count)} × {fmt(link.mat.cols.count)}
+              {shape(link.mat, head)}
             </span>,
           )}
           {fact("kind", "kind", <span className="font-mono">{ROLE[link.role]}</span>)}
           {link.params !== undefined &&
             fact("parameters", "parameters", <span className="font-mono">{fmt(link.params)}</span>)}
           {fact("step", "step", `${step + 1}. ${STATIONS[step].title}`)}
+          {link.mat.heads && head && fact("head", "head", head)}
         </div>
         {link.from !== undefined && (
           <Locator name="made-in">
@@ -488,7 +586,7 @@ function Overview() {
       </Locator>
       <Locator name="overview-text">
         <p className="text-muted-foreground">
-          Follow {STATIONS.length} steps from the raw sentence to the normalized embeddings. Click
+          Follow {STATIONS.length} steps from the raw sentence through the first encoder layer to the pooled vector. Click
           a step's number to fly to it.
         </p>
       </Locator>
@@ -499,12 +597,14 @@ function Overview() {
 // the step on show: what it does, its formula with every matrix's shape, the traced cell, and its matrices, each linked
 // to the step it comes from or goes on to
 function Panel({
+  heads,
   step,
   focus,
   trail,
   setFocus,
   follow,
 }: {
+  heads: HeadPicker
   step: number
   focus: string | null
   trail: Trail | null
@@ -512,7 +612,7 @@ function Panel({
   follow: (from: number, to: number, mat: string) => void
 }) {
   const s = STATIONS[step]
-  const links = linksOf(step)
+  const links = linksOf(step, heads.selected)
   const followed = trail && links.find((l) => l.mat.id === trail.mat)
   const jump =
     "ml-[4.5rem] block rounded text-left font-mono text-[11px] text-muted-foreground underline decoration-dotted underline-offset-2 hover:text-foreground"
@@ -528,13 +628,37 @@ function Panel({
           <p className="mt-1 text-pretty text-muted-foreground">{s.text}</p>
         </Locator>
       </div>
+      {s.heads && (
+        <Locator name="heads">
+          <div role="group" aria-label="Attention head" className="flex flex-wrap items-center gap-1 text-xs">
+            <span className="mr-1 text-muted-foreground">Head</span>
+            {Array.from({ length: s.heads + 1 }, (_, i) => {
+              const selected = heads.selected === (i || null)
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => heads.select(i || null)}
+                  className={cn(
+                    "h-6 min-w-5 rounded px-0.5 font-mono text-[11px]",
+                    selected ? "bg-foreground text-background" : "hover:bg-muted",
+                  )}
+                >
+                  {i || "all"}
+                </button>
+              )
+            })}
+          </div>
+        </Locator>
+      )}
       {trail && followed && (
         <Locator name="followed">
           <p className="flex flex-wrap items-baseline gap-x-1.5 rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
             <span className="size-2 shrink-0 self-center rounded-full" style={{ background: followed.color }} />
             <Tex className="text-foreground">{followed.mat.sym}</Tex>
             <span className="font-mono text-[11px] text-foreground">
-              {fmt(followed.mat.rows.count)} × {fmt(followed.mat.cols.count)}
+              {shape(followed.mat, heads.selected)}
             </span>
             <span>
               {trail.from < trail.to ? "made" : "used"} in {trail.from + 1}. {STATIONS[trail.from].title}
@@ -563,7 +687,9 @@ function Panel({
                 <Locator key={g.role} name={g.title.toLowerCase()}>
                   <div>
                     <Locator name="title">
-                      <p className="mb-1 text-xs font-medium text-muted-foreground">{g.title}</p>
+                      <p className="mb-1 text-xs font-medium text-muted-foreground">
+                        {g.title}{s.heads && role !== "input" && (heads.selected ? ` · head ${heads.selected}` : ` · all ${s.heads} heads`)}
+                      </p>
                     </Locator>
                 <ul className="divide-y rounded-md border text-xs">
                   {group.map((l) => {
@@ -588,7 +714,7 @@ function Panel({
                           </button>
                           <p className="pl-[4.5rem] font-mono text-[11px] text-muted-foreground">
                             <span className="text-foreground">
-                              {fmt(l.mat.rows.count)} × {fmt(l.mat.cols.count)}
+                              {shape(l.mat, heads.selected)}
                             </span>{" "}
                             {ROLE[l.role]}
                             {l.params !== undefined && `, ${fmt(l.params)} parameters`}
@@ -625,6 +751,7 @@ function Panel({
       )}
       {/* the formula, and the same with each matrix's shape, last */}
       <div className="space-y-1 rounded-md bg-muted/50 px-3 py-2 [&_.katex-display]:my-1">
+        {s.heads && <p className="text-xs text-muted-foreground">For one head</p>}
         <Locator name="formula">
           <Tex display>{s.formula}</Tex>
         </Locator>

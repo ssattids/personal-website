@@ -22,8 +22,20 @@ export function LocatorScope({ path, children }: { path: string; children: React
 // around it, "activation-functions › layer-matrix", and a figure that plays in steps adds the step on show:
 // "activation-functions › layer-matrix step 3/5". Otherwise a Locator only shows what it wraps, and so its className,
 // for the wrapper in dev mode, goes unused. The copy also leads with the page's path,
-// "url: /notes/activation-functions/ › activation-functions › layer-matrix", which the tooltip leaves out
-export function Locator({ name, className, children }: { name: string; className?: string; children: ReactNode }) {
+// "url: /notes/activation-functions/ › activation-functions › layer-matrix", which the tooltip leaves out. `open` shows
+// the id without the pointer on it, for a Locator standing for something that isn't in the page, like a matrix drawn in
+// a 3D scene, which shows it while the pointer is on the matrix
+export function Locator({
+  name,
+  className,
+  open,
+  children,
+}: {
+  name: string
+  className?: string
+  open?: boolean
+  children: ReactNode
+}) {
   const outer = use(Outer)
   const box = useRef<HTMLDivElement>(null)
   const [step, setStep] = useState<string>()
@@ -61,7 +73,10 @@ export function Locator({ name, className, children }: { name: string; className
         <button
           type="button"
           onClick={copy}
-          className="invisible absolute top-0 right-2 z-20 flex -translate-y-1/2 items-center gap-1.5 rounded-md border bg-popover px-2 py-1 font-mono text-[11px] whitespace-nowrap text-popover-foreground shadow-md hover:bg-muted [.locator:hover:not(:has(.locator:hover))>&]:visible"
+          className={cn(
+            "invisible absolute top-0 right-2 z-20 flex -translate-y-1/2 items-center gap-1.5 rounded-md border bg-popover px-2 py-1 font-mono text-[11px] whitespace-nowrap text-popover-foreground shadow-md hover:bg-muted [.locator:hover:not(:has(.locator:hover))>&]:visible",
+            open && "visible",
+          )}
         >
           {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
           {id}

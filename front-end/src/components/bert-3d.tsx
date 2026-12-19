@@ -2,19 +2,25 @@ import {
   createContext,
   useContext,
   useEffect,
+  useImperativeHandle,
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   type ComponentProps,
+  type Ref,
   type RefObject,
 } from "react"
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber"
 import { Html, Line, OrbitControls } from "@react-three/drei"
 import {
+  BoxGeometry,
   BufferAttribute,
   BufferGeometry,
   DataTexture,
   DoubleSide,
+  EdgesGeometry,
+  FrontSide,
   LinearMipmapLinearFilter,
   NearestFilter,
   PerspectiveCamera,
@@ -31,13 +37,13 @@ import { Tex } from "@/components/tex"
 import { useTheme } from "@/components/theme-provider"
 import { cn } from "@/lib/utils"
 import {
-  EMBED,
   TEXT_LINKS,
   SCENE_MAX,
   SCENE_MIN,
   STATIONS,
   WEIGHT,
   plateCenter,
+  shape,
   type Plate,
   type Side,
   type V3,
@@ -55,7 +61,10 @@ const VIEW_DIR = new Vector3(
   Math.sin(ELEVATION),
   Math.cos(ELEVATION) * Math.cos(AZIMUTH),
 )
-const DISC_TEXELS = 8 // texels per row of a discrete axis; the last is left empty, the gap between tokens
+// Look across the head axis as well as the broad face of the projection weights.
+const STACK_DIR = new Vector3(0.65, 0.3, 1).normalize()
+// a product box, from the front left and above: its left wall's outside, its ceiling's top and its front face all show
+const BOX_DIR = new Vector3(-0.65, 0.45, 1).normalize()
 // how strongly a matrix is drawn: in the step on show, in the step on show but not the matrix picked, in the overview
 const LIT = 1
 const SIDELINED = 0.4
@@ -67,11 +76,17 @@ const strengthOf = (active: number, i: number, picked: boolean) =>
 
 // how strongly the lines and labels of a step not on show are drawn
 const FAINT = 0.35
+const PLANE_THICKNESS = 0.35 // the scale plane's thickness
+const PLANE_LABEL_ROOM = 16 // world units kept clear left of a step with a scale plane, for its label
 
 // how many steps above and below the one on show the camera keeps in view
 const NEIGHBOURS = 1
 
-export type Show = "all" | "weights"
+// which matrices are on show, each kind on its own: the learned weights, and the activations, the data made on the way
+// through
+export type Show = { weights: boolean; activations: boolean }
+// which text the scene writes, each on its own: the names, with the signs and notes, and the sizes
+export type Labels = { names: boolean; sizes: boolean }
 
 export type Zoom = { n: number; factor: number }
 // a pan button's press: n counts presses, so the same direction twice still moves; dx and dy are -1, 0 or 1, on screen
@@ -91,23 +106,27 @@ type Controls = {
 // matrix picked in it. Clicking a matrix calls onSelect with its step and its id.
 export default function Bert3D({
   active,
+  head,
   focus,
   trail,
   zoom,
   pan,
   inset = 0,
-  show = "all",
+  show = { weights: true, activations: true },
+  labels = { names: true, sizes: true },
   onSelect,
 }: {
   active: number | null
+  head: number | null
   focus: string | null
   trail: Trail | null
   zoom: Zoom
   pan: Pan
   // how many pixels of the canvas's left side something covers, like the sidebar: the scene centres in the rest
   inset?: number
-  // everything, or only the learned weight matrices and their labels
+  // the kinds of matrix on show, and their labels
   show?: Show
+  labels?: Labels
   onSelect: (step: number | null, mat?: string) => void
 }) {
   const overlay = useRef<HTMLDivElement>(null)
@@ -119,7 +138,7 @@ export default function Bert3D({
     <div className="relative isolate size-full">
       <Canvas frameloop="demand" camera={{ fov: FOV, near: 0.1, far: 4000 }} dpr={[1, 2]} className="touch-none">
         <Overlay value={overlay}>
-          <Scene active={active} focus={focus} trail={trail} show={show} onSelect={onSelect} />
+          <Scene active={active} head={head} focus={focus} trail={trail} show={show} labels={labels} onSelect={onSelect} />
         </Overlay>
         <Rig
           active={active}
@@ -275,8 +294,11 @@ function Rig({
 
   useEffect(() => {
     let [min, max] = active === null ? [SCENE_MIN, SCENE_MAX] : [STATIONS[active].min, STATIONS[active].max]
-    // the steps either side of the one on show stay in view, so the reader sees where it comes from and leads
-    if (active !== null) {
+    // Multi-head projections already include the shared input in their bounds.
+    // Fit those tightly so the depth of the weight blocks stays visible.
+    // a step drawn as a box, or as the heads' stacks, is seen from the front right and above, fitted on its own
+    const solid = active !== null && (!!STATIONS[active].heads || STATIONS[active].view === "product")
+    if (active !== null && !solid) {
       for (const s of STATIONS.slice(Math.max(0, active - NEIGHBOURS), active + NEIGHBOURS + 1)) {
         min = min.map((v, a) => Math.min(v, s.min[a])) as V3
         max = max.map((v, a) => Math.max(v, s.max[a])) as V3
@@ -290,11 +312,13 @@ function Rig({
       }
     }
     // room either side for the labels beside the matrices
-    const pad = active === null ? 0 : 3 + 0.08 * (max[0] - min[0])
-    const lo: V3 = [min[0] - pad, min[1] - 1, min[2]]
+    const pad = active === null ? 0 : solid ? 1.4 + 0.08 * (max[0] - min[0]) : 3 + 0.08 * (max[0] - min[0])
+    // and room on the left for a scale plane's label, written off its front-left corner
+    const room = active !== null && STATIONS[active].planes.length ? PLANE_LABEL_ROOM : 0
+    const lo: V3 = [min[0] - pad - room, min[1] - 1, min[2]]
     const hi: V3 = [max[0] + pad, max[1] + 1, max[2]]
     const centre = new Vector3(...lo).add(new Vector3(...hi)).multiplyScalar(0.5)
-    const dir = VIEW_DIR
+    const dir = active === null ? VIEW_DIR : STATIONS[active].heads ? STACK_DIR : solid ? BOX_DIR : VIEW_DIR
     // fitted to the part of the canvas left uncovered
     const dist = fitDistance(lo, hi, centre, dir, Math.max(size.width - inset, 1) / size.height)
     onFit(dist)
@@ -370,15 +394,19 @@ const corners = (p: Plate): V3[] => [
 
 function Scene({
   active,
+  head,
   focus,
   trail,
   show,
+  labels,
   onSelect,
 }: {
   active: number | null
+  head: number | null
   focus: string | null
   trail: Trail | null
   show: Show
+  labels: Labels
   onSelect: (step: number | null, mat?: string) => void
 }) {
   const { theme } = useTheme()
@@ -392,17 +420,25 @@ function Scene({
   const col = (c: string) => palette.get(c)!
   const ink = col("var(--foreground)")
   const muted = col("var(--muted-foreground)")
-  useLayoutEffect(() => invalidate(), [active, focus, trail, theme, invalidate])
+  useLayoutEffect(() => invalidate(), [active, head, focus, trail, theme, show, labels, invalidate])
+  const { names, sizes } = labels
+  // The lines and the scale plane join the two kinds of matrix, so they go when either kind does. The plane is part
+  // of the drawing, not a label, so it stays with every label gone; the lines go then, which leaves the matrices
+  // alone. The signs and notes sit on the lines, so they go with them, and with the names.
+  const both = show.weights && show.activations
+  const lines = both && (names || sizes)
+  const signs = lines && names
   // the followed matrix's plates in the step it came from, lit and labelled as if that step were on show
   const destination = trail && active === trail.to ? trailPlates(trail, trail.to) : []
   const left = trail && destination.length ? trailPlates(trail, trail.from) : []
   const shared = active === null ? undefined : STATIONS[active].sharedInputs
-
   const strengthOfPlate = (i: number, p: Plate) => {
     if (active === null) return OVERVIEW
     if (left.includes(p) || (shared?.includes(p.mat) && (!focus || focus === p.mat.id))) return LIT
     return strengthOf(active, i, !focus || p.mat.id === focus)
   }
+  // the matrix under the pointer, handed to its Locator without drawing the scene again
+  const hover = useRef<ShowLocator>(null)
   const pick = (i: number, id?: string) => (e: ThreeEvent<MouseEvent>) => {
     // a drag that turns the camera ends in a click too; only a still click picks
     if (e.delta > 4) return
@@ -416,17 +452,18 @@ function Scene({
         const on = active === i
         // in the overview no step is faint
         const faint = active !== null && !on
-        const weights = show === "weights"
-        const plates = weights ? s.plates.filter((p) => p.role === "weight") : s.plates
+        const plates = s.plates.filter((p) => (p.role === "weight" ? show.weights : show.activations))
         return (
           <group key={s.id}>
             {plates.map((p, k) => (
               <PlateMesh
                 key={k}
                 plate={p}
-                color={col(shared?.includes(p.mat) ? EMBED : p.color)}
+                head={on ? head : null}
+                color={col(p.color)}
                 strength={strengthOfPlate(i, p)}
                 onClick={pick(i, p.mat.id)}
+                onHover={(over) => hover.current?.(over ? { step: s.id, plate: p } : null)}
               />
             ))}
 
@@ -441,19 +478,59 @@ function Scene({
                     depthWrite={false}
                   />
                 </mesh>
-                <Label
-                  at={[(b.min[0] + b.max[0]) / 2, b.max[1] + 0.3, 0]}
-                  side="above"
-                  locate={`${s.id} › layer-${b.label}`}
-                  faint={faint}
-                >
-                  <span className="text-muted-foreground">{b.label}</span>
-                </Label>
+                {names && (
+                  <Label
+                    at={[(b.min[0] + b.max[0]) / 2, b.max[1] + 0.3, (b.min[2] + b.max[2]) / 2]}
+                    side="above"
+                    locate={`${s.id} › layer-${b.label}`}
+                    faint={faint}
+                  >
+                    <span className="text-muted-foreground">{b.label}</span>
+                  </Label>
+                )}
               </group>
             ))}
 
+            {/* where the drawing changes scale: a see-through grey slab, thin enough to read as a plane from above and
+                thick enough to read as a band seen side on, its outline, and the two scales written off its front-left corner, clear of the long token table */}
+            {both &&
+              s.planes.map((g, k) => {
+                const [x0, y, z0] = g.min
+                const [x1, , z1] = g.max
+                return (
+                  <group key={k}>
+                    <mesh position={[(x0 + x1) / 2, y, (z0 + z1) / 2]} raycast={() => null}>
+                      <boxGeometry args={[x1 - x0, PLANE_THICKNESS, z1 - z0]} />
+                      <meshBasicMaterial
+                        color={muted}
+                        transparent
+                        opacity={0.3 * (faint ? FAINT : 1)}
+                        side={DoubleSide}
+                        depthWrite={false}
+                      />
+                    </mesh>
+                    <Line
+                      points={[[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], [x0, y, z0]]}
+                      color={muted}
+                      transparent
+                      opacity={faint ? FAINT : 0.7}
+                      lineWidth={1}
+                    />
+                    {names && (
+                      <Label at={[x0 - 0.6, y, z1]} side="left" locate={`${s.id} › scale-plane`} faint={faint}>
+                        {g.lines.map((l) => (
+                          <span key={l} className="block text-right text-muted-foreground">
+                            {l}
+                          </span>
+                        ))}
+                      </Label>
+                    )}
+                  </group>
+                )
+              })}
+
             {/* every step's lines and labels, always: the step on show's at full strength, the others faint */}
-            {!weights &&
+            {lines &&
               s.traces.map((t, k) => (
                 <Line
                   key={k}
@@ -464,10 +541,15 @@ function Scene({
                   opacity={faint ? FAINT : 1}
                 />
               ))}
-            {plates.map((p, k) => (
-              <PlateLabels key={k} plate={p} step={s.id} faint={faint && !shared?.includes(p.mat)} />
+            {(!s.heads || on) && plates.map((p, k) => (
+              <PlateLabels key={k} plate={p} step={s.id} head={head} names={names} sizes={sizes} faint={faint && !shared?.includes(p.mat)} />
             ))}
-            {!weights &&
+            {names && s.heads && !on && (
+              <Label at={[0, s.min[1], s.min[2]]} locate={s.id} faint={faint}>
+                Q, K, V · {s.heads} heads
+              </Label>
+            )}
+            {signs &&
               s.signs.map((g, k) => (
                 <Label
                   key={k}
@@ -478,7 +560,7 @@ function Scene({
                   faint={faint}
                 >
                   {g.text === "⊕" ? (
-                    <span className="grid size-6 place-items-center rounded-full border-2 border-current bg-card text-lg leading-none">+</span>
+                    <span className="grid size-3 place-items-center rounded-full border border-current bg-card text-[10px] leading-none">+</span>
                   ) : (
                     <span className={g.big ? "text-foreground" : "text-muted-foreground"}>{g.text}</span>
                   )}
@@ -487,13 +569,14 @@ function Scene({
           </group>
         )
       })}
-      {show === "all" && <TextLinks ink={muted} active={active} />}
+      {lines && <TextLinks ink={muted} active={active} />}
+      <MatrixLocator ref={hover} />
 
       {/* the followed matrix where it was, labelled, and a dashed line in its colour from there to where it is now */}
       {left.map((p, k) => (
-        <PlateLabels key={k} plate={p} step={STATIONS[trail!.from].id} />
+        <PlateLabels key={k} plate={p} step={STATIONS[trail!.from].id} names={names} sizes={sizes} />
       ))}
-      {trail && left.length > 0 && (
+      {lines && trail && left.length > 0 && (
         <Line
           points={[plateCenter(left[0]), plateCenter(destination[0])]}
           color={col(left[0].color)}
@@ -504,6 +587,58 @@ function Scene({
         />
       )}
     </>
+  )
+}
+
+// Every matrix in the scene, data or weights, has a Locator of its own, `step › matrix`. A matrix is drawn on the
+// canvas, not in the page, so its Locator can't be hovered itself: the one the pointer is on shows its id just over the
+// middle of its top edge, clear of the matrix, so it doesn't come up under the pointer and take it off the matrix. The
+// id stays a moment after the pointer leaves the matrix, long enough to reach it and click it, and for as long as the
+// pointer is on it. It sits over the labels.
+type Hovered = { step: string; plate: Plate }
+const topEdgeMiddle = (p: Plate) => add(p.origin, p.colVec.map((v) => v / 2) as V3)
+// shows the Locator of the matrix the pointer came onto, or, given null, hides it a moment later
+type ShowLocator = (h: Hovered | null) => void
+const LOCATOR_STAYS_MS = 500
+function MatrixLocator({ ref }: { ref: Ref<ShowLocator> }) {
+  const overlay = useContext(Overlay)
+  const { invalidate } = useThree()
+  const [hovered, setHovered] = useState<Hovered | null>(null)
+  const leaving = useRef<number>(undefined)
+  const show: ShowLocator = (h) => {
+    clearTimeout(leaving.current)
+    if (h) setHovered(h)
+    else leaving.current = window.setTimeout(() => setHovered(null), LOCATOR_STAYS_MS)
+  }
+  useImperativeHandle(ref, () => show)
+  useEffect(() => () => clearTimeout(leaving.current), [])
+  // the pinned id is placed on the next frame
+  useEffect(() => invalidate(), [hovered, invalidate])
+  if (!hovered) return null
+  return (
+    <LocatorPath>
+      {(path) => (
+        <Html
+          portal={overlay as RefObject<HTMLElement>}
+          position={topEdgeMiddle(hovered.plate)}
+          zIndexRange={[50, 40]}
+          style={{ pointerEvents: "none" }}
+        >
+          {/* the Locator's id sits on its box's top edge: a box this tall, standing on the point, holds it clear */}
+          <div
+            className="pointer-events-auto -translate-y-full"
+            onPointerEnter={() => clearTimeout(leaving.current)}
+            onPointerLeave={() => show(null)}
+          >
+            <LocatorScope path={path}>
+              <Locator name={`${hovered.step} › ${hovered.plate.mat.id}`} open>
+                <span className="block h-5 w-0" />
+              </Locator>
+            </LocatorScope>
+          </div>
+        </Html>
+      )}
+    </LocatorPath>
   )
 }
 
@@ -525,21 +660,44 @@ function TextLinks({ ink, active }: { ink: Color; active: number | null }) {
   ))
 }
 
-// a matrix's name, and the length of each edge written beside it, located as `step › matrix` and `step › matrix-size-k`
-function PlateLabels({ plate, step, faint }: { plate: Plate; step: string; faint?: boolean }) {
+// with `names`, a matrix's name, and with `sizes`, the length of each edge written beside it, located as
+// `step › matrix-name` and `step › matrix-size-k`; the matrix itself is `step › matrix`, by MatrixLocator. A stack of
+// heads' weights has its shape written under its name instead, or on its own without the name.
+function PlateLabels({
+  plate,
+  step,
+  head,
+  names = true,
+  sizes = true,
+  faint,
+}: {
+  plate: Plate
+  step: string
+  head?: number | null
+  names?: boolean
+  sizes?: boolean
+  faint?: boolean
+}) {
   const name = `${step} › ${plate.mat.id}`
+  const stackShape = sizes && plate.depth && plate.role === "weight" && plate.mat.rows.count > 1
   return (
     <>
-      {plate.label && (
-        <Label at={plate.label.at} side={plate.label.side} locate={name} faint={faint}>
-          <Tex className="text-foreground">{plate.label.sym}</Tex>
+      {plate.label && (names || stackShape) && (
+        <Label at={plate.label.at} side={plate.label.side} locate={`${name}-name`} faint={faint}>
+          {names && <Tex className="text-foreground">{plate.label.sym}</Tex>}
+          {stackShape && (
+            <span className="hidden text-[10px] text-muted-foreground lg:block">
+              {shape(plate.mat, head)}
+            </span>
+          )}
         </Label>
       )}
-      {plate.dims?.map((d, k) => (
-        <Label key={k} at={d.at} side={d.side ?? "centre"} locate={`${name}-size-${k + 1}`} faint={faint}>
-          <span className="text-muted-foreground">{d.text}</span>
-        </Label>
-      ))}
+      {sizes &&
+        plate.dims?.map((d, k) => (
+          <Label key={k} at={d.at} side={d.side ?? "centre"} locate={`${name}-size-${k + 1}`} faint={faint}>
+            <span className="text-muted-foreground">{d.text}</span>
+          </Label>
+        ))}
     </>
   )
 }
@@ -610,65 +768,147 @@ const FRAGMENT = /* glsl */ `
   }
 `
 
+// The texture packs the head slices side by side. On the thin faces, depth
+// picks the slice. Selecting a head shows just that slice on the broad face.
+const STACK_VERTEX = /* glsl */ `
+  varying vec3 cell;
+  varying float light;
+  void main() {
+    cell = vec3(position.x, -position.y, -position.z) + 0.5;
+    light = 0.25 + 0.65 * abs(normal.z) + 0.75 * abs(normal.y);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`
+const STACK_FRAGMENT = /* glsl */ `
+  uniform sampler2D map;
+  uniform vec3 color;
+  uniform float strength;
+  uniform float heads;
+  uniform float selected;
+  varying vec3 cell;
+  varying float light;
+  void main() {
+    float h = selected > 0.0 ? selected - 1.0 : min(floor(cell.z * heads), heads - 1.0);
+    float halfCell = 0.5 * heads / float(textureSize(map, 0).x);
+    float x = clamp(cell.x, halfCell, 1.0 - halfCell);
+    float t = texture2D(map, vec2((h + x) / heads, cell.y)).r;
+    gl_FragColor = vec4(color * light * (0.5 + 0.65 * t), strength);
+    #include <colorspace_fragment>
+  }
+`
+
+// A stack of heads is one unit box, scaled. Where one head's slice meets the next, a black line runs round the box's
+// four long faces, so the heads read apart without being pulled apart. Drawn a hair outside the box, clear of its faces.
+const DIVIDER_OUT = 0.502
+function headDividers(heads: number) {
+  const e = DIVIDER_OUT
+  const points: number[] = []
+  for (let k = 1; k < heads; k++) {
+    const z = 0.5 - k / heads
+    const corners = [
+      [-e, -e],
+      [e, -e],
+      [e, e],
+      [-e, e],
+    ]
+    corners.forEach(([x, y], i) => {
+      const [x2, y2] = corners[(i + 1) % 4]
+      points.push(x, y, z, x2, y2, z)
+    })
+  }
+  const geometry = new BufferGeometry()
+  geometry.setAttribute("position", new BufferAttribute(new Float32Array(points), 3))
+  return geometry
+}
+
+function plateGeometry(plate: Plate) {
+  if (plate.depth) {
+    const geometry = new BoxGeometry()
+    return {
+      geometry,
+      outline: new EdgesGeometry(geometry),
+      dividers: plate.mat.heads && plate.mat.heads > 1 ? headDividers(plate.mat.heads) : undefined,
+    }
+  }
+  const p00 = plate.origin
+  const p01 = add(p00, plate.colVec)
+  const p10 = add(p00, plate.rowVec)
+  const p11 = add(p01, plate.rowVec)
+  const geometry = new BufferGeometry()
+  geometry.setAttribute("position", new BufferAttribute(new Float32Array([...p00, ...p01, ...p10, ...p11]), 3))
+  // texture row 0 is the matrix's first row, at the plate's origin
+  geometry.setAttribute("uv", new BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), 2))
+  geometry.setIndex([0, 2, 1, 1, 2, 3])
+  // the outline's four edges, less any edge the plate shares with the next piece of the same matrix
+  const edges = [
+    plate.seams?.first ? [] : [...p00, ...p01],
+    [...p01, ...p11],
+    plate.seams?.last ? [] : [...p11, ...p10],
+    [...p10, ...p00],
+  ].flat()
+  const outline = new BufferGeometry()
+  outline.setAttribute("position", new BufferAttribute(new Float32Array(edges), 3))
+  return { geometry, outline }
+}
+
 function PlateMesh({
   plate,
+  head,
   color,
   strength,
   onClick,
+  onHover,
 }: {
   plate: Plate
+  head: number | null
   color: Color
   strength: number
   onClick: (e: ThreeEvent<MouseEvent>) => void
+  // the pointer coming onto the matrix, or leaving it
+  onHover: (on: boolean) => void
 }) {
   const { invalidate } = useThree()
-  const { geometry, outline, material } = useMemo(() => {
-    const p00 = plate.origin
-    const p01 = add(p00, plate.colVec)
-    const p10 = add(p00, plate.rowVec)
-    const p11 = add(p01, plate.rowVec)
-    const geometry = new BufferGeometry()
-    geometry.setAttribute("position", new BufferAttribute(new Float32Array([...p00, ...p01, ...p10, ...p11]), 3))
-    // texture row 0 is the matrix's first row, at the plate's origin
-    geometry.setAttribute("uv", new BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), 2))
-    geometry.setIndex([0, 2, 1, 1, 2, 3])
-    // the outline's four edges, less any edge the plate shares with the next piece of the same matrix
-    const edges = [
-      plate.seams?.first ? [] : [...p00, ...p01],
-      [...p01, ...p11],
-      plate.seams?.last ? [] : [...p11, ...p10],
-      [...p10, ...p00],
-    ].flat()
-    const outline = new BufferGeometry()
-    outline.setAttribute("position", new BufferAttribute(new Float32Array(edges), 3))
+  const { geometry, outline, dividers, material } = useMemo(() => {
+    const { geometry, outline, dividers } = plateGeometry(plate)
     const material = new ShaderMaterial({
-      vertexShader: VERTEX,
-      fragmentShader: FRAGMENT,
-      uniforms: { map: { value: cells(plate) }, color: { value: color.clone() }, strength: { value: strength } },
+      vertexShader: plate.depth ? STACK_VERTEX : VERTEX,
+      fragmentShader: plate.depth ? STACK_FRAGMENT : FRAGMENT,
+      uniforms: {
+        map: { value: cells(plate) },
+        color: { value: color.clone() },
+        strength: { value: strength },
+        heads: { value: plate.mat.heads ?? 1 },
+        selected: { value: 0 },
+      },
       transparent: true,
-      depthWrite: false,
-      side: DoubleSide,
+      depthWrite: !!plate.depth,
+      side: plate.depth ? FrontSide : DoubleSide,
     })
-    return { geometry, outline, material }
+    return { geometry, outline, dividers, material }
     // the plate never changes; colour and strength are set below
   }, [plate])
   useEffect(
     () => () => {
       geometry.dispose()
       outline.dispose()
+      dividers?.dispose()
       material.uniforms.map.value.dispose()
       material.dispose()
     },
-    [geometry, outline, material],
+    [geometry, outline, dividers, material],
   )
   useEffect(() => {
     material.uniforms.color.value.copy(color)
     material.uniforms.strength.value = strength
+    material.uniforms.selected.value = head ?? 0
     invalidate()
-  }, [material, color, strength, invalidate])
+  }, [material, color, strength, head, invalidate])
 
   return (
-    <group>
+    <group
+      position={plate.depth ? plateCenter(plate) : undefined}
+      scale={plate.depth ? [plate.colVec[0], -plate.rowVec[1], plate.depth / (head ? plate.mat.heads! : 1)] : undefined}
+    >
       <mesh
         geometry={geometry}
         material={material}
@@ -676,34 +916,36 @@ function PlateMesh({
         onPointerOver={(e) => {
           e.stopPropagation()
           document.body.style.cursor = "pointer"
+          onHover(true)
         }}
-        onPointerOut={() => (document.body.style.cursor = "")}
+        onPointerOut={() => {
+          document.body.style.cursor = ""
+          onHover(false)
+        }}
       />
       <lineSegments geometry={outline}>
-        <lineBasicMaterial color={color} transparent opacity={Math.min(1, strength * 0.9)} />
+        <lineBasicMaterial color={color} transparent opacity={strength * (plate.depth && plate.mat.rows.count > 1 ? 0.25 : 0.9)} />
       </lineSegments>
+      {/* the lines between heads, while all of them show; one picked head is a single slice */}
+      {dividers && !head && (
+        <lineSegments geometry={dividers}>
+          <lineBasicMaterial color="black" transparent opacity={strength} />
+        </lineSegments>
+      )}
     </group>
   )
 }
 
 const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 
-// a plate's cells as a one-channel texture, one texel per number, DISC_TEXELS per token row with a gap after each
+// a plate's cells as a one-channel texture, one texel per number
 function cells({ mat, r, c }: Plate) {
-  const axis = (discrete: boolean | undefined, [lo, hi]: [number, number]) => {
-    const n = discrete ? (hi - lo) * DISC_TEXELS : hi - lo
-    // the number each texel shows, or -1 for a gap
-    return Array.from({ length: n }, (_, t) =>
-      discrete ? (t % DISC_TEXELS === DISC_TEXELS - 1 ? -1 : lo + Math.floor(t / DISC_TEXELS)) : lo + t,
-    )
-  }
-  const ys = axis(mat.rows.discrete, r)
-  const xs = axis(mat.cols.discrete, c)
+  const axis = ([lo, hi]: [number, number]) => Array.from({ length: hi - lo }, (_, t) => lo + t)
+  const ys = axis(r)
+  const xs = axis(mat.heads ? [0, mat.heads * mat.cols.count] : c)
   const data = new Uint8Array(xs.length * ys.length)
   ys.forEach((ri, y) => {
-    if (ri < 0) return
     xs.forEach((ci, x) => {
-      if (ci < 0) return
       data[y * xs.length + x] = 1 + Math.round(254 * Math.min(1, Math.max(0, mat.value(ri, ci))))
     })
   })
