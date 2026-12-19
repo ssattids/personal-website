@@ -33,7 +33,7 @@ export function SiteHeader({ onOpenPalette }: { onOpenPalette: () => void }) {
         className="fixed inset-x-0 top-0 z-50 h-0.5 origin-left bg-linear-to-r from-signal-1 to-signal-2"
         style={{ scaleX: progress }}
       />
-      <header className="dark fixed inset-x-0 top-4 z-40 flex justify-center px-4 text-foreground">
+      <header className="dark fixed inset-x-0 top-4 z-40 flex justify-center px-2 text-foreground sm:px-4">
         <Locator name="site-header">
           <nav
             className={cn(
@@ -52,13 +52,13 @@ export function SiteHeader({ onOpenPalette }: { onOpenPalette: () => void }) {
             >
               SS
             </a>
-            <ul className="hidden items-center md:flex">
+            <ul className="flex items-center">
               {PAGES.map((p) => (
                 <li key={p.path} className="relative">
                   <Link
                     to={p.path}
                     className={cn(
-                      "relative z-10 block rounded-full px-3 py-1.5 text-sm transition-colors",
+                      "relative z-10 block rounded-full px-2 py-1.5 text-sm transition-colors sm:px-3",
                       active === p.path ? "text-foreground" : "text-muted-foreground hover:text-foreground",
                     )}
                   >
