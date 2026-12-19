@@ -211,7 +211,7 @@ function Explorer() {
   const [inset, setInset] = useState(0)
   // which kinds of matrix are on show: the learned weights, the activations, or both
   const [show, setShow] = useState<Show>({ weights: true, activations: true })
-  // which labels are written: the names, the sizes, both or neither, which leaves the matrices alone
+  // which labels are written: the names, the sizes, both or neither
   const [labels, setLabels] = useState<Labels>({ names: true, sizes: true })
   const go = (i: number | null, mat?: string) => {
     setStep(i)
