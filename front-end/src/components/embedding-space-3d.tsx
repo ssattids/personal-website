@@ -203,7 +203,7 @@ function Scene({
 }
 
 // three.js only parses rgb/hsl/hex, so let the browser resolve the CSS colour by painting a pixel and reading it back
-function toThree(css: string) {
+export function toThree(css: string) {
   const probe = document.createElement("span")
   probe.style.color = css
   document.body.appendChild(probe)

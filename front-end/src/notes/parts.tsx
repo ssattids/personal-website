@@ -26,6 +26,11 @@ export function H3({ children }: { children: ReactNode }) {
   return <h3 className="mt-10 text-lg font-semibold tracking-tight sm:text-xl">{children}</h3>
 }
 
+// breaks out of the note's text column to the page's full width, for a figure that needs the room
+export function Wide({ children }: { children: ReactNode }) {
+  return <div className="ml-[calc(50%-50vw)] w-screen px-6 sm:px-10">{children}</div>
+}
+
 // spaced-out section with a "§ 01" counter above the title
 export function Section({ children }: { children: ReactNode }) {
   return (

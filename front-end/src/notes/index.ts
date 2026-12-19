@@ -3,6 +3,7 @@ import type { ComponentType } from "react"
 import { ActivationFunctionsNote } from "@/notes/activation-functions"
 import { AttentionNote } from "@/notes/attention"
 import { AttentionVariantsNote } from "@/notes/attention-variants"
+import { Bert3DNote } from "@/notes/bert-3d"
 import { BertParametersNote } from "@/notes/bert-parameters"
 import { ContrastiveLossNote } from "@/notes/contrastive-loss"
 import { CosineDistanceNote } from "@/notes/cosine-distance"
@@ -21,6 +22,7 @@ export const notes: Record<string, ComponentType> = {
   "activation-functions": ActivationFunctionsNote,
   "attention": AttentionNote,
   "attention-variants": AttentionVariantsNote,
+  "bert-3d": Bert3DNote,
   "bert-parameters": BertParametersNote,
   "contrastive-loss": ContrastiveLossNote,
   "cosine-distance": CosineDistanceNote,
