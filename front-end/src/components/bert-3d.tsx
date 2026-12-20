@@ -422,11 +422,10 @@ function Scene({
   const muted = col("var(--muted-foreground)")
   useLayoutEffect(() => invalidate(), [active, head, focus, trail, theme, show, labels, invalidate])
   const { names, sizes } = labels
-  // The lines and the scale plane join the two kinds of matrix, so they go when either kind does. The plane is part
-  // of the drawing, not a label, so it stays with every label gone; the lines go then, which leaves the matrices
-  // alone. The signs and notes sit on the lines, so they go with them, and with the names.
+  // The lines and the scale plane join the two kinds of matrix, so they show whenever both kinds do, labels or not:
+  // they're part of the drawing. The signs and notes sit on the lines, so they go with them, and with the names.
   const both = show.weights && show.activations
-  const lines = both && (names || sizes)
+  const lines = both
   const signs = lines && names
   // the followed matrix's plates in the step it came from, lit and labelled as if that step were on show
   const destination = trail && active === trail.to ? trailPlates(trail, trail.to) : []
