@@ -33,7 +33,7 @@ import { Locator } from "@/components/locator"
 import { Tex } from "@/components/tex"
 import { cn } from "@/lib/utils"
 import { linksOf, shape, STATIONS, type Link } from "@/notes/bert-3d-model"
-import { Bullets, Figure, H2, M, NoteLink, Section, Wide } from "@/notes/parts"
+import { Bullets, Figure, H2, NoteLink, Section, SubBullets, Wide } from "@/notes/parts"
 
 // three.js is heavy, so the scene loads only when the figure comes near the screen
 const Bert3D = lazy(() => import("@/components/bert-3d"))
@@ -65,31 +65,20 @@ export function Bert3DNote() {
           <Bullets
             items={[
               <>
-                The <NoteLink to="/notes/bert-parameters">parameter count</NoteLink> showed where BERT-base's 110
-                million numbers live. This note shows what BERT does with them: every matrix it multiplies, from token
-                ids to the pooled vector, drawn to scale.
+                This note visually shows the mechanics of exactly how the weights in BERT transform data from start to
+                finish.
               </>,
               <>
-                The input is the sentence “my dog is great”, padded to the longest input BERT reads,{" "}
-                <M>{"P = 512"}</M> tokens, so every token matrix has 512 rows.
+                It also draws the weights to scale, so we can see where the parameters come from.
+                <SubBullets
+                  items={[
+                    <>
+                      For a precise calculation of the parameter count, see the{" "}
+                      <NoteLink to="/notes/bert-parameters">BERT parameters</NoteLink> note.
+                    </>,
+                  ]}
+                />
               </>,
-            ]}
-          />
-        </Locator>
-      </Section>
-
-      <Section>
-        <Locator name="reading-a-box-title">
-          <H2>Reading a box</H2>
-        </Locator>
-        <Locator name="reading-a-box">
-          <Bullets
-            items={[
-              "Attention out and the feed-forward network stand facing you: the weights, their bias right under them and the output under that. The pooler multiplies two matrices drawn as a box: the left matrix on the left wall, the right matrix on the ceiling, their product just under the box.",
-              "The box's depth is the length the two matrices share, so a row's line and a column's line through the box meet on its front face, over the output cell they make. The bright lines trace one such cell.",
-              "Lengths are to scale, one unit for every 64 numbers: a head's 64-wide query is one unit, the 768-wide hidden size twelve and the 512 tokens eight. Only the heads are counted rather than scaled: each is a slice half a unit deep.",
-              "The embedding tables are too big for that: the token table alone would be 477 units deep. So above the dashed grey grid they're drawn 8 times smaller, one unit for every 512 numbers.",
-              "Data flowing through the network is brown, each matrix drawn once, where it's made, with a line to wherever it's used. Learned weights have colours of their own: the embedding tables red and LayerNorm's γ and β grey, as in the parameter count; the query, key and value weights purple, orange and blue, as in the attention note; and attention out's weights pink. Each cell is shaded by its value; the values are made up, the shapes are BERT-base's.",
             ]}
           />
         </Locator>
