@@ -444,7 +444,7 @@ function projections(): Built {
   }
 }
 
-// A matrix product drawn as a box, as "Reading a box" describes, at the note's scale: the left matrix x on the left
+// A matrix product drawn as a box, at the note's scale: the left matrix x on the left
 // wall, its rows down and its columns running back; the right matrix w on the ceiling, its rows running back and its
 // columns across. The two share the box's depth, the inner length, so the lines along a row and a column meet on the
 // front face, over that cell of the output; the bright lines trace one such cell. As in the other steps, the bias, if
