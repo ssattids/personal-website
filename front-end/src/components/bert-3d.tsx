@@ -24,6 +24,7 @@ import {
   LinearMipmapLinearFilter,
   NearestFilter,
   PerspectiveCamera,
+  Quaternion,
   RedFormat,
   ShaderMaterial,
   UnsignedByteType,
@@ -42,9 +43,11 @@ import {
   SCENE_MIN,
   STATIONS,
   WEIGHT,
+  linksOf,
   plateCenter,
   shape,
   type Plate,
+  type ScalePlane,
   type Side,
   type V3,
 } from "@/notes/bert-3d-model"
@@ -69,14 +72,14 @@ const BOX_DIR = new Vector3(-0.65, 0.45, 1).normalize()
 const LIT = 1
 const SIDELINED = 0.4
 const OVERVIEW = 0.8
-// the other steps fade with their distance from the one on show: its neighbours stay nearly as clear, the far ones dim
-const FADE = [LIT, 0.7, 0.5, 0.35]
+// the other steps fade well back, so the one on show stands out, a little more with each step away
+const FADE = [LIT, 0.25, 0.18, 0.12]
 const strengthOf = (active: number, i: number, picked: boolean) =>
   i === active ? (picked ? LIT : SIDELINED) : FADE[Math.min(Math.abs(i - active), FADE.length - 1)]
 
 // how strongly the lines and labels of a step not on show are drawn
-const FAINT = 0.35
-const PLANE_THICKNESS = 0.35 // the scale plane's thickness
+const FAINT = 0.2
+const GRID_CELL = 4 // the scale plane's grid: about this many units a cell
 const PLANE_LABEL_ROOM = 16 // world units kept clear left of a step with a scale plane, for its label
 
 // how many steps above and below the one on show the camera keeps in view
@@ -106,22 +109,26 @@ type Controls = {
 // matrix picked in it. Clicking a matrix calls onSelect with its step and its id.
 export default function Bert3D({
   active,
-  head,
   focus,
   trail,
   zoom,
   pan,
+  turnBack,
+  refit,
   inset = 0,
   show = { weights: true, activations: true },
   labels = { names: true, sizes: true },
   onSelect,
 }: {
   active: number | null
-  head: number | null
   focus: string | null
   trail: Trail | null
   zoom: Zoom
   pan: Pan
+  // presses of the two reset buttons: one turns the camera back to the angles the view opened at, where it is; the
+  // other puts it back where the view opened, angles, zoom and all
+  turnBack: number
+  refit: number
   // how many pixels of the canvas's left side something covers, like the sidebar: the scene centres in the rest
   inset?: number
   // the kinds of matrix on show, and their labels
@@ -138,13 +145,15 @@ export default function Bert3D({
     <div className="relative isolate size-full">
       <Canvas frameloop="demand" camera={{ fov: FOV, near: 0.1, far: 4000 }} dpr={[1, 2]} className="touch-none">
         <Overlay value={overlay}>
-          <Scene active={active} head={head} focus={focus} trail={trail} show={show} labels={labels} onSelect={onSelect} />
+          <Scene active={active} focus={focus} trail={trail} show={show} labels={labels} onSelect={onSelect} />
         </Overlay>
         <Rig
           active={active}
           trail={trail}
           zoom={zoom}
           pan={pan}
+          turnBack={turnBack}
+          refit={refit}
           inset={inset}
           onFit={(d) => {
             fit.current = d
@@ -252,12 +261,44 @@ function fitDistance(min: V3, max: V3, centre: Vector3, dir: Vector3, aspect: nu
   return hi
 }
 
+// how the camera looks at a step, or the overview: a step drawn as a box, or as the heads' stacks, is solid, seen from
+// the front right and above and fitted on its own; the rest are seen nearly straight on
+function viewOf(active: number | null) {
+  const solid = active !== null && (!!STATIONS[active].heads || STATIONS[active].view === "product")
+  const dir = active === null ? VIEW_DIR : STATIONS[active].heads ? STACK_DIR : solid ? BOX_DIR : VIEW_DIR
+  return { solid, dir }
+}
+
+// each scale plane's grid, as pairs of points, one pair a line: its outline and the lines across it, the cells as near
+// GRID_CELL square as divide it evenly
+const GRIDS = new Map(
+  STATIONS.flatMap((s) =>
+    s.planes.map((g): [ScalePlane, V3[]] => {
+      const [x0, y, z0] = g.min
+      const [x1, , z1] = g.max
+      const nx = Math.max(1, Math.round((x1 - x0) / GRID_CELL))
+      const nz = Math.max(1, Math.round((z1 - z0) / GRID_CELL))
+      const across = Array.from({ length: nx + 1 }, (_, i): V3[] => {
+        const x = x0 + ((x1 - x0) * i) / nx
+        return [[x, y, z0], [x, y, z1]]
+      })
+      const deep = Array.from({ length: nz + 1 }, (_, j): V3[] => {
+        const z = z0 + ((z1 - z0) * j) / nz
+        return [[x0, y, z], [x1, y, z]]
+      })
+      return [g, [...across, ...deep].flat()]
+    }),
+  ),
+)
+
 // flies the camera to the step on show, or back to the overview, and dollies it in and out for the zoom buttons
 function Rig({
   active,
   trail,
   zoom,
   pan,
+  turnBack,
+  refit,
   inset,
   onFit,
 }: {
@@ -265,23 +306,34 @@ function Rig({
   trail: Trail | null
   zoom: Zoom
   pan: Pan
+  turnBack: number
+  refit: number
   inset: number
   // told the distance each step is fitted at
   onFit: (distance: number) => void
 }) {
   const { camera, size, invalidate } = useThree()
   const controls = useThree((s) => s.controls) as unknown as Controls | null
-  const fly = useRef<{ t0: number; ms: number; scrub: boolean; fromP: Vector3; fromT: Vector3; toP: Vector3; toT: Vector3 } | null>(
-    null,
-  )
+  // `orbit` swings the camera round what it looks at, rather than straight across, so turning doesn't pull it in
+  const fly = useRef<{
+    t0: number
+    ms: number
+    scrub: boolean
+    orbit: boolean
+    fromP: Vector3
+    fromT: Vector3
+    toP: Vector3
+    toT: Vector3
+  } | null>(null)
   const placed = useRef(false)
 
-  const start = (toP: Vector3, toT: Vector3, scrub = false) => {
+  const start = (toP: Vector3, toT: Vector3, scrub = false, orbit = false) => {
     if (!controls) return
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches
     fly.current = {
       t0: performance.now(),
       scrub,
+      orbit,
       ms: reduce || !placed.current ? 0 : scrub ? SCRUB_MS : FLY_MS,
       fromP: camera.position.clone(),
       fromT: controls.target.clone(),
@@ -294,23 +346,31 @@ function Rig({
 
   useEffect(() => {
     let [min, max] = active === null ? [SCENE_MIN, SCENE_MAX] : [STATIONS[active].min, STATIONS[active].max]
+    const grow = (c: V3) => {
+      min = min.map((v, a) => Math.min(v, c[a])) as V3
+      max = max.map((v, a) => Math.max(v, c[a])) as V3
+    }
     // Multi-head projections already include the shared input in their bounds.
     // Fit those tightly so the depth of the weight blocks stays visible.
-    // a step drawn as a box, or as the heads' stacks, is seen from the front right and above, fitted on its own
-    const solid = active !== null && (!!STATIONS[active].heads || STATIONS[active].view === "product")
+    // a solid step is fitted on its own; a flat one keeps its neighbours in view
+    const { solid, dir } = viewOf(active)
     if (active !== null && !solid) {
       for (const s of STATIONS.slice(Math.max(0, active - NEIGHBOURS), active + NEIGHBOURS + 1)) {
-        min = min.map((v, a) => Math.min(v, s.min[a])) as V3
-        max = max.map((v, a) => Math.max(v, s.max[a])) as V3
+        grow(s.min)
+        grow(s.max)
       }
+      // and every matrix it reads, where that was made, with the lines bringing them in: an add's residual comes from
+      // three steps up, round the left of the steps between
+      const reads = linksOf(active).flatMap((l) =>
+        l.role === "input" && l.from !== undefined && l.from >= 0
+          ? STATIONS[l.from].plates.filter((p) => p.mat.id === l.mat.id)
+          : [],
+      )
+      reads.flatMap(corners).forEach(grow)
+      STATIONS[active].traces.flatMap((t) => t.points).forEach(grow)
     }
     // a followed matrix keeps its plates in the step it left on screen too
-    if (active !== null && trail?.to === active) {
-      for (const c of trailPlates(trail, trail.from).flatMap(corners)) {
-        min = min.map((v, a) => Math.min(v, c[a])) as V3
-        max = max.map((v, a) => Math.max(v, c[a])) as V3
-      }
-    }
+    if (active !== null && trail?.to === active) trailPlates(trail, trail.from).flatMap(corners).forEach(grow)
     // room either side for the labels beside the matrices
     const pad = active === null ? 0 : solid ? 1.4 + 0.08 * (max[0] - min[0]) : 3 + 0.08 * (max[0] - min[0])
     // and room on the left for a scale plane's label, written off its front-left corner
@@ -318,13 +378,12 @@ function Rig({
     const lo: V3 = [min[0] - pad - room, min[1] - 1, min[2]]
     const hi: V3 = [max[0] + pad, max[1] + 1, max[2]]
     const centre = new Vector3(...lo).add(new Vector3(...hi)).multiplyScalar(0.5)
-    const dir = active === null ? VIEW_DIR : STATIONS[active].heads ? STACK_DIR : solid ? BOX_DIR : VIEW_DIR
     // fitted to the part of the canvas left uncovered
     const dist = fitDistance(lo, hi, centre, dir, Math.max(size.width - inset, 1) / size.height)
     onFit(dist)
     start(centre.clone().addScaledVector(dir, dist), centre)
-    // only a new step re-fits the camera; a resize keeps wherever the reader turned it
-  }, [active, trail, controls])
+    // only a new step, or the reset button, re-fits the camera; a resize keeps wherever the reader turned it
+  }, [active, trail, controls, refit])
 
   // Accumulate quick presses at the pending destination, but glide from the visible pose.
   const scrubFrom = (target: Vector3) => {
@@ -337,6 +396,15 @@ function Rig({
     const { position, target } = scrubFrom(controls.target)
     start(position.clone().sub(target).multiplyScalar(zoom.factor).add(target), target.clone(), true)
   }, [zoom.n])
+
+  // back to the angles the view opened at, swung round what the camera looks at now, at the same distance: the step
+  // and the zoom stay as they are
+  useLayoutEffect(() => {
+    if (!turnBack || !controls) return
+    const { position, target } = scrubFrom(controls.target)
+    const dist = position.distanceTo(target)
+    start(target.clone().addScaledVector(viewOf(active).dir, dist), target.clone(), false, true)
+  }, [turnBack])
 
   useLayoutEffect(() => {
     if (!pan.n || !controls) return
@@ -374,8 +442,15 @@ function Rig({
     if (!f || !controls) return
     const t = f.ms ? Math.min((performance.now() - f.t0) / f.ms, 1) : 1
     const e = f.scrub ? 1 - (1 - t) ** 3 : t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2
-    camera.position.lerpVectors(f.fromP, f.toP, e)
     controls.target.lerpVectors(f.fromT, f.toT, e)
+    if (f.orbit) {
+      const from = f.fromP.clone().sub(f.fromT)
+      const to = f.toP.clone().sub(f.toT)
+      const dist = from.length() + (to.length() - from.length()) * e
+      const turn = new Quaternion().setFromUnitVectors(from.clone().normalize(), to.normalize())
+      const dir = from.normalize().applyQuaternion(new Quaternion().slerp(turn, e))
+      camera.position.copy(controls.target).addScaledVector(dir, dist)
+    } else camera.position.lerpVectors(f.fromP, f.toP, e)
     controls.update()
     if (t < 1) invalidate()
     else fly.current = null
@@ -394,7 +469,6 @@ const corners = (p: Plate): V3[] => [
 
 function Scene({
   active,
-  head,
   focus,
   trail,
   show,
@@ -402,7 +476,6 @@ function Scene({
   onSelect,
 }: {
   active: number | null
-  head: number | null
   focus: string | null
   trail: Trail | null
   show: Show
@@ -420,10 +493,11 @@ function Scene({
   const col = (c: string) => palette.get(c)!
   const ink = col("var(--foreground)")
   const muted = col("var(--muted-foreground)")
-  useLayoutEffect(() => invalidate(), [active, head, focus, trail, theme, show, labels, invalidate])
+  useLayoutEffect(() => invalidate(), [active, focus, trail, theme, show, labels, invalidate])
   const { names, sizes } = labels
   // The lines and the scale plane join the two kinds of matrix, so they show whenever both kinds do, labels or not:
-  // they're part of the drawing. The signs and notes sit on the lines, so they go with them, and with the names.
+  // they're part of the drawing. The signs and notes sit on the lines, so they go with them, and with the names; the
+  // raw sentence and its tokens are the input itself, not signs on the drawing, so they always show.
   const both = show.weights && show.activations
   const lines = both
   const signs = lines && names
@@ -458,7 +532,6 @@ function Scene({
               <PlateMesh
                 key={k}
                 plate={p}
-                head={on ? head : null}
                 color={col(p.color)}
                 strength={strengthOfPlate(i, p)}
                 onClick={pick(i, p.mat.id)}
@@ -490,26 +563,20 @@ function Scene({
               </group>
             ))}
 
-            {/* where the drawing changes scale: a see-through grey slab, thin enough to read as a plane from above and
-                thick enough to read as a band seen side on, its outline, and the two scales written off its front-left corner, clear of the long token table */}
+            {/* where the drawing changes scale: a flat grey grid, every line dashed, so it can't be taken for a matrix,
+                and the two scales written off its front-left corner, clear of the long token table */}
             {both &&
               s.planes.map((g, k) => {
-                const [x0, y, z0] = g.min
-                const [x1, , z1] = g.max
+                const [x0, y] = g.min
+                const [, , z1] = g.max
                 return (
                   <group key={k}>
-                    <mesh position={[(x0 + x1) / 2, y, (z0 + z1) / 2]} raycast={() => null}>
-                      <boxGeometry args={[x1 - x0, PLANE_THICKNESS, z1 - z0]} />
-                      <meshBasicMaterial
-                        color={muted}
-                        transparent
-                        opacity={0.3 * (faint ? FAINT : 1)}
-                        side={DoubleSide}
-                        depthWrite={false}
-                      />
-                    </mesh>
                     <Line
-                      points={[[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1], [x0, y, z0]]}
+                      points={GRIDS.get(g)!}
+                      segments
+                      dashed
+                      dashSize={0.6}
+                      gapSize={0.4}
                       color={muted}
                       transparent
                       opacity={faint ? FAINT : 0.7}
@@ -541,30 +608,32 @@ function Scene({
                 />
               ))}
             {(!s.heads || on) && plates.map((p, k) => (
-              <PlateLabels key={k} plate={p} step={s.id} head={head} names={names} sizes={sizes} faint={faint && !shared?.includes(p.mat)} />
+              <PlateLabels key={k} plate={p} step={s.id} names={names} sizes={sizes} faint={faint && !shared?.includes(p.mat)} />
             ))}
             {names && s.heads && !on && (
               <Label at={[0, s.min[1], s.min[2]]} locate={s.id} faint={faint}>
                 Q, K, V · {s.heads} heads
               </Label>
             )}
-            {signs &&
-              s.signs.map((g, k) => (
-                <Label
-                  key={k}
-                  at={g.at}
-                  side={g.side ?? "centre"}
-                  locate={`${s.id} › sign-${k + 1}`}
-                  big={g.big}
-                  faint={faint}
-                >
-                  {g.text === "⊕" ? (
-                    <span className="grid size-3 place-items-center rounded-full border border-current bg-card text-[10px] leading-none">+</span>
-                  ) : (
-                    <span className={g.big ? "text-foreground" : "text-muted-foreground"}>{g.text}</span>
-                  )}
-                </Label>
-              ))}
+            {s.signs.map(
+              (g, k) =>
+                (signs || g.input) && (
+                  <Label
+                    key={k}
+                    at={g.at}
+                    side={g.side ?? "centre"}
+                    locate={`${s.id} › sign-${k + 1}`}
+                    big={g.big}
+                    faint={faint}
+                  >
+                    {g.text === "⊕" ? (
+                      <span className="grid size-3 place-items-center rounded-full border border-current bg-card text-[10px] leading-none">+</span>
+                    ) : (
+                      <span className={g.big ? "text-foreground" : "text-muted-foreground"}>{g.text}</span>
+                    )}
+                  </Label>
+                ),
+            )}
           </group>
         )
       })}
@@ -650,7 +719,7 @@ function TextLinks({ ink, active }: { ink: Color; active: number | null }) {
       points={[l.start, l.end]}
       color={ink}
       transparent
-      opacity={lit ? 0.8 : 0.25}
+      opacity={lit ? 0.8 : FAINT}
       lineWidth={1.5}
       dashed
       dashSize={0.8}
@@ -665,14 +734,12 @@ function TextLinks({ ink, active }: { ink: Color; active: number | null }) {
 function PlateLabels({
   plate,
   step,
-  head,
   names = true,
   sizes = true,
   faint,
 }: {
   plate: Plate
   step: string
-  head?: number | null
   names?: boolean
   sizes?: boolean
   faint?: boolean
@@ -686,7 +753,7 @@ function PlateLabels({
           {names && <Tex className="text-foreground">{plate.label.sym}</Tex>}
           {stackShape && (
             <span className="hidden text-[10px] text-muted-foreground lg:block">
-              {shape(plate.mat, head)}
+              {shape(plate.mat)}
             </span>
           )}
         </Label>
@@ -737,7 +804,7 @@ function Label({
         className={cn(
           "w-max rounded bg-card/80 px-1 leading-snug [&_.katex]:text-[1.05em]",
           big ? "px-1.5 py-0.5 text-[13px] font-medium" : "font-mono text-[11px]",
-          faint && "opacity-40",
+          faint && "opacity-25",
         )}
       >
         {children}
@@ -768,7 +835,7 @@ const FRAGMENT = /* glsl */ `
 `
 
 // The texture packs the head slices side by side. On the thin faces, depth
-// picks the slice. Selecting a head shows just that slice on the broad face.
+// picks the slice.
 const STACK_VERTEX = /* glsl */ `
   varying vec3 cell;
   varying float light;
@@ -783,11 +850,10 @@ const STACK_FRAGMENT = /* glsl */ `
   uniform vec3 color;
   uniform float strength;
   uniform float heads;
-  uniform float selected;
   varying vec3 cell;
   varying float light;
   void main() {
-    float h = selected > 0.0 ? selected - 1.0 : min(floor(cell.z * heads), heads - 1.0);
+    float h = min(floor(cell.z * heads), heads - 1.0);
     float halfCell = 0.5 * heads / float(textureSize(map, 0).x);
     float x = clamp(cell.x, halfCell, 1.0 - halfCell);
     float t = texture2D(map, vec2((h + x) / heads, cell.y)).r;
@@ -852,14 +918,12 @@ function plateGeometry(plate: Plate) {
 
 function PlateMesh({
   plate,
-  head,
   color,
   strength,
   onClick,
   onHover,
 }: {
   plate: Plate
-  head: number | null
   color: Color
   strength: number
   onClick: (e: ThreeEvent<MouseEvent>) => void
@@ -877,7 +941,6 @@ function PlateMesh({
         color: { value: color.clone() },
         strength: { value: strength },
         heads: { value: plate.mat.heads ?? 1 },
-        selected: { value: 0 },
       },
       transparent: true,
       depthWrite: !!plate.depth,
@@ -899,14 +962,13 @@ function PlateMesh({
   useEffect(() => {
     material.uniforms.color.value.copy(color)
     material.uniforms.strength.value = strength
-    material.uniforms.selected.value = head ?? 0
     invalidate()
-  }, [material, color, strength, head, invalidate])
+  }, [material, color, strength, invalidate])
 
   return (
     <group
       position={plate.depth ? plateCenter(plate) : undefined}
-      scale={plate.depth ? [plate.colVec[0], -plate.rowVec[1], plate.depth / (head ? plate.mat.heads! : 1)] : undefined}
+      scale={plate.depth ? [plate.colVec[0], -plate.rowVec[1], plate.depth] : undefined}
     >
       <mesh
         geometry={geometry}
@@ -925,8 +987,8 @@ function PlateMesh({
       <lineSegments geometry={outline}>
         <lineBasicMaterial color={color} transparent opacity={strength * (plate.depth && plate.mat.rows.count > 1 ? 0.25 : 0.9)} />
       </lineSegments>
-      {/* the lines between heads, while all of them show; one picked head is a single slice */}
-      {dividers && !head && (
+      {/* the lines between heads */}
+      {dividers && (
         <lineSegments geometry={dividers}>
           <lineBasicMaterial color="black" transparent opacity={strength} />
         </lineSegments>
