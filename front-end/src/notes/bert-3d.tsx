@@ -33,7 +33,7 @@ import { Locator } from "@/components/locator"
 import { Tex } from "@/components/tex"
 import { cn } from "@/lib/utils"
 import { linksOf, shape, STATIONS, type Link } from "@/notes/bert-3d-model"
-import { Bullets, Figure, H2, M, NoteLink, Section, SubBullets, Wide } from "@/notes/parts"
+import { Bullets, Figure, H2, NoteLink, Section, SubBullets, Wide } from "@/notes/parts"
 
 // three.js is heavy, so the scene loads only when the figure comes near the screen
 const Bert3D = lazy(() => import("@/components/bert-3d"))
@@ -78,10 +78,6 @@ export function Bert3DNote() {
                     </>,
                   ]}
                 />
-              </>,
-              <>
-                The input is the sentence “my dog is great”, padded to the longest input BERT reads (
-                <M>{"P = 512"}</M> tokens), so every token matrix has 512 rows.
               </>,
             ]}
           />
