@@ -588,13 +588,14 @@ function MatrixDetails({
 }
 
 // a numbered button for every step, after 0 for the overview of them all, and previous and next under them, which
-// count 0 as a step too
+// count 0 as a step too. On a phone only previous and next: the numbers would wrap onto two rows, and the step's
+// number is in its details under them
 function Steps({ step, go }: { step: number | null; go: (i: number | null, mat?: string) => void }) {
   const arrow =
     "grid size-7 place-items-center rounded-md border text-muted-foreground hover:text-foreground disabled:opacity-30"
   return (
     <div className="mt-4 flex flex-col items-center gap-2">
-      <div className="flex flex-wrap justify-center gap-1">
+      <div className="hidden flex-wrap justify-center gap-1 sm:flex">
         <button
           type="button"
           title="Every step"
@@ -655,8 +656,9 @@ function Overview() {
       </Locator>
       <Locator name="overview-text">
         <p className="text-muted-foreground">
-          Follow {STATIONS.length} steps from the raw sentence through the first encoder layer to the pooled vector. Click
-          a step's number to fly to it.
+          Follow {STATIONS.length} steps from the raw sentence through the first encoder layer to the pooled vector.{" "}
+          <span className="sm:hidden">Step through them with the arrows.</span>
+          <span className="max-sm:hidden">Click a step's number to fly to it.</span>
         </p>
       </Locator>
     </div>

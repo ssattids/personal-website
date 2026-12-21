@@ -85,23 +85,52 @@ export function GridBackdrop({ className }: { className?: string }) {
   )
 }
 
-// soft warm light falling from the top edge
+// A blur for shapes inside an SVG, as an SVG filter. Safari ignores CSS's filter: blur() on them and draws the shapes
+// sharp. `radius` is CSS blur's, and the colours mix in sRGB as CSS's do, so it looks the same everywhere. `box` is the
+// shape's extent, [x, y, width, height]; the filter reaches 3 radii past it, as far as a blur shows.
+export function Blur({ id, radius, box: [x, y, w, h] }: { id: string; radius: number; box: number[] }) {
+  const pad = 3 * radius
+  return (
+    <filter
+      id={id}
+      filterUnits="userSpaceOnUse"
+      x={x - pad}
+      y={y - pad}
+      width={w + 2 * pad}
+      height={h + 2 * pad}
+      colorInterpolationFilters="sRGB"
+    >
+      <feGaussianBlur stdDeviation={radius} />
+    </filter>
+  )
+}
+
+// soft warm light falling from the top edge: three trapezoids, each blurred
+// [path, fill, fill opacity, blur radius, the path's extent]
+const BEAMS: [string, string, number, number, number[]][] = [
+  ["M611.5 51L495 -188H959L849.5 51H611.5Z", "#FA9A63", 0.1, 300, [495, -188, 464, 239]],
+  ["M611.5 219L495 -188H959L849.5 219H611.5Z", "#FFD99F", 1, 200, [495, -188, 464, 407]],
+  ["M656.49 43L568 -219H829L768.219 43H656.49Z", "#F6B253", 0.8, 80, [568, -219, 261, 262]],
+]
 export function TopBeam({ className }: { className?: string }) {
+  // ids must be unique per instance since SVG ids are document-global
+  const uid = useId().replace(/:/g, "")
   return (
     <div
       aria-hidden
       className={cn("pointer-events-none absolute inset-x-0 top-0 flex justify-center opacity-40", className)}
     >
       <svg width="1424" height="651" viewBox="0 0 1424 651" fill="none" overflow="visible" className="shrink-0">
-        <g style={{ mixBlendMode: "plus-lighter", filter: "blur(300px)" }}>
-          <path d="M611.5 51L495 -188H959L849.5 51H611.5Z" fill="#FA9A63" fillOpacity="0.1" />
-        </g>
-        <g style={{ mixBlendMode: "plus-lighter", filter: "blur(200px)" }}>
-          <path d="M611.5 219L495 -188H959L849.5 219H611.5Z" fill="#FFD99F" />
-        </g>
-        <g style={{ mixBlendMode: "plus-lighter", filter: "blur(80px)" }}>
-          <path d="M656.49 43L568 -219H829L768.219 43H656.49Z" fill="#F6B253" fillOpacity="0.8" />
-        </g>
+        <defs>
+          {BEAMS.map(([, , , radius, box], n) => (
+            <Blur key={n} id={`${uid}-beam${n}`} radius={radius} box={box} />
+          ))}
+        </defs>
+        {BEAMS.map(([d, fill, fillOpacity], n) => (
+          <g key={n} style={{ mixBlendMode: "plus-lighter" }} filter={`url(#${uid}-beam${n})`}>
+            <path d={d} fill={fill} fillOpacity={fillOpacity} />
+          </g>
+        ))}
       </svg>
     </div>
   )
