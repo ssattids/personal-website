@@ -9,7 +9,8 @@
 // the box. The two share the box's depth, the inner dimension, so each output cell sits under the end of the line
 // through the box where its row and its column meet.
 
-// the colours: data brown (DATA, below); weights in the parameters note's colours, as each step sets them
+// the colours: data brown (DATA, below); weights in the parameters note's colours, as each step sets them, except the
+// query, key and value weights, purple, orange and blue as in the attention note, and attention out's, pink
 export const EMBED = "oklch(0.74 0.15 150)"
 export const QUERY = "oklch(0.7 0.17 300)"
 export const KEY = "oklch(0.74 0.16 55)"
@@ -20,9 +21,10 @@ export const WEIGHT = "oklch(0.85 0.16 95)"
 export const DATA = "oklch(0.6 0.08 60)"
 // the embedding tables, red: a colour of their own, apart from the data's brown and the other weights' colours
 export const TABLE = "oklch(0.64 0.2 25)"
-// the feed-forward network teal and the pooler orange, as in the parameters note
+// the feed-forward network teal, as in the parameters note; the pooler green, not the parameters note's orange, which
+// the key weights have here
 export const FFN = "oklch(0.78 0.12 190)"
-export const POOL = "oklch(0.74 0.16 55)"
+export const POOL = "oklch(0.74 0.15 150)"
 // LayerNorm's γ and β, grey as in the parameters note
 export const NORM = "oklch(0.7 0 0)"
 
@@ -41,11 +43,11 @@ const idOf = (r: number) => (r < WORD_IDS.length ? WORD_IDS[r] : 0) // [PAD]'s i
 const D = 768
 const HEADS = 12
 const HEAD_DIM = D / HEADS
-// all purple, as the parameters note colours every attention weight
+// queries purple, keys orange and values blue, as in the attention note; each one's bias takes its weights' colour
 const PROJECTIONS = [
   { symbol: "Q", name: "query", color: QUERY },
-  { symbol: "K", name: "key", color: QUERY },
-  { symbol: "V", name: "value", color: QUERY },
+  { symbol: "K", name: "key", color: KEY },
+  { symbol: "V", name: "value", color: VALUE },
 ]
 const PER_HEAD = PROJECTIONS.length * (D * HEAD_DIM + HEAD_DIM)
 // one encoder layer's parameters: Q, K and V for every head, attention out, feed-forward up and down, two LayerNorms
@@ -100,8 +102,9 @@ export type Trace = { points: V3[]; color?: string }
 export type Block = { min: V3; max: V3; label: string }
 // a see-through grey plane where the drawing changes scale, flat at min's height, its lines written off its front-left corner
 export type ScalePlane = { min: V3; max: V3; lines: string[] }
-// `big` is for text that's the subject of its step, like the raw sentence
-export type Sign = { at: V3; text: string; side?: Side; big?: boolean }
+// `big` is for text that's the subject of its step, like the raw sentence; `input` is for text that is the input
+// itself, the raw sentence and its tokens, not a label on the drawing, so it shows whatever text or matrices are on
+export type Sign = { at: V3; text: string; side?: Side; big?: boolean; input?: boolean }
 
 // how the camera looks at a step: from the left, to see a box's wall and ceiling, or square on, for flat steps
 export type View = "box" | "front" | "product"
@@ -177,8 +180,8 @@ const Eseg = weight("Eseg", "E_{\\text{seg}}", "segment embedding table", SEG, D
 const M = {
   eSum: mat("e_sum", "e_{\\text{sum}}", "sum of the embeddings", tok, num(D)),
   // two rows, the scale γ and the shift β, to scale like a bias; named as in the parameters note
-  normWeights: mat("normWeights", "\\gamma, \\beta", "LayerNorm scale and shift", num(2), num(D), noise("normWeights")),
-  hidden: mat("hidden", "H_0", "normalized embeddings", tok, num(D)),
+  normWeights: mat("normWeights", "\\gamma_1, \\beta_1", "LayerNorm scale and shift", num(2), num(D), noise("normWeights")),
+  xIn: mat("xIn", "X_{\\text{in}}", "the layer's input, the normalized embeddings", tok, num(D)),
   ids: {
     ...mat("ids", "\\text{ids}", "the token ids", tok, num(1), (r) => idOf(r) / VOCAB),
     example: `${WORDS.join(", ")} have ids ${WORD_IDS.join(", ")}; the ${PADS} [PAD] tokens after them are all 0.`,
@@ -201,21 +204,21 @@ const M = {
   heads: mat("heads", "Z", "the 12 heads' outputs, joined end to end", tok, num(D)),
   Wo: weight("Wo", "W_O", "attention out weights", D, D),
   bo: vector("bo", "b_O", "attention out bias", D),
-  attn: mat("attn", "O", "attention's output", tok, num(D)),
+  attn: mat("attn", "A", "attention's output", tok, num(D)),
   sum1: mat("sum1", "S_1", "the layer's input plus attention's output", tok, num(D)),
-  norm1: pair("norm1", "\\gamma_1, \\beta_1", "LayerNorm scale and shift, after attention"),
-  n1: mat("n1", "N_1", "normalized after attention", tok, num(D)),
+  norm1: pair("norm1", "\\gamma_2, \\beta_2", "LayerNorm scale and shift, after attention"),
+  xMid: mat("xMid", "X_{\\text{mid}}", "halfway through the layer, normalized after attention", tok, num(D)),
   W1: weight("W1", "W_1", "feed-forward up weights", D, FF),
   b1: vector("b1", "b_1", "feed-forward up bias", FF),
-  gelu: mat("gelu", "G", "the widened tokens after the GELU", tok, num(FF)),
+  gelu: mat("gelu", "H", "the feed-forward network's hidden layer, after the GELU", tok, num(FF)),
   W2: weight("W2", "W_2", "feed-forward down weights", FF, D),
   b2: vector("b2", "b_2", "feed-forward down bias", D),
-  ffn: mat("ffn", "F", "the feed-forward network's output", tok, num(D)),
-  sum2: mat("sum2", "S_2", "N₁ plus the feed-forward output", tok, num(D)),
-  norm2: pair("norm2", "\\gamma_2, \\beta_2", "LayerNorm scale and shift, after the feed-forward network"),
-  h1: mat("h1", "H_1", "the first layer's output", tok, num(D)),
+  ffn: mat("ffn", "U", "the feed-forward network's output", tok, num(D)),
+  sum2: mat("sum2", "S_2", "the halfway vectors plus the feed-forward output", tok, num(D)),
+  norm2: pair("norm2", "\\gamma_3, \\beta_3", "LayerNorm scale and shift, after the feed-forward network"),
+  xOut: mat("xOut", "X_{\\text{out}}", "the first layer's output", tok, num(D)),
   // the pooler reads one token's vector: [CLS]'s, the first row, after all 12 layers
-  cls: mat("cls", "h_{\\text{[CLS]}}", "the [CLS] token's final vector", num(1), num(D)),
+  cls: mat("cls", "x_{\\text{[CLS]}}", "the [CLS] token's vector out of the last layer, layer 12", num(1), num(D)),
   Wpool: weight("Wpool", "W_{\\text{pool}}", "pooler weights", D, D),
   bpool: vector("bpool", "b_{\\text{pool}}", "pooler bias", D),
   pooled: mat("pooled", "p", "the pooled vector", num(1), num(D)),
@@ -384,41 +387,19 @@ type Spec = Omit<Station, "plates" | "traces" | "signs" | "blocks" | "planes" | 
 const BIAS_GAP = 0.8
 const OUT_GAP = 1.5
 const ADD_GAP = 3
+// A LayerNorm's γ and β sit halfway between the sum going in and the normalized vectors coming out, the gap above them
+// the same as the gap under. The sum and the output stay as far apart as a step's gap and OUT_GAP put them.
+const NORM_GAP = (STATION_GAP + OUT_GAP) / 2
 
-// The three embeddings from step 2 are added into e_sum, which goes into the LayerNorm's γ and β, and H_0 comes out:
-// the add as in steps 6 and 10, the LayerNorm as in steps 7 and 11, as far under it as step 7 is under step 6. All at
-// the note's scale.
-function embeddingNorm(): Built {
-  const point = (x: number, y: number): V3 => [x, y, MID_Z]
-  // the three embeddings aren't drawn again: their lines run from step 2's outputs into ⊕
-  const plus = point(0, 0)
-  const sumY = -ADD_GAP
-  const [w, sumH] = sizeOf(M.eSum)
-  const normY = sumY - sumH - STATION_GAP
-  const norm = shift(linear(W(M.normWeights, NORM), undefined, OUT(M.hidden)), [0, normY, 0])
-  return {
-    min: norm.min,
-    max: point(w / 2, 0),
-    joins: [M.eTok, M.ePos, M.eSeg].map((m) => ({ mat: m, to: plus })),
-    plates: [standing(IN(M.eSum), 0, sumY), ...norm.plates],
-    signs: [{ at: plus, text: "⊕", big: true }],
-    traces: [
-      { points: [plus, point(0, sumY)], color: DATA },
-      { points: [point(0, sumY - sumH), point(0, normY)], color: DATA },
-      ...(norm.traces ?? []),
-    ],
-  }
-}
-
-// H_0 comes in from step 3 at the top. Under it, one solid per weight tensor: columns run across, rows down and heads front to
-// back, each head counted, HEAD_DEPTH deep. Each slice reads all of H_0, so its 768 rows are shared by all
+// X_in comes in from step 4 at the top. Under it, one solid per weight tensor: columns run across, rows down and heads front to
+// back, each head counted, HEAD_DEPTH deep. Each slice reads all of X_in, so its 768 rows are shared by all
 // heads. All at the note's scale.
 function projections(): Built {
   const z = MID_Z
   // far enough apart that the 6-deep stacks, seen from the front-left, don't overlap, with room for their names
   const pitch = 7
   const point = (x: number, y: number): V3 => [x, y, z]
-  // H_0 isn't drawn again: its line runs from step 3 down to the fork over the three stacks
+  // X_in isn't drawn again: its line runs from step 4 down to the fork over the three stacks
   const fork = 0
   const weightY = fork - 1.5
   const height = len(D)
@@ -457,7 +438,7 @@ function projections(): Built {
   return {
     plates,
     traces,
-    joins: [{ mat: M.hidden, to: point(0, fork) }],
+    joins: [{ mat: M.xIn, to: point(0, fork) }],
     min: [-pitch - 0.5, resultY - len(P), z - halfDepth],
     max: [pitch + 0.5, 0, z + halfDepth],
   }
@@ -558,16 +539,16 @@ function product(x: Use, w: Use, out: Use, bias?: Use): Built {
   }
 }
 
-// Weights applied to every token, standing like step 4's weights: w facing the camera, its rows down and its columns
-// across; its bias b, if any, BIAS_GAP under it, like one more row; and the output OUT_GAP under that, as wide as w.
+// Weights applied to every token, standing like step 5's weights: w facing the camera, its rows down and its columns
+// across; its bias b, if any, BIAS_GAP under it, like one more row; and the output outGap under that, as wide as w.
 // The input isn't drawn again: its line, from where it was made, lands on the middle of w's top, and a line runs from
 // w's bottom down to the output. Attention out's input, the heads' outputs, isn't drawn at all; its line comes from V.
-function linear(w: Use, b: Use | undefined, out: Use, input?: Mat): Built {
+function linear(w: Use, b: Use | undefined, out: Use, input?: Mat, outGap = OUT_GAP): Built {
   const point = (x: number, y: number): V3 => [x, y, MID_Z]
   const [ww, wh] = sizeOf(w.m)
   const biasY = -wh - BIAS_GAP
   const bh = b ? sizeOf(b.m)[1] : 0
-  const outY = (b ? biasY - bh : -wh) - OUT_GAP
+  const outY = (b ? biasY - bh : -wh) - outGap
   const [, oh] = sizeOf(out.m)
   const left = -ww / 2
   // each one's rows on its left; w's columns above it, a quarter of the way in, clear of the line coming in; the
@@ -589,17 +570,19 @@ function linear(w: Use, b: Use | undefined, out: Use, input?: Mat): Built {
   }
 }
 
-// An add, standing like step 3: the two inputs aren't drawn again, their lines run from where they were made into ⊕,
-// the first coming round from an earlier step on the left; their sum stands under it.
-function addition(a: Mat, b: Mat, sum: Mat): Built {
+// An add: the inputs aren't drawn again, their lines run from where they were made into ⊕, a residual coming round
+// from an earlier step on the left; their sum stands under it. Every add is followed by a LayerNorm, which starts
+// NORM_GAP under the sum, so the LayerNorm's γ and β sit halfway between the sum and what comes out.
+function addition(inputs: Mat[], sum: Mat): Built {
   const point = (x: number, y: number): V3 => [x, y, MID_Z]
   const plus = point(0, 0)
   const sumY = -ADD_GAP
   const [w, sumH] = sizeOf(sum)
   return {
+    gap: NORM_GAP,
     plates: [standing(OUT(sum), 0, sumY)],
     signs: [{ at: plus, text: "⊕", big: true }],
-    joins: [a, b].map((m) => ({ mat: m, to: plus })),
+    joins: inputs.map((m) => ({ mat: m, to: plus })),
     traces: [{ points: [plus, point(0, sumY)], color: DATA }],
     min: point(-w / 2, sumY - sumH),
     max: point(w / 2, 0),
@@ -607,8 +590,9 @@ function addition(a: Mat, b: Mat, sum: Mat): Built {
 }
 
 // A LayerNorm, standing like attention out: the sum isn't drawn again, its line runs from the add above into γ and β,
-// grey, and the normalized vectors stand under them.
-const layerNorm = (input: Mat, weights: Mat, out: Mat) => linear(W(weights, NORM), undefined, OUT(out), input)
+// grey, and the normalized vectors stand under them, `outGap` down
+const layerNorm = (input: Mat, weights: Mat, out: Mat, outGap = OUT_GAP) =>
+  linear(W(weights, NORM), undefined, OUT(out), input, outGap)
 
 // The pooler: layers 2 to 12, each the same as layer 1 with weights of its own, drawn as one box with nothing in it;
 // then the [CLS] token's final vector into W_pool, and the pooled vector out.
@@ -655,8 +639,8 @@ const SPECS: Spec[] = [
       return {
         plates: [],
         signs: [
-          { at: [0, 0, z], text: `“${TEXT}”`, big: true },
-          { at: [0, -TOKENIZE_DROP, z], text: `[${[...WORDS, "[PAD]"].map((t) => `“${t}”`).join(", ")}, …, “[PAD]”]`, big: true },
+          { at: [0, 0, z], text: `“${TEXT}”`, big: true, input: true },
+          { at: [0, -TOKENIZE_DROP, z], text: `[${[...WORDS, "[PAD]"].map((t) => `“${t}”`).join(", ")}, …, “[PAD]”]`, big: true, input: true },
         ],
         min: [-8, -TOKENIZE_DROP - 1, z],
         max: [8, 1, z],
@@ -684,84 +668,94 @@ const SPECS: Spec[] = [
       ]),
   },
   {
+    id: "add-embeddings",
+    title: "Add the embeddings",
+    text: `Add each token's three rows element by element, giving one row of ${D} numbers per token. The add has no weights, so it adds no parameters.`,
+    formula: String.raw`e_{\text{sum}} = e_{\text{tok}} + e_{\text{pos}} + e_{\text{seg}}`,
+    shapes: String.raw`e_{\text{tok}}, e_{\text{pos}}, e_{\text{seg}}, e_{\text{sum}} : 512 \times 768`,
+    build: () => addition([M.eTok, M.ePos, M.eSeg], M.eSum),
+  },
+  {
     id: "embedding-norm",
-    title: "Add embeddings and apply LayerNorm",
-    text: "Add the three embeddings element by element. LayerNorm rescales each token’s 768 numbers to mean 0 and variance 1, which keeps training stable, then applies a learned scale γ and shift β, one of each for every one of the 768 numbers, shared by all 512 tokens.",
-    formula: String.raw`\begin{aligned} e_{\text{sum}} &= e_{\text{tok}} + e_{\text{pos}} + e_{\text{seg}} \\ H_0 &= \operatorname{LayerNorm}(e_{\text{sum}};\gamma,\beta) \end{aligned}`,
-    shapes: String.raw`\begin{aligned}e_{\text{sum}},H_0 &: 512 \times 768 \\ \gamma, \beta &: 2 \times 768\end{aligned}`,
-    build: embeddingNorm,
+    title: "LayerNorm on the embeddings",
+    text: `LayerNorm rescales each token's ${D} numbers to mean 0 and variance 1, which keeps training stable, then applies a learned scale γ₁ and shift β₁, one of each for every one of the ${D} numbers, shared by all ${P} tokens: ${fmt(2 * D)} parameters.`,
+    formula: String.raw`X_{\text{in}} = \operatorname{LayerNorm}(e_{\text{sum}};\gamma_1,\beta_1)`,
+    shapes: String.raw`\begin{aligned} e_{\text{sum}}, X_{\text{in}} &: 512 \times 768 \\ \gamma_1, \beta_1 &: 2 \times 768 \end{aligned}`,
+    build: () => layerNorm(M.eSum, M.normWeights, M.xIn, NORM_GAP),
   },
   {
     id: "qkv",
     title: "Project queries, keys and values",
     heads: HEADS,
-    text: `Each weight block stacks ${HEADS} slices, one per head. Each slice maps all ${D} numbers of a token in H₀ to a ${HEAD_DIM}-number query, key or value. Each head adds its own bias for each projection. That’s ${fmt(PER_HEAD)} parameters per head and ${fmt(HEADS * PER_HEAD)} for all ${HEADS} heads.`,
-    formula: String.raw`\begin{aligned}Q &= H_0 W_Q + b_Q \\ K &= H_0 W_K + b_K \\ V &= H_0 W_V + b_V\end{aligned}`,
-    shapes: String.raw`\begin{aligned} H_0 &: 512 \times 768 \\ W_Q,W_K,W_V &: 768 \times 64 \\ b_Q,b_K,b_V &: 1 \times 64 \\ Q,K,V &: 512 \times 64 \end{aligned}`,
+    text: `Each weight block stacks ${HEADS} slices, one per head. Each slice maps all ${D} numbers of a token in the layer's input to a ${HEAD_DIM}-number query, key or value. Each head adds its own bias for each projection. That’s ${fmt(PER_HEAD)} parameters per head and ${fmt(HEADS * PER_HEAD)} for all ${HEADS} heads.`,
+    formula: String.raw`\begin{aligned}Q &= X_{\text{in}} W_Q + b_Q \\ K &= X_{\text{in}} W_K + b_K \\ V &= X_{\text{in}} W_V + b_V\end{aligned}`,
+    shapes: String.raw`\begin{aligned} X_{\text{in}} &: 512 \times 768 \\ W_Q,W_K,W_V &: 768 \times 64 \\ b_Q,b_K,b_V &: 1 \times 64 \\ Q,K,V &: 512 \times 64 \end{aligned}`,
+    note: { to: "/notes/attention", text: "Attention, visually explained" },
     build: projections,
   },
   {
     id: "attn-out",
     title: "Attention out",
     text: `Attention itself, each head weighing its values by how well its queries match its keys, gives each head ${HEAD_DIM} numbers per token; the ${HEADS} heads' outputs join end to end into Z, ${D} per token. The heads each work alone, so attention out mixes their outputs together, letting what one found combine with what the others found. Attention out's weights map the ${D} joined numbers to ${D}, with a ${D}-number bias: ${fmt(D * D + D)} parameters.`,
-    formula: String.raw`O = Z W_O + b_O`,
-    shapes: String.raw`\begin{aligned} Z, O &: 512 \times 768 \\ W_O &: 768 \times 768 \\ b_O &: 1 \times 768 \end{aligned}`,
-    build: () => linear(W(M.Wo, QUERY), W(M.bo, QUERY), OUT(M.attn)),
+    formula: String.raw`A = Z W_O + b_O`,
+    shapes: String.raw`\begin{aligned} Z, A &: 512 \times 768 \\ W_O &: 768 \times 768 \\ b_O &: 1 \times 768 \end{aligned}`,
+    // pink, the attention note's colour for attention's output, which these weights make
+    build: () => linear(W(M.Wo, SCORE), W(M.bo, SCORE), OUT(M.attn)),
   },
   {
     id: "add-1",
     title: "Add attention's output",
-    text: "The residual add adds two things: each token's vector coming into the layer, H₀, and attention's output for that token. It has no weights, so it adds no parameters.",
-    formula: String.raw`S_1 = H_0 + O`,
-    shapes: String.raw`H_0, O, S_1 : 512 \times 768`,
-    build: () => addition(M.hidden, M.attn, M.sum1),
+    text: "The residual add adds two things: each token's vector coming into the layer and attention's output for that token. It has no weights, so it adds no parameters.",
+    formula: String.raw`S_1 = X_{\text{in}} + A`,
+    shapes: String.raw`X_{\text{in}}, A, S_1 : 512 \times 768`,
+    build: () => addition([M.xIn, M.attn], M.sum1),
   },
   {
     id: "norm-1",
     title: "LayerNorm after attention",
-    text: `LayerNorm rescales each token's sum to mean 0 and variance 1, which keeps training stable. It has its own γ₁ and β₁ for each of the ${D} numbers: ${fmt(2 * D)} parameters.`,
-    formula: String.raw`N_1 = \operatorname{LayerNorm}(S_1;\gamma_1,\beta_1)`,
-    shapes: String.raw`\begin{aligned} S_1, N_1 &: 512 \times 768 \\ \gamma_1, \beta_1 &: 2 \times 768 \end{aligned}`,
-    build: () => layerNorm(M.sum1, M.norm1, M.n1),
+    text: `LayerNorm rescales each token's sum to mean 0 and variance 1, which keeps training stable. It has its own γ₂ and β₂ for each of the ${D} numbers: ${fmt(2 * D)} parameters.`,
+    formula: String.raw`X_{\text{mid}} = \operatorname{LayerNorm}(S_1;\gamma_2,\beta_2)`,
+    shapes: String.raw`\begin{aligned} S_1, X_{\text{mid}} &: 512 \times 768 \\ \gamma_2, \beta_2 &: 2 \times 768 \end{aligned}`,
+    build: () => layerNorm(M.sum1, M.norm1, M.xMid, NORM_GAP),
   },
   {
     id: "ffn-up",
     title: "Feed-forward up",
     text: `Attention shares information between tokens; the feed-forward network then works on each token alone, first widening it to make room for many features. W₁ maps each token's ${D} numbers to ${fmt(FF)}, with a ${fmt(FF)}-number bias: ${fmt(D * FF + FF)} parameters. A GELU follows.`,
-    formula: String.raw`G = \operatorname{GELU}(N_1 W_1 + b_1)`,
-    shapes: String.raw`\begin{aligned} N_1 &: 512 \times 768 \\ W_1 &: 768 \times 3{,}072 \\ b_1 &: 1 \times 3{,}072 \\ G &: 512 \times 3{,}072 \end{aligned}`,
-    build: () => linear(W(M.W1, FFN), W(M.b1, FFN), OUT(M.gelu), M.n1),
+    formula: String.raw`H = \operatorname{GELU}(X_{\text{mid}} W_1 + b_1)`,
+    shapes: String.raw`\begin{aligned} X_{\text{mid}} &: 512 \times 768 \\ W_1 &: 768 \times 3{,}072 \\ b_1 &: 1 \times 3{,}072 \\ H &: 512 \times 3{,}072 \end{aligned}`,
+    build: () => linear(W(M.W1, FFN), W(M.b1, FFN), OUT(M.gelu), M.xMid),
   },
   {
     id: "ffn-down",
     title: "Feed-forward down",
     text: `After the GELU, feed-forward down brings each token back to ${D} numbers, so it can be added onto the token's vector. W₂ maps the ${fmt(FF)} numbers back to ${D}, with a ${D}-number bias: ${fmt(FF * D + D)} parameters.`,
-    formula: String.raw`F = G W_2 + b_2`,
-    shapes: String.raw`\begin{aligned} G &: 512 \times 3{,}072 \\ W_2 &: 3{,}072 \times 768 \\ b_2 &: 1 \times 768 \\ F &: 512 \times 768 \end{aligned}`,
+    formula: String.raw`U = H W_2 + b_2`,
+    shapes: String.raw`\begin{aligned} H &: 512 \times 3{,}072 \\ W_2 &: 3{,}072 \times 768 \\ b_2 &: 1 \times 768 \\ U &: 512 \times 768 \end{aligned}`,
     build: () => linear(W(M.W2, FFN), W(M.b2, FFN), OUT(M.ffn), M.gelu),
   },
   {
     id: "add-2",
     title: "Add the feed-forward output",
-    text: "As after attention, the add adds two things: each token's vector going into the feed-forward network, N₁, and the network's output for that token. Again it has no weights.",
-    formula: String.raw`S_2 = N_1 + F`,
-    shapes: String.raw`N_1, F, S_2 : 512 \times 768`,
-    build: () => addition(M.n1, M.ffn, M.sum2),
+    text: "As after attention, the add adds two things: each token's vector going into the feed-forward network and the network's output for that token. Again it has no weights.",
+    formula: String.raw`S_2 = X_{\text{mid}} + U`,
+    shapes: String.raw`X_{\text{mid}}, U, S_2 : 512 \times 768`,
+    build: () => addition([M.xMid, M.ffn], M.sum2),
   },
   {
     id: "norm-2",
     title: "LayerNorm after the feed-forward network",
-    text: `LayerNorm rescales each token's sum again, ready for the next layer, with its own γ₂ and β₂: ${fmt(2 * D)} parameters. That's one encoder layer: attention, the feed-forward network and an add & LayerNorm after each, ${fmt(LAYER_PARAMS)} parameters.`,
-    formula: String.raw`H_1 = \operatorname{LayerNorm}(S_2;\gamma_2,\beta_2)`,
-    shapes: String.raw`\begin{aligned} S_2, H_1 &: 512 \times 768 \\ \gamma_2, \beta_2 &: 2 \times 768 \end{aligned}`,
-    build: () => layerNorm(M.sum2, M.norm2, M.h1),
+    text: `LayerNorm rescales each token's sum again, ready for the next layer, with its own γ₃ and β₃: ${fmt(2 * D)} parameters. That's one encoder layer: attention, the feed-forward network and an add & LayerNorm after each, ${fmt(LAYER_PARAMS)} parameters.`,
+    formula: String.raw`X_{\text{out}} = \operatorname{LayerNorm}(S_2;\gamma_3,\beta_3)`,
+    shapes: String.raw`\begin{aligned} S_2, X_{\text{out}} &: 512 \times 768 \\ \gamma_3, \beta_3 &: 2 \times 768 \end{aligned}`,
+    build: () => layerNorm(M.sum2, M.norm2, M.xOut, NORM_GAP),
   },
   {
     id: "pooler",
     title: "Pooler",
-    text: `BERT stacks ${LAYERS} layers, each the same shape as this one with weights of its own: ${LAYERS} × ${fmt(LAYER_PARAMS)} = ${fmt(LAYERS * LAYER_PARAMS)} parameters. Tasks about the whole input, like classifying a review, need one vector for it; the pooler makes it from the final vector of the [CLS] token BERT puts at the start of every input, the first of the ${P}. The pooler's weights map ${D} numbers to ${D}, with a ${D}-number bias: ${fmt(D * D + D)} parameters.`,
-    formula: String.raw`p = \tanh(h_{\text{[CLS]}} W_{\text{pool}} + b_{\text{pool}})`,
-    shapes: String.raw`\begin{aligned} h_{\text{[CLS]}}, p &: 1 \times 768 \\ W_{\text{pool}} &: 768 \times 768 \\ b_{\text{pool}} &: 1 \times 768 \end{aligned}`,
+    text: `BERT stacks ${LAYERS} layers, each the same shape as this one with weights of its own: ${LAYERS} × ${fmt(LAYER_PARAMS)} = ${fmt(LAYERS * LAYER_PARAMS)} parameters. Tasks about the whole input, like classifying a review, need one vector for it; the pooler makes it from the final vector of the [CLS] token BERT puts at the start of every input, the first of the ${P}. The pooler's weights map ${D} numbers to ${D}, with a ${D}-number bias: ${fmt(D * D + D)} parameters. A tanh follows, which squashes each number into −1 to 1.`,
+    formula: String.raw`p = \tanh(x_{\text{[CLS]}} W_{\text{pool}} + b_{\text{pool}})`,
+    shapes: String.raw`\begin{aligned} x_{\text{[CLS]}}, p &: 1 \times 768 \\ W_{\text{pool}} &: 768 \times 768 \\ b_{\text{pool}} &: 1 \times 768 \end{aligned}`,
     build: pooler,
   },
 ]
@@ -822,7 +816,7 @@ const madeIn = (id: string) =>
 const usedAfter = (id: string, i: number) =>
   STATIONS.findIndex((s, j) => j > i && (s.sharedInputs?.some((m) => m.id === id) || s.plates.some((p) => p.mat.id === id && p.role === "input")))
 // the matrices of step i, once each, in the order they're drawn
-export function linksOf(i: number, head: number | null = null): Link[] {
+export function linksOf(i: number): Link[] {
   const seen = new Map<string, Link>()
   for (const mat of STATIONS[i].sharedInputs ?? []) {
     seen.set(mat.id, { mat, role: "input", color: DATA, from: madeIn(mat.id) })
@@ -830,7 +824,7 @@ export function linksOf(i: number, head: number | null = null): Link[] {
   for (const p of STATIONS[i].plates) {
     if (seen.has(p.mat.id)) continue
     const l: Link = { mat: p.mat, role: p.role, color: p.color }
-    if (p.role === "weight") l.params = p.mat.rows.count * p.mat.cols.count * (head === null ? (p.mat.heads ?? 1) : 1)
+    if (p.role === "weight") l.params = p.mat.rows.count * p.mat.cols.count * (p.mat.heads ?? 1)
     if (p.role === "input") {
       const f = madeIn(p.mat.id)
       if (f >= 0 && f !== i) l.from = f
@@ -885,11 +879,11 @@ ATTN_OUT.signs.push({
   text: "attention, each head",
   side: "right",
 })
-// and the first layer's output H_1 on into layers 2 to 12
+// and the first layer's output X_out on into layers 2 to 12
 const POOLER = STATIONS.find((s) => s.id === "pooler")!
-const h1 = STATIONS.flatMap((s) => s.plates).find((p) => p.mat.id === "h1" && p.role === "output")!
+const layerOut = STATIONS.flatMap((s) => s.plates).find((p) => p.mat.id === "xOut" && p.role === "output")!
 const layersTop: V3 = [(POOLER.blocks[0].min[0] + POOLER.blocks[0].max[0]) / 2, POOLER.max[1], MID_Z]
-POOLER.traces.push({ points: [bottomOf(h1), layersTop], color: DATA })
+POOLER.traces.push({ points: [bottomOf(layerOut), layersTop], color: DATA })
 
 const [SENTENCE, ARRAY] = STATIONS[TEXT_STEP].signs.map((g) => g.at)
 export const TEXT_LINKS = {
@@ -904,6 +898,5 @@ export const TEXT_LINKS = {
   ],
 }
 
-export const shape = (m: Mat, head: number | null = null) =>
-  shapeOf(full(m.rows), full(m.cols)) + (m.heads && head === null ? ` × ${m.heads}` : "")
+export const shape = (m: Mat) => shapeOf(full(m.rows), full(m.cols)) + (m.heads ? ` × ${m.heads}` : "")
 export { add as addV3 }
