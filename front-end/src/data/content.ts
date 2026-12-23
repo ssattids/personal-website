@@ -365,6 +365,15 @@ export type Post = {
 // newest first: the notes list and the home page's latest notes show them in this order
 export const posts: Post[] = [
   {
+    slug: "feed-forward-layer",
+    title: "The feed-forward layer, visually explained",
+    summary: "What the feed-forward layer in every transformer layer does to a token: widen it, bend it, narrow it back, one token at a time.",
+    tags: ["ML fundamentals", "transformers"],
+    date: "Dec 22, 2026",
+    readingTime: "4 min",
+    url: "/notes/feed-forward-layer",
+  },
+  {
     slug: "bert-3d",
     title: "Explore BERT in 3D",
     summary: "Every matrix BERT-base multiplies, drawn to scale in 3D, step by step from token ids to the pooled vector.",
