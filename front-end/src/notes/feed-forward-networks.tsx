@@ -23,6 +23,7 @@ import {
   CHAR_EM,
   Landing,
   OPENING,
+  landAt,
   TERM_GAP,
   TRAVEL,
   beatClock,
@@ -830,10 +831,11 @@ const LAYER_CAPTIONS = [
 ]
 const LAYER_W = 640 // both panels' width
 const ROW = 32 // from one neuron's row to the next, in both panels
+const LABEL_T = 0.4 // how far along a line from x its weight sits, in the top panel
 const RING = 3 // how far the outline round what a step uses sits outside its cells
 
 // the bottom panel, viewBox units: the calculation along the top. Under it, flowing right along each row: its weights,
-// the input (one row of it, level with the middle of the rows), its bias, its weighted sum, and ReLU and its activation
+// the input (a column of it, centred on the rows), its bias, its weighted sum, and ReLU and its activation
 const LM_CALC_Y = 24
 const LM_NAME_Y = 66 // the parts' names, over them
 const LM_TOP = 80 // the first row's cells
@@ -843,9 +845,9 @@ const LM_RELU = 130 // the length of ReLU's lines, from the weighted sums to the
 const LM_CAPTION = 34 // from the last row's bottom to the caption
 const LM_BOTTOM = 14 // under the caption
 // the parts' left edges, left to right, with the whole lot centred: weights, input, biases, sums and activations
-const LM_W_X = (LAYER_W - (2 * span(X.length) + 2 * LM_SIGN + 3 * CELL_W + LM_EQUALS + LM_RELU)) / 2
+const LM_W_X = (LAYER_W - (span(X.length) + 2 * LM_SIGN + 4 * CELL_W + LM_EQUALS + LM_RELU)) / 2
 const LM_X_X = LM_W_X + span(X.length) + LM_SIGN
-const LM_B_X = LM_X_X + span(X.length) + LM_SIGN
+const LM_B_X = LM_X_X + CELL_W + LM_SIGN
 const LM_Z_X = LM_B_X + CELL_W + LM_EQUALS
 const LM_A_X = LM_Z_X + CELL_W + LM_RELU
 const LM_END = LM_TOP + (W1_ROWS.length - 1) * ROW + CELL_H // the last row's bottom
@@ -853,24 +855,49 @@ const LM_MIDDLE = (LM_TOP + LM_END) / 2
 const LM_H = LM_END + LM_CAPTION + LM_BOTTOM
 const lmTop = (j: number) => LM_TOP + j * ROW
 const lmWeight = (j: number, i: number) => cellAt(LM_W_X + i * PITCH, lmTop(j))
-const lmInput = (i: number) => cellAt(LM_X_X + i * PITCH, LM_MIDDLE - CELL_H / 2)
+const lmInput = (i: number): Spot => ({ x: LM_X_X + CELL_W / 2, y: LM_MIDDLE + (i - (X.length - 1) / 2) * ROW })
 const lmBias = (j: number) => cellAt(LM_B_X, lmTop(j))
 const lmSum = (j: number) => cellAt(LM_Z_X, lmTop(j))
 const lmAct = (j: number) => cellAt(LM_A_X, lmTop(j))
 
 // the top panel, viewBox units: input x, the neurons' weighted sums and their activations, flowing right. The sums and
-// activations sit right over their columns in the panel below, and x over the input there
+// activations sit right over their columns in the panel below, and x's names start as far in from the left as the
+// activations end from the right, so the panel is centred
 const LN_NAME_Y = 20 // the parts' names, over them
 const LN_TOP = 34 // the first neuron's box
 const LN_SPREAD = 64 // between x's 2 boxes, centred on the neurons
 const LN_LABEL_GAP = 8 // between x₁ and x₂'s names and their boxes
-const LN_X_X = LM_X_X + span(X.length) / 2 - CELL_W / 2 // x's column
+const LN_LABEL_W = 2 * CHAR_EM * 11 // and the width of a name, 2 characters at 11px
+const LN_X_X = LAYER_W - (LM_A_X + CELL_W) + LN_LABEL_W + LN_LABEL_GAP // x's column
 const LN_END = LN_TOP + (W1_ROWS.length - 1) * ROW + CELL_H // the last neuron's bottom
 const LN_MIDDLE = (LN_TOP + LN_END) / 2
 const LN_H = LN_END + 12
 const lnInput = (i: number): Spot => ({ x: LN_X_X + CELL_W / 2, y: LN_MIDDLE + (i - (X.length - 1) / 2) * LN_SPREAD })
 const lnSum = (j: number) => cellAt(LM_Z_X, LN_TOP + j * ROW)
 const lnAct = (j: number) => cellAt(LM_A_X, LN_TOP + j * ROW)
+// the line from x's number i to neuron j, stopping short of both boxes
+const lnWeightLine = (i: number, j: number) => ({
+  from: { x: LN_X_X + CELL_W + GAP, y: lnInput(i).y },
+  to: { x: LM_Z_X - GAP, y: lnSum(j).y },
+})
+// and where on that line its weight sits
+const lnWeightSpot = (i: number, j: number): Spot => {
+  const { from, to } = lnWeightLine(i, j)
+  return { x: from.x + LABEL_T * (to.x - from.x), y: from.y + LABEL_T * (to.y - from.y) }
+}
+
+// both panels in one picture, so numbers can fly out of either into the calculation: each panel's name over it, and a
+// dashed line between them
+const TITLE_SIZE = 12 // a panel's name
+const TITLE_Y = 10 // the network's name, its middle
+const LN_Y = 22 // the network's top
+const DIVIDER_Y = LN_Y + LN_H + 8 // the dashed line between the panels
+const LM_TITLE_Y = DIVIDER_Y + 24 // the matrix multiplication's name, its middle
+const LM_Y = LM_TITLE_Y + 8 // and its top
+const LAYER_H = LM_Y + LM_H
+// a spot in one of the panels, in the whole picture's units
+const inTop = (s: Spot): Spot => ({ x: s.x, y: s.y + LN_Y })
+const inBottom = (s: Spot): Spot => ({ x: s.x, y: s.y + LM_Y })
 
 // a line from x to a neuron is that neuron's weight times that number of x: it's drawn in from when the weight sets off
 // for the calculation until the number it multiplies has landed there. ReLU's lines are drawn in before the activations
@@ -879,22 +906,29 @@ const lineAt = (i: number) => 2 * i * TERM_GAP
 const LINE_OVER = TERM_GAP + TRAVEL
 const RELU_AT = 0.2
 const RELU_OVER = 0.6
+// while a neuron is worked out, each of its weights shows on its line: it fades in just before it's picked up for the
+// calculation, and out once the neuron's sum has landed
+const labelAt = (i: number) => Math.max(0, lineAt(i) - FADE.duration)
+const LABEL_H = 16
+const LABEL_PAD = 4 // either side of the number
+const LABEL_TEXT = 11 // the number's size
 
 // what each neuron's step works out: each weight times the number of x it multiplies, in turn, then the bias, so each
-// of the neuron's lines is drawn in as its own pair flies up: 1 × 2 + (−1) × 1 + 0 = 1
+// of the neuron's lines is drawn in as its own pair flies up: 1 × 2 + (−1) × 1 + 0 = 1. A weight flies up from its cell
+// in W₁ and from its line in the network, and x's numbers from both panels; the bias is only in the matrix
 const LAYER_CALCS: Piece[][] = [
   [],
   ...W1_ROWS.map((row, j): Piece[] => [
     ...row.flatMap((w, i): Piece[] => [
       ...(i > 0 ? [" + "] : []),
-      ...bracketed(w, { text: fmt(w), from: lmWeight(j, i), color: W1 }),
+      ...bracketed(w, { text: fmt(w), from: inBottom(lmWeight(j, i)), also: [inTop(lnWeightSpot(i, j))], color: W1 }),
       " × ",
-      ...bracketed(X[i], { text: fmt(X[i]), from: lmInput(i), color: INPUT }),
+      ...bracketed(X[i], { text: fmt(X[i]), from: inBottom(lmInput(i)), also: [inTop(lnInput(i))], color: INPUT }),
     ]),
     " + ",
-    ...bracketed(B1[j], { text: fmt(B1[j]), from: lmBias(j), color: W1 }),
+    ...bracketed(B1[j], { text: fmt(B1[j]), from: inBottom(lmBias(j)), color: W1 }),
     " = ",
-    { text: fmt(RUN.z[j]), to: lmSum(j), color: SUM },
+    { text: fmt(RUN.z[j]), to: inBottom(lmSum(j)), color: SUM },
   ]),
 ]
 const SUM_SCALE = largest(RUN.z) // the sums and activations are shaded against the same number, so what ReLU changes shows
@@ -956,6 +990,25 @@ function DrawnLine({
   )
 }
 
+// a weight on its line: fading in `from` seconds into the step, and out `until` seconds in
+function WeightOnLine({ at, value, from, until }: { at: Spot; value: number; from: number; until: number }) {
+  const text = fmt(value)
+  const width = text.length * CHAR_EM * LABEL_TEXT + 2 * LABEL_PAD
+  const total = until + FADE.duration - from
+  return (
+    <motion.g
+      initial={{ opacity: 0 }}
+      animate={{ opacity: [0, 1, 1, 0] }}
+      transition={{ duration: total, times: [0, FADE.duration / total, (until - from) / total, 1], delay: from }}
+    >
+      <rect x={at.x - width / 2} y={at.y - LABEL_H / 2} width={width} height={LABEL_H} rx={4} stroke={W1} className="fill-card" />
+      <text {...wordAt(at.x, at.y)} fill={W1} style={{ fontSize: LABEL_TEXT }} className="font-mono">
+        {text}
+      </text>
+    </motion.g>
+  )
+}
+
 // an outline round what a step uses, in the colour of what it holds, gliding from row to row
 function Ring({ x, top, width, height, shown, color }: { x: number; top: number; width: number; height: number; shown: boolean; color: string }) {
   return (
@@ -991,7 +1044,7 @@ function Rising({ rising, children }: { rising: boolean; children: ReactNode }) 
 }
 
 function LayerAsMatrix() {
-  const ref = useRef<HTMLDivElement>(null)
+  const ref = useRef<SVGSVGElement>(null)
   const { tick, live, controls } = useBeatSteps(ref, LAYER_CLOCK)
   const now = (t: number) => live && tick === t
   // it opens on the weights, biases and input; a step works out each neuron; then a step runs every sum through ReLU
@@ -1005,7 +1058,7 @@ function LayerAsMatrix() {
   // the names over the parts, each with its letter in its colour, and the signs between them
   const names = [
     { x: LM_W_X + span(X.length) / 2, name: "weights", letter: "W₁", color: W1 },
-    { x: LM_X_X + span(X.length) / 2, name: "input", letter: "x", color: INPUT },
+    { x: lmInput(0).x, name: "input", letter: "x", color: INPUT },
     { x: lmBias(0).x, name: "biases", letter: "b₁", color: W1 },
     { x: lmSum(0).x, name: "weighted sums", letter: "z", color: SUM },
     { x: lmAct(0).x, name: "after ReLU", letter: "a", color: ACT },
@@ -1018,7 +1071,7 @@ function LayerAsMatrix() {
   ]
   const signs = [
     { sign: "×", x: (LM_W_X + span(X.length) + LM_X_X) / 2 },
-    { sign: "+", x: (LM_X_X + span(X.length) + LM_B_X) / 2 },
+    { sign: "+", x: (LM_X_X + CELL_W + LM_B_X) / 2 },
     { sign: "=", x: (LM_B_X + CELL_W + LM_Z_X) / 2 },
   ]
   const reluX = (LM_Z_X + CELL_W + LM_A_X) / 2 // ReLU's name, between its lines, in both panels
@@ -1026,6 +1079,11 @@ function LayerAsMatrix() {
   const name = (x: number, y: number, text: string, letter: string, color: string) => (
     <text key={text + letter} x={x} y={y} textAnchor="middle" className={NAME}>
       {text} <tspan style={{ fill: color }}>{letter}</tspan>
+    </text>
+  )
+  const title = (y: number, text: string) => (
+    <text x={0} y={y} dy="0.35em" style={{ fontSize: TITLE_SIZE }} className="fill-foreground font-medium">
+      {text}
     </text>
   )
   const reluName = (y: number) => (
@@ -1036,13 +1094,14 @@ function LayerAsMatrix() {
 
   return (
     <Figure caption="A neuron's lines are its row of W₁: drawing them in and working out that row are the same calculation.">
-      <div ref={ref}>
+      <svg ref={ref} viewBox={`0 0 ${LAYER_W} ${LAYER_H}`} className="w-full select-none">
+        {title(TITLE_Y, "Activation Visualization")}
         {/* the network: each neuron's lines from x are drawn in on its step, then ReLU's lines on the last */}
-        <svg viewBox={`0 0 ${LAYER_W} ${LN_H}`} className="w-full select-none">
+        <g transform={`translate(0, ${LN_Y})`}>
           {topNames.map((n) => name(n.x, LN_NAME_Y, n.name, n.letter, n.color))}
           {W1_ROWS.map((ws, j) =>
             ws.map((w, i) => {
-              const ends = { from: { x: LN_X_X + CELL_W + GAP, y: lnInput(i).y }, to: { x: LM_Z_X - GAP, y: lnSum(j).y } }
+              const ends = lnWeightLine(i, j)
               return (
                 <g key={`w-${j}-${i}`}>
                   <FaintLine {...ends} />
@@ -1061,6 +1120,11 @@ function LayerAsMatrix() {
               )
             }),
           )}
+          {/* the weights of the neuron being worked out, on its lines, over every line */}
+          {working >= 0 &&
+            W1_ROWS[working].map((w, i) => (
+              <WeightOnLine key={`${tick}-${i}`} at={lnWeightSpot(i, working)} value={w} from={labelAt(i)} until={landAt(terms(working))} />
+            ))}
           {RUN.z.map((_, j) => {
             const ends = { from: { x: LM_Z_X + CELL_W + GAP, y: lnSum(j).y }, to: { x: LM_A_X - GAP, y: lnSum(j).y } }
             return (
@@ -1109,12 +1173,13 @@ function LayerAsMatrix() {
           <Ring x={LM_Z_X} top={LN_TOP + row * ROW} width={CELL_W} height={CELL_H} shown={working >= 0} color={SUM} />
           <Ring x={LM_Z_X} top={LN_TOP} width={CELL_W} height={LN_END - LN_TOP} shown={activating} color={SUM} />
           <Ring x={LM_A_X} top={LN_TOP} width={CELL_W} height={LN_END - LN_TOP} shown={activating} color={ACT} />
-        </svg>
+        </g>
 
-        <div className="my-4 border-t border-dashed" />
+        <line x1={0} x2={LAYER_W} y1={DIVIDER_Y} y2={DIVIDER_Y} strokeDasharray="3 4" className="stroke-border" />
 
+        {title(LM_TITLE_Y, "Matrix Multiplication Visualization")}
         {/* the matrix multiplication: a neuron's row worked out on its step, then ReLU on every sum */}
-        <svg viewBox={`0 0 ${LAYER_W} ${LM_H}`} className="w-full select-none">
+        <g transform={`translate(0, ${LM_Y})`}>
           {names.map((n) => name(n.x, LM_NAME_Y, n.name, n.letter, n.color))}
           {signs.map(({ sign, x }) => (
             <text key={sign} {...wordAt(x, LM_MIDDLE)} className="fill-muted-foreground font-mono text-[16px]">
@@ -1156,20 +1221,27 @@ function LayerAsMatrix() {
 
           {/* the neuron's weights, the input, its bias and the sum they make; or every sum, and the activations */}
           <Ring x={LM_W_X} top={lmTop(row)} width={span(X.length)} height={CELL_H} shown={working >= 0} color={W1} />
-          <Ring x={LM_X_X} top={LM_MIDDLE - CELL_H / 2} width={span(X.length)} height={CELL_H} shown={working >= 0} color={INPUT} />
+          <Ring
+            x={LM_X_X}
+            top={lmInput(0).y - CELL_H / 2}
+            width={CELL_W}
+            height={(X.length - 1) * ROW + CELL_H}
+            shown={working >= 0}
+            color={INPUT}
+          />
           <Ring x={LM_B_X} top={lmTop(row)} width={CELL_W} height={CELL_H} shown={working >= 0} color={W1} />
           <Ring x={LM_Z_X} top={lmTop(row)} width={CELL_W} height={CELL_H} shown={working >= 0} color={SUM} />
           <Ring x={LM_Z_X} top={LM_TOP} width={CELL_W} height={column} shown={activating} color={SUM} />
           <Ring x={LM_A_X} top={LM_TOP} width={CELL_W} height={column} shown={activating} color={ACT} />
 
-          {/* over the diagram, so what's picked up out of it covers where it was */}
-          {working >= 0 && <Calc key={`calc-${tick}`} x={LAYER_W / 2} y={LM_CALC_Y} pieces={LAYER_CALCS[tick]} />}
-
           <text x={LAYER_W / 2} y={LM_END + LM_CAPTION} textAnchor="middle" className={CAPTION}>
             {LAYER_CAPTIONS[tick]}
           </text>
-        </svg>
-      </div>
+        </g>
+
+        {/* over both panels, so what's picked up out of either covers where it was */}
+        {working >= 0 && <Calc key={`calc-${tick}`} x={LAYER_W / 2} y={LM_Y + LM_CALC_Y} pieces={LAYER_CALCS[tick]} />}
+      </svg>
       {controls}
     </Figure>
   )

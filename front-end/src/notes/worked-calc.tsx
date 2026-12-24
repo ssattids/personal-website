@@ -13,8 +13,9 @@ const FADE = { duration: 0.4, ease: EASE }
 export type Spot = { x: number; y: number }
 // a piece of a calculation's line: plain text, a number that flies into it from the diagram, or the answer, which flies
 // back to its place. Its text can carry maths, set as `MathText` sets it
-// `rank` is when a number sets off, if not in its place along the line; numbers of the same rank set off together
-type Flying = { text: string; from: Spot; color?: string; rank?: number }
+// `rank` is when a number sets off, if not in its place along the line; numbers of the same rank set off together.
+// A number shown in more than one place in the diagram flies in from each of them at once: from `from`, and from `also`
+type Flying = { text: string; from: Spot; also?: Spot[]; color?: string; rank?: number }
 type Answer = { text: string; to: Spot; color?: string }
 export type Piece = string | Flying | Answer
 export const flies = (p: Piece): p is Flying => typeof p !== "string" && "from" in p
@@ -114,7 +115,7 @@ export const TERM_GAP = 0.4 // between one number setting off and the next
 const LIFT_SCALE = 1.3 // how much bigger a picked-up number grows
 const answerAt = (terms: number) => (terms - 1) * TERM_GAP + TRAVEL + 0.1
 export const downAt = (terms: number) => answerAt(terms) + 0.4
-const landAt = (terms: number) => downAt(terms) + TRAVEL
+export const landAt = (terms: number) => downAt(terms) + TRAVEL
 const CALC_SIZE = 12 // the calculation's font size
 export const CALC_CHAR = CHAR_EM * CALC_SIZE // and the width of a character of it
 const RING_PAD = 5 // a moving number's ring reaches this far past its ends
@@ -177,7 +178,14 @@ export function Calc({
   return (
     <g>
       {pieces.map((p, i) => {
-        if (flies(p)) return <Flyer key={i} text={p.text} color={p.color} from={p.from} to={middle(i)} at={setsOff(i)} />
+        if (flies(p))
+          return (
+            <g key={i}>
+              {[p.from, ...(p.also ?? [])].map((from, k) => (
+                <Flyer key={k} text={p.text} color={p.color} from={from} to={middle(i)} at={setsOff(i)} />
+              ))}
+            </g>
+          )
         if (answers(p))
           return (
             <g key={i}>
