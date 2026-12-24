@@ -1,4 +1,4 @@
-import { useRef } from "react"
+import { useRef, type ReactNode } from "react"
 import { motion, useReducedMotion } from "motion/react"
 
 import { Locator } from "@/components/locator"
@@ -11,7 +11,6 @@ import {
   Figure,
   Formula,
   H2,
-  H3,
   M,
   NoteLink,
   Section,
@@ -24,6 +23,8 @@ import {
   CHAR_EM,
   Landing,
   OPENING,
+  TERM_GAP,
+  TRAVEL,
   beatClock,
   bracketed,
   termsOf,
@@ -230,22 +231,6 @@ export function FeedForwardNetworksNote() {
       </Section>
 
       <Section>
-        <Locator name="where-it-fits-title">
-          <H2>Where feed-forward networks fit</H2>
-        </Locator>
-        <Locator name="where-it-fits">
-          <Bullets
-            items={[
-              "A feed-forward network is one kind of neural network. Neural networks are one part of machine learning, and machine learning is one part of AI.",
-            ]}
-          />
-        </Locator>
-        <Locator name="umbrella">
-          <Umbrella />
-        </Locator>
-      </Section>
-
-      <Section>
         <Locator name="forward-title">
           <H2>Data flows only forward</H2>
         </Locator>
@@ -334,140 +319,8 @@ export function FeedForwardNetworksNote() {
             ]}
           />
         </Locator>
-        <Locator name="layer-1-title">
-          <H3>Layer 1</H3>
-        </Locator>
-        <Locator name="layer-1">
-          <Bullets
-            items={[
-              <>
-                <M>{texColor(W1, "W_1")}</M> has a row of weights for each neuron: 4 rows, each with 2 weights, one for each
-                number of <M>{texColor(INPUT, "x")}</M>.
-              </>,
-              "Each row's weights times x, added up, plus its bias, gives that neuron's weighted sum. Then ReLU runs on each sum.",
-            ]}
-          />
-        </Locator>
-        <Locator name="layer-1-steps">
-          <LayerSteps {...LAYER_1} />
-        </Locator>
-        <Locator name="relu">
-          <Bullets
-            items={[
-              <>
-                ReLU turns every negative number into 0 and leaves the rest as they are.
-                <div className="mt-3">
-                  <Locator name="learn-more">
-                    <Accordion title="Learn more">
-                      <SubBullets
-                        items={[
-                          "ReLU is the simplest activation function. Others, like sigmoid and tanh, bend more smoothly.",
-                          <>
-                            For why a network needs one at all, see{" "}
-                            <NoteLink to="/notes/activation-functions">Activation functions</NoteLink>.
-                          </>,
-                        ]}
-                      />
-                    </Accordion>
-                  </Locator>
-                </div>
-              </>,
-            ]}
-          />
-        </Locator>
-        <Locator name="layer-2-title">
-          <H3>Layer 2</H3>
-        </Locator>
-        <Locator name="layer-2">
-          <Bullets
-            items={[
-              <>
-                Layer 2 does the same with its own weights, taking <M>{texColor(ACT, "a")}</M> as its input.{" "}
-                <M>{texColor(W2, "W_2")}</M> has 2 rows, one for each neuron, each with 4 weights, one for each activation.
-              </>,
-            ]}
-          />
-        </Locator>
-        <Locator name="layer-2-steps">
-          <LayerSteps {...LAYER_2} />
-        </Locator>
-        <Locator name="deeper">
-          <Bullets
-            items={[
-              "A deeper network is more of the same: each layer hands its result on to the next.",
-            ]}
-          />
-        </Locator>
-      </Section>
-
-      <Section>
-        <Locator name="examples-title">
-          <H2>Where they're used</H2>
-        </Locator>
-        <Locator name="classification-title">
-          <H3>Simple classification</H3>
-        </Locator>
-        <Locator name="classification">
-          <Bullets
-            items={[
-              <>
-                To sort things into classes, give the output layer one neuron per class. Say the 2 inputs describe an animal,
-                and the 2 outputs are scores for cat and dog.
-                <SubBullets
-                  items={[
-                    <>
-                      <NoteLink to="/notes/softmax">Softmax</NoteLink> turns the scores into probabilities that add up to 1,
-                      and the biggest wins.
-                    </>,
-                  ]}
-                />
-              </>,
-            ]}
-          />
-        </Locator>
-        <Locator name="classify">
-          <Classify />
-        </Locator>
-        <Locator name="curves-title">
-          <H3>Learning curves, not just straight lines</H3>
-        </Locator>
-        <Locator name="curves">
-          <Bullets
-            items={[
-              "Without an activation function, every layer only multiplies and adds. However many layers are stacked, the whole network can still only draw a straight line.",
-              <>
-                With ReLU between the layers, it can bend. Below is a tiny network, 1 input, 3 neurons and 1 output, with
-                and without ReLU. See <NoteLink to="/notes/activation-functions">Activation functions</NoteLink>.
-              </>,
-            ]}
-          />
-        </Locator>
-        <Locator name="bends">
-          <Bends />
-        </Locator>
-        <Locator name="transformers-title">
-          <H3>Inside transformers</H3>
-        </Locator>
-        <Locator name="transformers">
-          <Bullets
-            items={[
-              <>
-                A transformer layer has two parts. First attention, where the tokens of a sentence share information. Then a
-                feed-forward network, which works on each token on its own.
-                <SubBullets
-                  items={[
-                    <>
-                      For attention, see <NoteLink to="/notes/attention">Attention, visually explained</NoteLink>.
-                    </>,
-                  ]}
-                />
-              </>,
-              "Every token goes through the same feed-forward network, with the same weights, in its own lane. No token sees another.",
-            ]}
-          />
-        </Locator>
-        <Locator name="every-token">
-          <EveryToken />
+        <Locator name="layer-as-matrix">
+          <LayerAsMatrix />
         </Locator>
       </Section>
 
@@ -477,6 +330,73 @@ export function FeedForwardNetworksNote() {
         </Locator>
         <Locator name="faq">
           <div className="mt-4 space-y-3">
+            <Locator name="where-used">
+              <Accordion title="Where are feed-forward networks used?">
+                <Locator name="classification">
+                  <SubBullets
+                    items={[
+                      <>
+                        <strong className="text-foreground">For simple classification.</strong> To sort things into classes, give the output layer
+                        one neuron per class. Say the 2 inputs describe an animal, and the 2 outputs are scores for cat
+                        and dog.
+                        <SubBullets
+                          items={[
+                            <>
+                              <NoteLink to="/notes/softmax">Softmax</NoteLink> turns the scores into probabilities that
+                              add up to 1, and the biggest wins.
+                            </>,
+                          ]}
+                        />
+                      </>,
+                    ]}
+                  />
+                </Locator>
+                <Locator name="classify">
+                  <Classify />
+                </Locator>
+                <Locator name="curves">
+                  <SubBullets
+                    items={[
+                      <>
+                        <strong className="text-foreground">For learning curves, not just straight lines.</strong> Without an activation
+                        function, every layer only multiplies and adds. However many layers are stacked, the whole network
+                        can still only draw a straight line.
+                      </>,
+                      <>
+                        With ReLU between the layers, it can bend. Below is a tiny network, 1 input, 3 neurons and 1
+                        output, with and without ReLU. See{" "}
+                        <NoteLink to="/notes/activation-functions">Activation functions</NoteLink>.
+                      </>,
+                    ]}
+                  />
+                </Locator>
+                <Locator name="bends">
+                  <Bends />
+                </Locator>
+                <Locator name="transformers">
+                  <SubBullets
+                    items={[
+                      <>
+                        <strong className="text-foreground">Inside transformers.</strong> A transformer layer has two parts. First attention,
+                        where the tokens of a sentence share information. Then a feed-forward network, which works on each
+                        token on its own.
+                        <SubBullets
+                          items={[
+                            <>
+                              For attention, see <NoteLink to="/notes/attention">Attention, visually explained</NoteLink>.
+                            </>,
+                          ]}
+                        />
+                      </>,
+                      "Every token goes through the same feed-forward network, with the same weights, in its own lane. No token sees another.",
+                    ]}
+                  />
+                </Locator>
+                <Locator name="every-token">
+                  <EveryToken />
+                </Locator>
+              </Accordion>
+            </Locator>
             <Locator name="which-layer">
               <Accordion title="When should I use a feed-forward layer instead of attention, a CNN or an RNN?">
                 <Locator name="structure">
@@ -632,84 +552,6 @@ const FORMULA = [
   `${texColor(SUM, "u")} &= ${texColor(W2, "W_2")} ${texColor(ACT, "a")} + ${texColor(W2, "b_2")} && ${texNote("layer 2")}`,
   "\\end{aligned}",
 ].join(" ")
-
-// ---- where feed-forward networks fit: AI, then machine learning, then neural networks, one inside the other ----
-
-// viewBox units: three rounded boxes, each inside the last, named at its top left with examples at its top right; inside
-// the innermost, a box for each of three kinds of neural network, the feed-forward one picked out
-const UM_W = 640
-const UM_H = 262
-const UM_TOP = 12 // the outer box's top
-const UM_STEP_DOWN = 44 // each box's top is this far under the last's: room for its name
-const UM_STEP_IN = 40 // and its sides this far in
-const UM_STEP_UP = 12 // and its bottom this far up
-const UM_LABEL = 22 // a box's name, this far under its top
-const UM_LABEL_IN = 14 // and this far in from its side
-const UM_KINDS_TOP = 146 // the kinds of neural network
-const UM_KINDS_H = 72
-const UM_KIND_W = 136
-const UM_KIND_GAP = 12
-const UM_RINGS = [
-  { name: "artificial intelligence", examples: "rules, search, planning" },
-  { name: "machine learning", examples: "decision trees, linear regression" },
-  { name: "neural networks", examples: "layers of weights, learned from data" },
-]
-const UM_KINDS = [
-  { name: "feed-forward", what: "data flows one way", picked: true },
-  { name: "convolutional", what: "slides over images", picked: false },
-  { name: "recurrent", what: "loops back in time", picked: false },
-]
-
-function Umbrella() {
-  const kindsLeft = (UM_W - UM_KINDS.length * UM_KIND_W - (UM_KINDS.length - 1) * UM_KIND_GAP) / 2
-  return (
-    <Figure caption="A feed-forward network is the simplest kind of neural network: data goes straight through, with no loops.">
-      <svg viewBox={`0 0 ${UM_W} ${UM_H}`} className="w-full select-none">
-        {UM_RINGS.map(({ name, examples }, k) => {
-          const [left, top] = [UM_TOP + k * UM_STEP_IN, UM_TOP + k * UM_STEP_DOWN]
-          const [right, bottom] = [UM_W - left, UM_H - UM_TOP - k * UM_STEP_UP]
-          return (
-            <g key={name}>
-              <rect x={left} y={top} width={right - left} height={bottom - top} rx={16} fill="none" className="stroke-foreground/20" />
-              <text x={left + UM_LABEL_IN} y={top + UM_LABEL} className="fill-foreground font-mono text-[12px]">
-                {name}
-              </text>
-              <text x={right - UM_LABEL_IN} y={top + UM_LABEL} textAnchor="end" className={NAME}>
-                {examples}
-              </text>
-            </g>
-          )
-        })}
-        {UM_KINDS.map(({ name, what, picked }, k) => {
-          const left = kindsLeft + k * (UM_KIND_W + UM_KIND_GAP)
-          const middle = left + UM_KIND_W / 2
-          return (
-            <g key={name}>
-              <rect
-                x={left}
-                y={UM_KINDS_TOP}
-                width={UM_KIND_W}
-                height={UM_KINDS_H}
-                rx={10}
-                className={picked ? "fill-foreground/5 stroke-foreground" : "fill-none stroke-foreground/20"}
-                strokeWidth={picked ? 1.5 : 1}
-              />
-              <text
-                {...wordAt(middle, UM_KINDS_TOP + UM_KINDS_H / 2 - 9)}
-                className={cn("font-mono text-[12px]", picked ? "fill-foreground" : "fill-muted-foreground")}
-              >
-                {name}
-              </text>
-              <text {...wordAt(middle, UM_KINDS_TOP + UM_KINDS_H / 2 + 11)} className={NAME}>
-                {what}
-              </text>
-            </g>
-          )
-        })}
-      </svg>
-    </Figure>
-  )
-}
 
 // ---- data flows only forward: the example's numbers riding a conveyor belt through the two layers ----
 
@@ -970,248 +812,364 @@ function Network() {
   )
 }
 
-// ---- inside a layer: its weights times its input plus its biases, worked out a row at a time, then ReLU if it follows ----
+// ---- inside a layer: layer 1 as a network on top, and as a matrix multiplication under it. Each step works out one
+// neuron: its lines are drawn in above while its row is worked out below, and its sum lands in both. Then ReLU ----
 
-type LayerStepsProps = {
-  inputs: number[]
-  input: { name: string; letter: string; color: string }
-  weights: number[][]
-  biases: number[]
-  weight: { letter: string; bias: string; color: string }
-  output: { name: string; letter: string }
-  // the activation function after the layer, and what it gives back
-  activation?: { name: string; letter: string }
-  // one for the opening, one for each row, and one for the activation function
-  captions: string[]
-  // how long a row's calculation lasts: more numbers take longer to fly up
-  rowBeats: number
-}
-
-const LAYER_1: LayerStepsProps = {
-  inputs: X,
-  input: { name: "input", letter: "x", color: INPUT },
-  weights: W1_ROWS,
-  biases: B1,
-  weight: { letter: "W₁", bias: "b₁", color: W1 },
-  output: { name: "weighted sums", letter: "z" },
-  activation: { name: "after ReLU", letter: "a" },
-  captions: [
-    "layer 1: 4 neurons, each with a row of weights in W₁ and a bias in b₁",
-    "neuron 1: its 2 weights times x, added up, plus its bias",
-    "neuron 2 the same, with its own weights and bias",
-    "neuron 3: this one comes out negative",
-    "neuron 4: negative too. Every neuron used all of x",
-    "ReLU on each number on its own: negatives become 0, the rest pass through",
-  ],
-  rowBeats: 7,
-}
-
-const LAYER_2: LayerStepsProps = {
-  inputs: RUN.a,
-  input: { name: "activations", letter: "a", color: ACT },
-  weights: W2_ROWS,
-  biases: B2,
-  weight: { letter: "W₂", bias: "b₂", color: W2 },
-  output: { name: "output", letter: "u" },
-  captions: [
-    "layer 2: 2 neurons, each with 4 weights, one for each activation",
-    "neuron 1: its 4 weights times a, added up, plus its bias",
-    "neuron 2 the same: the network's 2 outputs",
-  ],
-  rowBeats: 9,
-}
-
-// viewBox units: the calculation along the top. Under it, flowing right along each row: its weights, the inputs (one
-// row of them, level with the middle of the rows), its bias, its weighted sum, and ReLU and its activation
-const LS_W = 640
-const LS_CALC_Y = 24
-const LS_NAME_Y = 66 // the parts' names, over them
-const LS_TOP = 80 // the first row's cells
-const LS_ROW = 32 // from one row to the next
-const LS_SIGN = 48 // between two parts, holding the sign between them, and room for their names
-const LS_EQUALS = 68 // the gap holding the =, wider: the weighted sums' name is the longest
-const LS_RELU = 130 // the length of ReLU's lines, from the weighted sums to the activations
-const LS_RING = 3 // how far the outline round what a step uses sits outside its cells
-const LS_CAPTION = 34 // from the last row's bottom to the caption
-const LS_BOTTOM = 14 // under the caption
-const ACTIVATING = 4 // beats: ReLU's lines stream, then the activations rise in
+const ROW_BEATS = 7 // a neuron's step: its 5 numbers fly up, and its sum lands back down
+const ACTIVATING = 4 // beats: ReLU's lines are drawn, then the activations rise in
 const ACTIVATED_AT = 1 // seconds into that step
+const LAYER_CLOCK = beatClock([OPENING, ...W1_ROWS.map(() => ROW_BEATS), ACTIVATING])
+// one for the opening, one for each neuron, and one for ReLU
+const LAYER_CAPTIONS = [
+  "one input x, 2 numbers, into a layer of 4 neurons",
+  "neuron 1: each line is a weight times a number of x; add them, plus the bias",
+  "neuron 2: its own lines, its own row of W₁ and its own bias",
+  "neuron 3: this one comes out negative",
+  "neuron 4: negative too. Every neuron used all of x",
+  "ReLU on each sum on its own: negatives become 0, the rest pass through",
+]
+const LAYER_W = 640 // both panels' width
+const ROW = 32 // from one neuron's row to the next, in both panels
+const RING = 3 // how far the outline round what a step uses sits outside its cells
 
-// where everything goes: the parts' left edges, left to right, with the whole lot centred
-function layerLayout({ inputs, weights, activation }: LayerStepsProps) {
-  const [ins, outs] = [inputs.length, weights.length]
-  const x = span(ins) + LS_SIGN
-  const b = x + span(ins) + LS_SIGN
-  const z = b + CELL_W + LS_EQUALS
-  const a = z + CELL_W + LS_RELU
-  const left = (LS_W - (activation ? a + CELL_W : z + CELL_W)) / 2
-  const at = { w: left, x: left + x, b: left + b, z: left + z, a: left + a }
-  const top = (j: number) => LS_TOP + j * LS_ROW
-  const bottom = top(outs - 1) + CELL_H
-  const middle = (LS_TOP + bottom) / 2
-  return {
-    at,
-    top,
-    middle,
-    xTop: middle - CELL_H / 2,
-    weight: (j: number, i: number) => cellAt(at.w + i * PITCH, top(j)),
-    input: (i: number) => cellAt(at.x + i * PITCH, middle - CELL_H / 2),
-    bias: (j: number) => cellAt(at.b, top(j)),
-    sum: (j: number) => cellAt(at.z, top(j)),
-    act: (j: number) => cellAt(at.a, top(j)),
-    height: bottom + LS_CAPTION + LS_BOTTOM,
-    caption: bottom + LS_CAPTION,
-  }
+// the bottom panel, viewBox units: the calculation along the top. Under it, flowing right along each row: its weights,
+// the input (one row of it, level with the middle of the rows), its bias, its weighted sum, and ReLU and its activation
+const LM_CALC_Y = 24
+const LM_NAME_Y = 66 // the parts' names, over them
+const LM_TOP = 80 // the first row's cells
+const LM_SIGN = 48 // between two parts, holding the sign between them, and room for their names
+const LM_EQUALS = 68 // the gap holding the =, wider: the weighted sums' name is the longest
+const LM_RELU = 130 // the length of ReLU's lines, from the weighted sums to the activations
+const LM_CAPTION = 34 // from the last row's bottom to the caption
+const LM_BOTTOM = 14 // under the caption
+// the parts' left edges, left to right, with the whole lot centred: weights, input, biases, sums and activations
+const LM_W_X = (LAYER_W - (2 * span(X.length) + 2 * LM_SIGN + 3 * CELL_W + LM_EQUALS + LM_RELU)) / 2
+const LM_X_X = LM_W_X + span(X.length) + LM_SIGN
+const LM_B_X = LM_X_X + span(X.length) + LM_SIGN
+const LM_Z_X = LM_B_X + CELL_W + LM_EQUALS
+const LM_A_X = LM_Z_X + CELL_W + LM_RELU
+const LM_END = LM_TOP + (W1_ROWS.length - 1) * ROW + CELL_H // the last row's bottom
+const LM_MIDDLE = (LM_TOP + LM_END) / 2
+const LM_H = LM_END + LM_CAPTION + LM_BOTTOM
+const lmTop = (j: number) => LM_TOP + j * ROW
+const lmWeight = (j: number, i: number) => cellAt(LM_W_X + i * PITCH, lmTop(j))
+const lmInput = (i: number) => cellAt(LM_X_X + i * PITCH, LM_MIDDLE - CELL_H / 2)
+const lmBias = (j: number) => cellAt(LM_B_X, lmTop(j))
+const lmSum = (j: number) => cellAt(LM_Z_X, lmTop(j))
+const lmAct = (j: number) => cellAt(LM_A_X, lmTop(j))
+
+// the top panel, viewBox units: input x, the neurons' weighted sums and their activations, flowing right. The sums and
+// activations sit right over their columns in the panel below, and x over the input there
+const LN_NAME_Y = 20 // the parts' names, over them
+const LN_TOP = 34 // the first neuron's box
+const LN_SPREAD = 64 // between x's 2 boxes, centred on the neurons
+const LN_LABEL_GAP = 8 // between x₁ and x₂'s names and their boxes
+const LN_X_X = LM_X_X + span(X.length) / 2 - CELL_W / 2 // x's column
+const LN_END = LN_TOP + (W1_ROWS.length - 1) * ROW + CELL_H // the last neuron's bottom
+const LN_MIDDLE = (LN_TOP + LN_END) / 2
+const LN_H = LN_END + 12
+const lnInput = (i: number): Spot => ({ x: LN_X_X + CELL_W / 2, y: LN_MIDDLE + (i - (X.length - 1) / 2) * LN_SPREAD })
+const lnSum = (j: number) => cellAt(LM_Z_X, LN_TOP + j * ROW)
+const lnAct = (j: number) => cellAt(LM_A_X, LN_TOP + j * ROW)
+
+// a line from x to a neuron is that neuron's weight times that number of x: it's drawn in from when the weight sets off
+// for the calculation until the number it multiplies has landed there. ReLU's lines are drawn in before the activations
+// rise in
+const lineAt = (i: number) => 2 * i * TERM_GAP
+const LINE_OVER = TERM_GAP + TRAVEL
+const RELU_AT = 0.2
+const RELU_OVER = 0.6
+
+// what each neuron's step works out: each weight times the number of x it multiplies, in turn, then the bias, so each
+// of the neuron's lines is drawn in as its own pair flies up: 1 × 2 + (−1) × 1 + 0 = 1
+const LAYER_CALCS: Piece[][] = [
+  [],
+  ...W1_ROWS.map((row, j): Piece[] => [
+    ...row.flatMap((w, i): Piece[] => [
+      ...(i > 0 ? [" + "] : []),
+      ...bracketed(w, { text: fmt(w), from: lmWeight(j, i), color: W1 }),
+      " × ",
+      ...bracketed(X[i], { text: fmt(X[i]), from: lmInput(i), color: INPUT }),
+    ]),
+    " + ",
+    ...bracketed(B1[j], { text: fmt(B1[j]), from: lmBias(j), color: W1 }),
+    " = ",
+    { text: fmt(RUN.z[j]), to: lmSum(j), color: SUM },
+  ]),
+]
+const SUM_SCALE = largest(RUN.z) // the sums and activations are shaded against the same number, so what ReLU changes shows
+
+// a line still to be drawn in: faint, so the shape of what's coming shows
+function FaintLine({ from, to }: { from: Spot; to: Spot }) {
+  return <path d={`M${from.x},${from.y} L${to.x},${to.y}`} fill="none" strokeWidth={1} className="stroke-foreground/10" />
 }
 
-function LayerSteps(props: LayerStepsProps) {
-  const { inputs, input, weights, biases, weight, output, activation, captions, rowBeats } = props
-  const ref = useRef<SVGSVGElement>(null)
-  const L = layerLayout(props)
-  const [ins, outs] = [inputs.length, weights.length]
-  const sums = linear(weights, biases, inputs)
-  const acts = sums.map(relu)
+// a line drawn in from one end to the other while `drawing`, starting `at` seconds into the step and taking `over`;
+// otherwise simply there. With `arrow` it ends in an arrowhead, which shows once the line reaches it
+function DrawnLine({
+  from,
+  to,
+  color,
+  width,
+  opacity,
+  drawing,
+  at,
+  over,
+  arrow = false,
+}: {
+  from: Spot
+  to: Spot
+  color: string
+  width: number
+  opacity: number
+  drawing: boolean
+  at: number
+  over: number
+  arrow?: boolean
+}) {
+  return (
+    <g>
+      <motion.path
+        key={String(drawing)}
+        d={`M${from.x},${from.y} L${to.x},${to.y}`}
+        fill="none"
+        stroke={color}
+        strokeOpacity={opacity}
+        strokeWidth={width}
+        initial={drawing ? { pathLength: 0 } : false}
+        animate={{ pathLength: 1 }}
+        transition={{ duration: over, delay: at, ease: "easeInOut" }}
+      />
+      {arrow && (
+        <motion.path
+          key={`arrow-${drawing}`}
+          d={arrowhead(to.x, to.y)}
+          fill="none"
+          stroke={color}
+          strokeWidth={1.5}
+          initial={drawing ? { opacity: 0 } : false}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.2, delay: at + over }}
+        />
+      )}
+    </g>
+  )
+}
 
-  // it opens on the weights, biases and inputs; a step works out each row's weighted sum; then, if one follows, a step
-  // runs them all through the activation function
-  const clock = beatClock([OPENING, ...sums.map(() => rowBeats), ...(activation ? [ACTIVATING] : [])])
-  const { tick, live, controls } = useBeatSteps(ref, clock)
-  const now = (t: number) => live && tick === t
-  const sumStep = (j: number) => 1 + j
-  const actStep = 1 + outs
-  const working = sums.findIndex((_, j) => now(sumStep(j)))
-  const activating = !!activation && now(actStep)
-
-  // each row's calculation: its weights fly up first, then the inputs they multiply, then its bias
-  const calcs: Piece[][] = [
-    [],
-    ...weights.map((row, j): Piece[] => [
-      ...row.flatMap((w, i): Piece[] => [
-        ...(i > 0 ? [" + "] : []),
-        ...bracketed(w, { text: fmt(w), from: L.weight(j, i), color: weight.color, rank: i }),
-        " × ",
-        ...bracketed(inputs[i], { text: fmt(inputs[i]), from: L.input(i), color: input.color, rank: ins + i }),
-      ]),
-      " + ",
-      ...bracketed(biases[j], { text: fmt(biases[j]), from: L.bias(j), color: weight.color, rank: 2 * ins }),
-      " = ",
-      { text: fmt(sums[j]), to: L.sum(j), color: SUM },
-    ]),
-  ]
-
-  // the names over the parts, each with its letter in its colour, and the signs between them
-  const names = [
-    { x: L.at.w + span(ins) / 2, name: "weights", letter: weight.letter, color: weight.color },
-    { x: L.at.x + span(ins) / 2, name: input.name, letter: input.letter, color: input.color },
-    { x: L.bias(0).x, name: "biases", letter: weight.bias, color: weight.color },
-    { x: L.sum(0).x, name: output.name, letter: output.letter, color: SUM },
-    ...(activation ? [{ x: L.act(0).x, name: activation.name, letter: activation.letter, color: ACT }] : []),
-  ]
-  const signs = [
-    { sign: "×", x: (L.at.w + span(ins) + L.at.x) / 2 },
-    { sign: "+", x: (L.at.x + span(ins) + L.at.b) / 2 },
-    { sign: "=", x: (L.at.b + CELL_W + L.at.z) / 2 },
-  ]
-  const weightScale = largest(weights.flat())
-  const sumScale = largest(sums)
-  const reluSpot = { x: (L.at.z + CELL_W + L.at.a) / 2, y: L.middle }
-
-  // an outline round what a step uses, in the colour of what it holds, gliding from row to row
-  const ring = (x: number, top: number, width: number, height: number, shown: boolean, color: string) => (
+// an outline round what a step uses, in the colour of what it holds, gliding from row to row
+function Ring({ x, top, width, height, shown, color }: { x: number; top: number; width: number; height: number; shown: boolean; color: string }) {
+  return (
     <rect
-      width={width + 2 * LS_RING}
-      height={height + 2 * LS_RING}
+      width={width + 2 * RING}
+      height={height + 2 * RING}
       rx={6}
       fill="none"
       strokeWidth={1.5}
       stroke={color}
       className="pointer-events-none"
       style={{
-        transform: `translate(${x - LS_RING}px, ${top - LS_RING}px)`,
+        transform: `translate(${x - RING}px, ${top - RING}px)`,
         opacity: shown ? 1 : 0,
         transition: "transform 300ms ease-out, opacity 300ms",
       }}
     />
   )
+}
+
+// an activation: on ReLU's step it rises in once ReLU's lines are drawn; after that it's simply there
+function Rising({ rising, children }: { rising: boolean; children: ReactNode }) {
+  return (
+    <motion.g
+      key={String(rising)}
+      initial={rising ? { opacity: 0, y: RISE } : false}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ ...FADE, delay: ACTIVATED_AT }}
+    >
+      {children}
+    </motion.g>
+  )
+}
+
+function LayerAsMatrix() {
+  const ref = useRef<HTMLDivElement>(null)
+  const { tick, live, controls } = useBeatSteps(ref, LAYER_CLOCK)
+  const now = (t: number) => live && tick === t
+  // it opens on the weights, biases and input; a step works out each neuron; then a step runs every sum through ReLU
+  const sumStep = (j: number) => 1 + j
+  const actStep = 1 + W1_ROWS.length
+  const working = W1_ROWS.findIndex((_, j) => now(sumStep(j)))
+  const activating = now(actStep)
   const row = Math.max(working, 0)
-  const column = L.top(outs - 1) + CELL_H - L.top(0) // the height of a column of all the rows
+  const terms = (j: number) => termsOf(LAYER_CALCS[sumStep(j)])
+
+  // the names over the parts, each with its letter in its colour, and the signs between them
+  const names = [
+    { x: LM_W_X + span(X.length) / 2, name: "weights", letter: "W₁", color: W1 },
+    { x: LM_X_X + span(X.length) / 2, name: "input", letter: "x", color: INPUT },
+    { x: lmBias(0).x, name: "biases", letter: "b₁", color: W1 },
+    { x: lmSum(0).x, name: "weighted sums", letter: "z", color: SUM },
+    { x: lmAct(0).x, name: "after ReLU", letter: "a", color: ACT },
+  ]
+  const topNames = [
+    { x: lnInput(0).x, name: "input", letter: "x", color: INPUT },
+    { x: (LN_X_X + CELL_W + LM_Z_X) / 2, name: "weights", letter: "W₁", color: W1 },
+    { x: lnSum(0).x, name: "weighted sums", letter: "z", color: SUM },
+    { x: lnAct(0).x, name: "after ReLU", letter: "a", color: ACT },
+  ]
+  const signs = [
+    { sign: "×", x: (LM_W_X + span(X.length) + LM_X_X) / 2 },
+    { sign: "+", x: (LM_X_X + span(X.length) + LM_B_X) / 2 },
+    { sign: "=", x: (LM_B_X + CELL_W + LM_Z_X) / 2 },
+  ]
+  const reluX = (LM_Z_X + CELL_W + LM_A_X) / 2 // ReLU's name, between its lines, in both panels
+  const column = LM_END - LM_TOP // the height of a column of all the rows
+  const name = (x: number, y: number, text: string, letter: string, color: string) => (
+    <text key={text + letter} x={x} y={y} textAnchor="middle" className={NAME}>
+      {text} <tspan style={{ fill: color }}>{letter}</tspan>
+    </text>
+  )
+  const reluName = (y: number) => (
+    <text {...wordAt(reluX, y)} fill={ACT} className="font-mono text-[11px]">
+      ReLU
+    </text>
+  )
 
   return (
-    <Figure>
-      <svg ref={ref} viewBox={`0 0 ${LS_W} ${L.height}`} className="w-full select-none">
-        {names.map(({ x, name, letter, color }) => (
-          <text key={letter} x={x} y={LS_NAME_Y} textAnchor="middle" className={NAME}>
-            {name} <tspan style={{ fill: color }}>{letter}</tspan>
-          </text>
-        ))}
-        {signs.map(({ sign, x }) => (
-          <text key={sign} {...wordAt(x, L.middle)} className="fill-muted-foreground font-mono text-[16px]">
-            {sign}
-          </text>
-        ))}
-
-        {/* each row, flowing right: its weights and bias, then its weighted sum and activation as they're worked out */}
-        {weights.map((ws, j) => (
-          <g key={j}>
-            {ws.map((w, i) => (
-              <Cell key={i} at={L.weight(j, i)} value={w} color={weight.color} scale={weightScale} />
-            ))}
-            <Cell at={L.bias(j)} value={biases[j]} color={weight.color} scale={weightScale} />
-            <EmptyCell at={L.sum(j)} />
-            {tick >= sumStep(j) && (
-              <Landing landing={now(sumStep(j))} terms={termsOf(calcs[sumStep(j)])}>
-                <Cell at={L.sum(j)} value={sums[j]} color={SUM} scale={sumScale} />
-              </Landing>
-            )}
-            {activation && (
-              <>
-                {/* its ReLU line streams only while the sums are going through ReLU */}
-                <Wire
-                  from={{ x: L.at.z + CELL_W + GAP, y: L.sum(j).y }}
-                  to={{ x: L.at.a - GAP, y: L.sum(j).y }}
-                  color={ACT}
-                  arrow
-                  moving={activating}
-                />
-                <EmptyCell at={L.act(j)} />
+    <Figure caption="A neuron's lines are its row of W₁: drawing them in and working out that row are the same calculation.">
+      <div ref={ref}>
+        {/* the network: each neuron's lines from x are drawn in on its step, then ReLU's lines on the last */}
+        <svg viewBox={`0 0 ${LAYER_W} ${LN_H}`} className="w-full select-none">
+          {topNames.map((n) => name(n.x, LN_NAME_Y, n.name, n.letter, n.color))}
+          {W1_ROWS.map((ws, j) =>
+            ws.map((w, i) => {
+              const ends = { from: { x: LN_X_X + CELL_W + GAP, y: lnInput(i).y }, to: { x: LM_Z_X - GAP, y: lnSum(j).y } }
+              return (
+                <g key={`w-${j}-${i}`}>
+                  <FaintLine {...ends} />
+                  {tick >= sumStep(j) && (
+                    <DrawnLine
+                      {...ends}
+                      color={W1}
+                      width={weightWidth(w, W1_SCALE)}
+                      opacity={now(sumStep(j)) ? 1 : weightOpacity(w, W1_SCALE)}
+                      drawing={now(sumStep(j))}
+                      at={lineAt(i)}
+                      over={LINE_OVER}
+                    />
+                  )}
+                </g>
+              )
+            }),
+          )}
+          {RUN.z.map((_, j) => {
+            const ends = { from: { x: LM_Z_X + CELL_W + GAP, y: lnSum(j).y }, to: { x: LM_A_X - GAP, y: lnSum(j).y } }
+            return (
+              <g key={`relu-${j}`}>
+                <FaintLine {...ends} />
                 {tick >= actStep && (
-                  <motion.g
-                    key={String(activating)}
-                    initial={activating ? { opacity: 0, y: RISE } : false}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ ...FADE, delay: ACTIVATED_AT }}
-                  >
-                    <Cell at={L.act(j)} value={acts[j]} color={ACT} scale={sumScale} />
-                  </motion.g>
+                  <DrawnLine {...ends} color={ACT} width={1.5} opacity={0.6} drawing={activating} at={RELU_AT} over={RELU_OVER} arrow />
                 )}
-              </>
-            )}
-          </g>
-        ))}
-        {inputs.map((v, i) => (
-          <Cell key={i} at={L.input(i)} value={v} color={input.color} scale={largest(inputs)} />
-        ))}
-        {activation && (
-          <text {...wordAt(reluSpot.x, reluSpot.y)} fill={ACT} className="font-mono text-[11px]">
-            ReLU
+              </g>
+            )
+          })}
+          {reluName(LN_MIDDLE)}
+          {X.map((v, i) => (
+            <g key={`x-${i}`}>
+              <text x={LN_X_X - LN_LABEL_GAP} y={lnInput(i).y} dy="0.35em" textAnchor="end" fill={INPUT} className="font-mono text-[11px]">
+                x{"₁₂₃₄"[i]}
+              </text>
+              <Cell at={lnInput(i)} value={v} color={INPUT} scale={largest(X)} />
+            </g>
+          ))}
+          {RUN.z.map((z, j) => (
+            <g key={`z-${j}`}>
+              <EmptyCell at={lnSum(j)} />
+              {tick >= sumStep(j) && (
+                <Landing landing={now(sumStep(j))} terms={terms(j)}>
+                  <Cell at={lnSum(j)} value={z} color={SUM} scale={SUM_SCALE} />
+                </Landing>
+              )}
+              <EmptyCell at={lnAct(j)} />
+              {tick >= actStep && (
+                <Rising rising={activating}>
+                  <Cell at={lnAct(j)} value={RUN.a[j]} color={ACT} scale={SUM_SCALE} />
+                </Rising>
+              )}
+            </g>
+          ))}
+          {/* x and the neuron being worked out; or every sum, and the activations ReLU makes */}
+          <Ring
+            x={LN_X_X}
+            top={lnInput(0).y - CELL_H / 2}
+            width={CELL_W}
+            height={(X.length - 1) * LN_SPREAD + CELL_H}
+            shown={working >= 0}
+            color={INPUT}
+          />
+          <Ring x={LM_Z_X} top={LN_TOP + row * ROW} width={CELL_W} height={CELL_H} shown={working >= 0} color={SUM} />
+          <Ring x={LM_Z_X} top={LN_TOP} width={CELL_W} height={LN_END - LN_TOP} shown={activating} color={SUM} />
+          <Ring x={LM_A_X} top={LN_TOP} width={CELL_W} height={LN_END - LN_TOP} shown={activating} color={ACT} />
+        </svg>
+
+        <div className="my-4 border-t border-dashed" />
+
+        {/* the matrix multiplication: a neuron's row worked out on its step, then ReLU on every sum */}
+        <svg viewBox={`0 0 ${LAYER_W} ${LM_H}`} className="w-full select-none">
+          {names.map((n) => name(n.x, LM_NAME_Y, n.name, n.letter, n.color))}
+          {signs.map(({ sign, x }) => (
+            <text key={sign} {...wordAt(x, LM_MIDDLE)} className="fill-muted-foreground font-mono text-[16px]">
+              {sign}
+            </text>
+          ))}
+          {W1_ROWS.map((ws, j) => (
+            <g key={j}>
+              {ws.map((w, i) => (
+                <Cell key={i} at={lmWeight(j, i)} value={w} color={W1} scale={W1_SCALE} />
+              ))}
+              <Cell at={lmBias(j)} value={B1[j]} color={W1} scale={W1_SCALE} />
+              <EmptyCell at={lmSum(j)} />
+              {tick >= sumStep(j) && (
+                <Landing landing={now(sumStep(j))} terms={terms(j)}>
+                  <Cell at={lmSum(j)} value={RUN.z[j]} color={SUM} scale={SUM_SCALE} />
+                </Landing>
+              )}
+              {/* its ReLU line streams only while the sums are going through ReLU */}
+              <Wire
+                from={{ x: LM_Z_X + CELL_W + GAP, y: lmSum(j).y }}
+                to={{ x: LM_A_X - GAP, y: lmSum(j).y }}
+                color={ACT}
+                arrow
+                moving={activating}
+              />
+              <EmptyCell at={lmAct(j)} />
+              {tick >= actStep && (
+                <Rising rising={activating}>
+                  <Cell at={lmAct(j)} value={RUN.a[j]} color={ACT} scale={SUM_SCALE} />
+                </Rising>
+              )}
+            </g>
+          ))}
+          {X.map((v, i) => (
+            <Cell key={i} at={lmInput(i)} value={v} color={INPUT} scale={largest(X)} />
+          ))}
+          {reluName(LM_MIDDLE)}
+
+          {/* the neuron's weights, the input, its bias and the sum they make; or every sum, and the activations */}
+          <Ring x={LM_W_X} top={lmTop(row)} width={span(X.length)} height={CELL_H} shown={working >= 0} color={W1} />
+          <Ring x={LM_X_X} top={LM_MIDDLE - CELL_H / 2} width={span(X.length)} height={CELL_H} shown={working >= 0} color={INPUT} />
+          <Ring x={LM_B_X} top={lmTop(row)} width={CELL_W} height={CELL_H} shown={working >= 0} color={W1} />
+          <Ring x={LM_Z_X} top={lmTop(row)} width={CELL_W} height={CELL_H} shown={working >= 0} color={SUM} />
+          <Ring x={LM_Z_X} top={LM_TOP} width={CELL_W} height={column} shown={activating} color={SUM} />
+          <Ring x={LM_A_X} top={LM_TOP} width={CELL_W} height={column} shown={activating} color={ACT} />
+
+          {/* over the diagram, so what's picked up out of it covers where it was */}
+          {working >= 0 && <Calc key={`calc-${tick}`} x={LAYER_W / 2} y={LM_CALC_Y} pieces={LAYER_CALCS[tick]} />}
+
+          <text x={LAYER_W / 2} y={LM_END + LM_CAPTION} textAnchor="middle" className={CAPTION}>
+            {LAYER_CAPTIONS[tick]}
           </text>
-        )}
-
-        {/* a row's weights, the inputs, its bias and the sum they make; or every sum, and the activations ReLU makes */}
-        {ring(L.at.w, L.top(row), span(ins), CELL_H, working >= 0, weight.color)}
-        {ring(L.at.x, L.xTop, span(ins), CELL_H, working >= 0, input.color)}
-        {ring(L.at.b, L.top(row), CELL_W, CELL_H, working >= 0, weight.color)}
-        {ring(L.at.z, L.top(row), CELL_W, CELL_H, working >= 0, SUM)}
-        {activation && ring(L.at.z, L.top(0), CELL_W, column, activating, SUM)}
-        {activation && ring(L.at.a, L.top(0), CELL_W, column, activating, ACT)}
-
-        {/* over the diagram, so what's picked up out of it covers where it was */}
-        {working >= 0 && <Calc key={`calc-${tick}`} x={LS_W / 2} y={LS_CALC_Y} pieces={calcs[tick]} />}
-
-        <text x={LS_W / 2} y={L.caption} textAnchor="middle" className={CAPTION}>
-          {captions[tick]}
-        </text>
-      </svg>
+        </svg>
+      </div>
       {controls}
     </Figure>
   )

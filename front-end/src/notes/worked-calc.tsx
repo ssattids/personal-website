@@ -109,8 +109,8 @@ export function MathText({
 // then a copy of it goes back to its place, as in the normalization note
 const LIFT = 0.3 // being picked up
 const FLY = 0.5 // and flying
-const TRAVEL = LIFT + FLY
-const TERM_GAP = 0.4 // between one number setting off and the next
+export const TRAVEL = LIFT + FLY
+export const TERM_GAP = 0.4 // between one number setting off and the next
 const LIFT_SCALE = 1.3 // how much bigger a picked-up number grows
 const answerAt = (terms: number) => (terms - 1) * TERM_GAP + TRAVEL + 0.1
 export const downAt = (terms: number) => answerAt(terms) + 0.4
