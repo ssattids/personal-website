@@ -245,19 +245,28 @@ export function FeedForwardNetworksNote() {
         <Locator name="assumes-little">
           <Bullets
             items={[
+              "It assumes very little about the order or position of your data, unlike other networks (e.g. CNNs, RNNs, attention).",
               <>
-                It assumes very little about the order or position of your data, unlike other networks (e.g. CNNs, RNNs,
-                attention).
+                Good for:
                 <SubBullets
-                  items={[
-                    "Good for: table-style data, like house size, age and price.",
-                    "Good for: building blocks inside much bigger models.",
-                  ]}
+                  items={["Table-style data, like house size, age and price.", "Building blocks inside much bigger models."]}
                 />
               </>,
-              "Every input gets its own weight for every output.",
             ]}
           />
+        </Locator>
+        <Locator name="good-for">
+          <GoodFor />
+        </Locator>
+        <Locator name="every-input">
+          <Bullets
+            items={[
+              "Since there is no assumption about the order or position of your data, every input gets its own weight and we let the network learn how to combine them.",
+            ]}
+          />
+        </Locator>
+        <Locator name="own-weights">
+          <OwnWeights />
         </Locator>
       </Section>
 
@@ -343,12 +352,12 @@ export function FeedForwardNetworksNote() {
 
       <Section>
         <Locator name="activations-title">
-          <H2>Activations are critical to learn from data more effectively</H2>
+          <H2>Activations functions are critical to learn from data more effectively</H2>
         </Locator>
         <Locator name="activations">
           <Bullets
             items={[
-              "Activations introduce non-linearity. This lets a network learn far more complicated patterns in the data.",
+              "Activations functions introduce non-linearity - this lets a network learn non linear decision boundaries and far more complicated patterns in the data.",
               <>
                 Learn more in this article: <NoteLink to="/notes/activation-functions">Activation functions</NoteLink>.
               </>,
@@ -777,6 +786,222 @@ function FitsALine() {
         {PL_DATA.map(({ t, v }) => (
           <circle key={t} cx={plx(t)} cy={ply(v)} r={PL_DOT} className="fill-foreground stroke-card" strokeWidth={1.5} />
         ))}
+      </svg>
+    </Figure>
+  )
+}
+
+// ---- good for: two plain picture cards, a table and a stack of blocks, all in the foreground colour. They rise in one
+// after the other as the figure comes into view, then stay still ----
+
+// viewBox units: the two cards side by side, centred, each with its picture over its name
+const GF_W = 640
+const GF_H = 196
+const GF_CARD_TOP = 12
+const GF_CARD_W = 260
+const GF_CARD_H = 172
+const GF_CARD_GAP = 24 // between the cards
+const GF_ART_MIDDLE = 86 // the pictures' middle, up and down
+const GF_NAME_Y = 160 // a card's name, or the middle of its two lines
+const GF_NAME_LINE = 14
+const GF_COLS = 3 // the table: its columns, and its rows, the first a header
+const GF_ROWS = 5
+const GF_COL_W = 64
+const GF_COL_GAP = 6
+const GF_ROW_H = 16
+const GF_ROW_PITCH = 21 // from one row's top to the next
+const GF_BLOCKS = 6 // the stack: its blocks
+const GF_BLOCK_W = 150
+const GF_BLOCK_H = 14
+const GF_BLOCK_PITCH = 18
+const GF_RISE_GAP = 0.3 // seconds between one card rising in and the next
+const gfCard = (k: number) => (GF_W - 2 * GF_CARD_W - GF_CARD_GAP) / 2 + k * (GF_CARD_W + GF_CARD_GAP)
+
+function GoodFor() {
+  const reduce = useReducedMotion()
+  const tableW = GF_COLS * GF_COL_W + (GF_COLS - 1) * GF_COL_GAP
+  const tableTop = GF_ART_MIDDLE - ((GF_ROWS - 1) * GF_ROW_PITCH + GF_ROW_H) / 2
+  const stackTop = GF_ART_MIDDLE - ((GF_BLOCKS - 1) * GF_BLOCK_PITCH + GF_BLOCK_H) / 2
+  const table = (
+    <g>
+      {Array.from({ length: GF_ROWS }, (_, r) =>
+        Array.from({ length: GF_COLS }, (_, c) => (
+          <rect
+            key={`${r}-${c}`}
+            x={gfCard(0) + (GF_CARD_W - tableW) / 2 + c * (GF_COL_W + GF_COL_GAP)}
+            y={tableTop + r * GF_ROW_PITCH}
+            width={GF_COL_W}
+            height={GF_ROW_H}
+            rx={3}
+            className={r === 0 ? "fill-foreground/25 stroke-foreground/70" : "fill-foreground/5 stroke-foreground/50"}
+          />
+        )),
+      )}
+    </g>
+  )
+  const stack = (
+    <g>
+      {Array.from({ length: GF_BLOCKS }, (_, k) => (
+        <rect
+          key={k}
+          x={gfCard(1) + (GF_CARD_W - GF_BLOCK_W) / 2}
+          y={stackTop + k * GF_BLOCK_PITCH}
+          width={GF_BLOCK_W}
+          height={GF_BLOCK_H}
+          rx={3}
+          className="fill-foreground/10 stroke-foreground/70"
+        />
+      ))}
+    </g>
+  )
+  const cards = [
+    { art: table, lines: ["table-style data"] },
+    { art: stack, lines: ["building blocks inside", "much bigger models"] },
+  ]
+
+  return (
+    <Figure>
+      <svg viewBox={`0 0 ${GF_W} ${GF_H}`} className="w-full select-none">
+        {cards.map(({ art, lines }, k) => (
+          <motion.g
+            key={k}
+            initial={reduce ? false : { opacity: 0, y: RISE }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.5 }}
+            transition={{ ...FADE, delay: k * GF_RISE_GAP }}
+          >
+            <rect x={gfCard(k)} y={GF_CARD_TOP} width={GF_CARD_W} height={GF_CARD_H} rx={10} className="fill-card stroke-foreground/20" />
+            {art}
+            {lines.map((line, i) => (
+              <text
+                key={line}
+                x={gfCard(k) + GF_CARD_W / 2}
+                y={GF_NAME_Y + (i - (lines.length - 1) / 2) * GF_NAME_LINE}
+                dy="0.35em"
+                textAnchor="middle"
+                className="fill-foreground font-mono text-[11px]"
+              >
+                {line}
+              </text>
+            ))}
+          </motion.g>
+        ))}
+      </svg>
+    </Figure>
+  )
+}
+
+// ---- assumes very little: a row of inputs, each with its own line, its own weight, into the output. It plays left to
+// right: each input lights up and its line draws in, its weight named on it, then the output ----
+
+// viewBox units: what it shows named on the left; the inputs in a row, each named over it, centred in the room right of
+// that, and the output under their middle. Each line's name sits near its top, where the lines are still far enough
+// apart for the names to sit side by side with room between them
+const OW_W = 640
+const OW_H = 200
+const OW_TITLE_Y = 96 // the left-hand name
+const OW_NOTE_Y = 114 // and what it shows, under it, a line apart
+const OW_NOTE_LINE = 14
+const OW_INPUTS = 6
+const OW_PITCH = 80 // from one input's left edge to the next
+const OW_X = 166 // the first input's left edge
+const OW_INPUT_Y = 50 // the inputs' middle
+const OW_NAME_GAP = 8 // between an input's top and its name
+const OW_OUT_Y = 176 // the output's middle
+const OW_OUT_X = OW_X + ((OW_INPUTS - 1) * OW_PITCH) / 2 // its left edge, under the inputs' middle
+const OW_WEIGHTS = [1, 0.3, 0.8, 0.1, 0.7, 0.45] // each line's weight, only for how thick it's drawn
+const OW_LABEL_T = 0.15 // how far down its line a weight's name sits
+const OW_LABEL_TEXT = 10 // the names' size
+const OW_TICK = 0.3 // seconds per stage, and for a line to draw in
+const OW_OUT_AT = OW_INPUTS + 1 // the output lights up after the last input's line is in
+const owInput = (i: number) => OW_X + i * OW_PITCH
+// input i's line, from its bottom to the output's top
+const owLine = (i: number) => ({
+  from: { x: owInput(i) + CELL_W / 2, y: OW_INPUT_Y + CELL_H / 2 },
+  to: { x: OW_OUT_X + CELL_W / 2, y: OW_OUT_Y - CELL_H / 2 },
+})
+
+function OwnWeights() {
+  const ref = useRef<SVGSVGElement>(null)
+  const { cycle, shown, reduce } = useStepLoop(ref, OW_OUT_AT, OW_TICK) // it plays on its own, with no controls
+  // with reduced motion it's simply finished, nothing bright
+  const stage = reduce ? OW_OUT_AT + 1 : shown
+  const grow = reduce ? undefined : OW_TICK
+  const labelW = (text: string) => text.length * CHAR_EM * OW_LABEL_TEXT + 2 * LABEL_PAD
+
+  return (
+    <Figure caption="A feed-forward network gives every input its own weight, wherever it sits.">
+      <svg ref={ref} viewBox={`0 0 ${OW_W} ${OW_H}`} className="w-full select-none">
+        <text x={20} y={OW_TITLE_Y} className="fill-foreground font-mono text-[12px]">
+          feed-forward
+        </text>
+        {["its own weight", "for every input"].map((line, k) => (
+          <text key={line} x={20} y={OW_NOTE_Y + k * OW_NOTE_LINE} className={TICK}>
+            {line}
+          </text>
+        ))}
+
+        {/* input i lights up on stage i + 1, as its own line draws in to the output and its weight's name fades in on
+            it; once in, the line streams */}
+        {OW_WEIGHTS.map((w, i) => (
+          <g key={i}>
+            <FaintLine {...owLine(i)} />
+            {stage >= i + 1 && (
+              <Wire
+                key={cycle}
+                {...owLine(i)}
+                color={W1}
+                width={weightWidth(w, 1)}
+                opacity={weightOpacity(w, 1)}
+                moving={!reduce && stage > i + 1}
+                grow={grow}
+              />
+            )}
+          </g>
+        ))}
+        {OW_WEIGHTS.map((_, i) => {
+          if (stage < i + 1) return null
+          const { from, to } = owLine(i)
+          const at = { x: from.x + OW_LABEL_T * (to.x - from.x), y: from.y + OW_LABEL_T * (to.y - from.y) }
+          const text = `weight ${i + 1}`
+          return (
+            <motion.g
+              key={`${cycle}-${i}`}
+              initial={reduce ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ ...FADE, delay: OW_LABEL_T * OW_TICK }}
+            >
+              <rect
+                x={at.x - labelW(text) / 2}
+                y={at.y - LABEL_H / 2}
+                width={labelW(text)}
+                height={LABEL_H}
+                rx={4}
+                stroke={W1}
+                className="fill-card"
+              />
+              <text {...wordAt(at.x, at.y)} fill={W1} style={{ fontSize: OW_LABEL_TEXT }} className="font-mono">
+                {text}
+              </text>
+            </motion.g>
+          )
+        })}
+        {OW_WEIGHTS.map((_, i) => (
+          <g key={i}>
+            <text
+              x={owInput(i) + CELL_W / 2}
+              y={OW_INPUT_Y - CELL_H / 2 - OW_NAME_GAP}
+              textAnchor="middle"
+              fill={INPUT}
+              style={{ fontSize: OW_LABEL_TEXT }}
+              className="font-mono"
+            >
+              input {i + 1}
+            </text>
+            <Blank x={owInput(i)} middle={OW_INPUT_Y} color={INPUT} at={i + 1} stage={stage} />
+          </g>
+        ))}
+        <Blank x={OW_OUT_X} middle={OW_OUT_Y} color={SUM} at={OW_OUT_AT} stage={stage} />
       </svg>
     </Figure>
   )
