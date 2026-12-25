@@ -19,6 +19,7 @@ import {
   texColor,
   texNote,
 } from "@/notes/parts"
+import { useStepLoop } from "@/notes/attention"
 import {
   Calc,
   CHAR_EM,
@@ -157,7 +158,8 @@ function EmptyCell({ at }: { at: Spot }) {
 }
 
 // a straight line from one point to another, as thick as `width`; with `arrow` it ends in an arrowhead, and while it's
-// `moving`, dashes stream along it
+// `moving`, dashes stream along it. With `grow` it draws in from one end to the other over that many seconds when it
+// first shows, and its arrowhead shows once the line reaches it
 function Wire({
   from,
   to,
@@ -166,6 +168,7 @@ function Wire({
   opacity = 0.35,
   arrow = false,
   moving = false,
+  grow,
 }: {
   from: Spot
   to: Spot
@@ -174,11 +177,18 @@ function Wire({
   opacity?: number
   arrow?: boolean
   moving?: boolean
+  grow?: number
 }) {
   const d = `M${from.x},${from.y} L${to.x},${to.y}`
+  const line = { d, fill: "none", stroke: color, strokeOpacity: opacity, strokeWidth: width }
+  const head = { d: arrowhead(to.x, to.y), fill: "none", stroke: color, strokeWidth: 1.5 }
   return (
     <g>
-      <path d={d} fill="none" stroke={color} strokeOpacity={opacity} strokeWidth={width} />
+      {grow ? (
+        <motion.path {...line} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: grow, ease: "easeInOut" }} />
+      ) : (
+        <path {...line} />
+      )}
       {moving && (
         <motion.path
           d={d}
@@ -192,7 +202,12 @@ function Wire({
           transition={{ duration: DASH_SECONDS, repeat: Infinity, ease: "linear" }}
         />
       )}
-      {arrow && <path d={arrowhead(to.x, to.y)} fill="none" stroke={color} strokeWidth={1.5} />}
+      {arrow &&
+        (grow ? (
+          <motion.path {...head} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, delay: grow }} />
+        ) : (
+          <path {...head} />
+        ))}
     </g>
   )
 }
@@ -202,18 +217,6 @@ const weightWidth = (w: number, scale: number) => 0.5 + 2 * (Math.abs(w) / scale
 const weightOpacity = (w: number, scale: number) => 0.12 + 0.5 * (Math.abs(w) / scale)
 const W1_SCALE = largest(W1_ROWS.flat())
 const W2_SCALE = largest(W2_ROWS.flat())
-
-// a bracket under a stretch of the figure, with its name under it in its colour
-function Bracket({ from, to, y, name, color }: { from: number; to: number; y: number; name: string; color: string }) {
-  return (
-    <g>
-      <path d={`M${from},${y} v5 H${to} v-5`} fill="none" stroke={color} strokeOpacity={0.5} />
-      <text x={(from + to) / 2} y={y + 22} textAnchor="middle" fill={color} className="font-mono text-[11px]">
-        {name}
-      </text>
-    </g>
-  )
-}
 
 export function FeedForwardNetworksNote() {
   return (
@@ -230,56 +233,37 @@ export function FeedForwardNetworksNote() {
             ]}
           />
         </Locator>
+        <Locator name="fits-a-line">
+          <FitsALine />
+        </Locator>
       </Section>
 
       <Section>
-        <Locator name="forward-title">
-          <H2>Data flows only forward</H2>
+        <Locator name="assumes-little-title">
+          <H2>A feed-forward network assumes very little about your data</H2>
         </Locator>
-        <Locator name="forward">
+        <Locator name="assumes-little">
           <Bullets
             items={[
               <>
-                Data goes one way: in at the input, through each layer in turn, and out at the output. Nothing loops back,
-                so there are no cycles.
-                <div className="mt-3">
-                  <Locator name="learn-more">
-                    <Accordion title="Learn more">
-                      <SubBullets
-                        items={[
-                          "Training does send something backwards. Backpropagation passes the error back through the layers, to work out how to change each weight.",
-                          "That's only for learning the weights. When the network is used, data only moves forward.",
-                        ]}
-                      />
-                    </Accordion>
-                  </Locator>
-                </div>
+                It assumes very little about the order or position of your data, unlike other networks (e.g. CNNs, RNNs,
+                attention).
+                <SubBullets
+                  items={[
+                    "Good for: table-style data, like house size, age and price.",
+                    "Good for: building blocks inside much bigger models.",
+                  ]}
+                />
               </>,
-              "Picture a conveyor belt. Each layer does one simple thing to what arrives, then passes the result on to the next.",
+              "Every input gets its own weight for every output.",
             ]}
           />
-        </Locator>
-        <Locator name="conveyor">
-          <Conveyor />
-        </Locator>
-        <Locator name="neurons">
-          <Bullets
-            items={[
-              <>
-                Each layer is a row of neurons. Every neuron takes in every number from the layer before, so the lines fan
-                out from the input <M>{texColor(INPUT, "x")}</M> and back in to the output <M>{texColor(SUM, "u")}</M>.
-              </>,
-            ]}
-          />
-        </Locator>
-        <Locator name="network">
-          <Network />
         </Locator>
       </Section>
 
       <Section>
         <Locator name="matrix-title">
-          <H2>Inside a layer: a matrix multiplication</H2>
+          <H2>Details inside</H2>
         </Locator>
         <Locator name="matrix">
           <Bullets
@@ -354,6 +338,22 @@ export function FeedForwardNetworksNote() {
         </Locator>
         <Locator name="layer-as-matrix">
           <LayerAsMatrix />
+        </Locator>
+      </Section>
+
+      <Section>
+        <Locator name="activations-title">
+          <H2>Activations are critical to learn from data more effectively</H2>
+        </Locator>
+        <Locator name="activations">
+          <Bullets
+            items={[
+              "Activations introduce non-linearity. This lets a network learn far more complicated patterns in the data.",
+              <>
+                Learn more in this article: <NoteLink to="/notes/activation-functions">Activation functions</NoteLink>.
+              </>,
+            ]}
+          />
         </Locator>
       </Section>
 
@@ -586,259 +586,196 @@ const FORMULA = [
   "\\end{aligned}",
 ].join(" ")
 
-// ---- data flows only forward: the example's numbers riding a conveyor belt through the two layers ----
+// ---- assumes very little: a network with no numbers, every input to every neuron and every neuron to the output,
+// whose output for every input makes a straight line through the data, plotted on its right. It plays left to right:
+// x, its lines, the activations, their lines, y, the arrow into the plot, and the line through the data ----
 
-// viewBox units: a belt along the bottom, its dashes always moving right; on it, left to right, the input, layer 1,
-// what layer 1 hands on, layer 2 and the output. Over it all, the loop that never happens, struck out
-const CV_W = 640
-const CV_H = 214
-const CV_BELT_Y = 176 // the belt's top
-const CV_BELT_H = 8
-const CV_BELT_ENDS = [8, 632]
-const CV_BELT_DASH = 10 // the dashes moving along the belt, and the gaps between them
-const CV_BELT_SECONDS = 0.6 // for the dashes to move on by one dash and gap
-const CV_ROLLER_R = 4 // the rollers under the belt
-const CV_ROLLER_PITCH = 48
-const CV_CELLS_TOP = CV_BELT_Y - 4 - CELL_H // the numbers ride on the belt
-const CV_NAME_Y = CV_CELLS_TOP - 14 // and their names sit over them
-const CV_STATION_TOP = 98 // the layers' boxes, standing on the belt
-const CV_STATION_NAME = 22 // a layer's name, this far under its box's top
-const CV_STATION_FIRST = 42 // what it does, from here
-const CV_STATION_LINE = 15 // a line apart
-const CV_LOOP_TOP = 18 // the struck-out loop's highest point
-const CV_LOOP_ENDS = 88 // and where its ends come down to, over the input and the output
-// left to right along the belt: the parts' left edges
-const CV_X = 16
-const CV_LAYER_1 = { left: 120, right: 218 }
-const CV_A = 242
-const CV_LAYER_2 = { left: 430, right: 528 }
-const CV_U = 552
-const CV_SCALE = largest([...X, ...RUN.a, ...RUN.u])
+// viewBox units: on the left the network flowing right, input x, a column of activations and output y, each named over
+// it, with the weights' lines between them named under them. An arrow carries y into the plot on the right
+const AL_W = 640
+const AL_NAME_Y = 24 // the boxes' names, over them
+const AL_TOP = 40 // the first activation's box
+const AL_ROW = 38 // from one activation's box to the next
+const AL_NEURONS = 4
+const AL_END = AL_TOP + (AL_NEURONS - 1) * AL_ROW + CELL_H // the last activation's bottom
+const AL_MIDDLE = (AL_TOP + AL_END) / 2 // where x and y sit
+const AL_LINES = 84 // between one column of boxes and the next, holding the weights' lines
+const AL_X_X = 16 // the columns' left edges: x, the activations and y
+const AL_A_X = AL_X_X + CELL_W + AL_LINES
+const AL_Y_X = AL_A_X + CELL_W + AL_LINES
+const AL_WEIGHTS_Y = AL_END + 22 // the weights' names, under their lines
+const AL_H = AL_WEIGHTS_Y + 10
+// each line's weight, only for how thick it's drawn: every line has its own
+const AL_W1 = [1, 0.4, 0.8, 0.2]
+const AL_W2 = [0.6, 1, 0.3, 0.7]
+const alActivation = (j: number) => AL_TOP + j * AL_ROW + CELL_H / 2 // an activation's row's height
 
-function Conveyor() {
-  const moving = !useReducedMotion()
-  const belt = (CV_BELT_Y + CV_BELT_Y + CV_BELT_H) / 2
-  const loopFrom = CV_U + span(2) / 2
-  const loopTo = CV_X + span(2) / 2
-  const loopMiddle = (loopFrom + loopTo) / 2
-  // as many rollers as fit under the belt, spread evenly from end to end
-  const rollers = Math.floor((CV_BELT_ENDS[1] - CV_BELT_ENDS[0] - 2 * CV_BELT_H) / CV_ROLLER_PITCH) + 1
-  const stations = [
-    {
-      ...CV_LAYER_1,
-      name: "layer 1",
-      lines: [
-        [["W₁", W1], ["x", INPUT], [" + ", ""], ["b₁", W1]],
-        [["then ", ""], ["ReLU", ACT]],
-      ],
-    },
-    { ...CV_LAYER_2, name: "layer 2", lines: [[["W₂", W2], ["a", ACT], [" + ", ""], ["b₂", W2]]] },
-  ]
-  const packets = [
-    { x: CV_X, values: X, name: "input", letter: "x", color: INPUT },
-    { x: CV_A, values: RUN.a, name: "after layer 1", letter: "a", color: ACT },
-    { x: CV_U, values: RUN.u, name: "output", letter: "u", color: SUM },
-  ]
+// the plot, its edges lined up with the activations' column. Its axes are its left and bottom edges, each run a little
+// past it to hold its name. No numbers on either: only the shape matters
+const PL_LEFT = 384
+const PL_RIGHT = 586
+const PL_TOP = AL_TOP
+const PL_BOTTOM = AL_END
+const PL_X_PAST = 48 // how far the across axis runs past the plot, to hold its name under that end
+const PL_Y_PAST = 16 // and the up axis past its top, to hold its name beside that end
+const PL_NAME_GAP = 6 // between an axis and its name
+const PL_DOT = 4
+const PL_LINE_GAP = 8 // between the line's end and its name
+// the data, across and up the plot from 0 to 1: scattered either side of a straight line, which the network's output
+// follows
+const PL_FIT = (t: number) => 0.15 + 0.7 * t
+const PL_DATA = [
+  [0.06, 0.06],
+  [0.15, -0.05],
+  [0.24, 0.03],
+  [0.33, -0.07],
+  [0.42, 0.05],
+  [0.51, -0.02],
+  [0.6, 0.06],
+  [0.69, -0.04],
+  [0.78, 0.02],
+  [0.9, -0.05],
+].map(([t, off]) => ({ t, v: PL_FIT(t) + off }))
+const plx = (t: number) => PL_LEFT + t * (PL_RIGHT - PL_LEFT)
+const ply = (v: number) => PL_BOTTOM - v * (PL_BOTTOM - PL_TOP)
+
+// the progression, one stage a tick: each part lights up in turn, left to right, and stays lit; the line through the
+// data is the last
+const FL_X = 1
+const FL_W1 = 2
+const FL_A = 3
+const FL_W2 = 4
+const FL_Y = 5
+const FL_ARROW = 6
+const FL_LINE = 7
+const FL_TICK = 0.3 // seconds per stage, and for a line to draw in
+const FL_LINE_OVER = 0.6 // and for the line through the data
+
+// an empty box, outlined and tinted in the colour of what it would hold: faint until the progression reaches it, bright
+// as it does, then lit
+function Blank({ x, middle, color, at, stage }: { x: number; middle: number; color: string; at: number; stage: number }) {
+  const [fill, stroke] = stage < at ? [0.03, 0.25] : stage === at ? [0.4, 1] : [0.12, 0.75]
   return (
-    <Figure caption="Like a conveyor belt: each layer does one simple thing to what arrives, then passes it on. Nothing goes back.">
-      <svg viewBox={`0 0 ${CV_W} ${CV_H}`} className="w-full select-none">
-        {/* the loop a feed-forward network never has, from the output back to the input, struck out */}
-        <path
-          d={`M${loopFrom},${CV_LOOP_ENDS} C${loopFrom},${CV_LOOP_TOP} ${loopTo},${CV_LOOP_TOP} ${loopTo},${CV_LOOP_ENDS}`}
-          fill="none"
-          strokeDasharray="4 5"
-          className="stroke-muted-foreground/50"
-        />
-        <path
-          d={`M${loopTo - 4},${CV_LOOP_ENDS - 6} L${loopTo},${CV_LOOP_ENDS} L${loopTo + 4},${CV_LOOP_ENDS - 6}`}
-          fill="none"
-          className="stroke-muted-foreground/50"
-        />
-        <text {...wordAt(loopMiddle, CV_LOOP_TOP + 22)} className="fill-muted-foreground font-mono text-[18px]">
-          ✕
-        </text>
-        <text {...wordAt(loopMiddle, CV_LOOP_TOP + 42)} className={NAME}>
-          no loops: nothing flows back
-        </text>
-
-        {/* the belt, its dashes moving right, on its rollers */}
-        <rect
-          x={CV_BELT_ENDS[0]}
-          y={CV_BELT_Y}
-          width={CV_BELT_ENDS[1] - CV_BELT_ENDS[0]}
-          height={CV_BELT_H}
-          rx={CV_BELT_H / 2}
-          className="fill-foreground/10"
-        />
-        {moving && (
-          <motion.path
-            d={`M${CV_BELT_ENDS[0] + CV_BELT_H},${belt} H${CV_BELT_ENDS[1] - CV_BELT_H}`}
-            strokeDasharray={`${CV_BELT_DASH} ${CV_BELT_DASH}`}
-            className="stroke-foreground/25"
-            strokeWidth={2}
-            initial={{ strokeDashoffset: 0 }}
-            animate={{ strokeDashoffset: -2 * CV_BELT_DASH }}
-            transition={{ duration: CV_BELT_SECONDS, repeat: Infinity, ease: "linear" }}
-          />
-        )}
-        {Array.from({ length: rollers }, (_, k) => (
-          <circle
-            key={k}
-            cx={CV_BELT_ENDS[0] + CV_BELT_H + (k * (CV_BELT_ENDS[1] - CV_BELT_ENDS[0] - 2 * CV_BELT_H)) / (rollers - 1)}
-            cy={CV_BELT_Y + CV_BELT_H + CV_ROLLER_R + 3}
-            r={CV_ROLLER_R}
-            fill="none"
-            className="stroke-foreground/20"
-          />
-        ))}
-
-        {/* the layers, standing on the belt: each one's name, and what it does */}
-        {stations.map(({ left, right, name, lines }) => (
-          <g key={name}>
-            <rect x={left} y={CV_STATION_TOP} width={right - left} height={CV_BELT_Y - CV_STATION_TOP} rx={8} className="fill-card stroke-foreground/30" />
-            <text {...wordAt((left + right) / 2, CV_STATION_TOP + CV_STATION_NAME)} className="fill-foreground font-mono text-[12px]">
-              {name}
-            </text>
-            {lines.map((parts, l) => (
-              <text
-                key={l}
-                {...wordAt((left + right) / 2, CV_STATION_TOP + CV_STATION_FIRST + l * CV_STATION_LINE)}
-                className="fill-muted-foreground font-mono text-[11px]"
-              >
-                {parts.map(([text, color], k) => (
-                  <tspan key={k} style={color ? { fill: color } : undefined}>
-                    {text}
-                  </tspan>
-                ))}
-              </text>
-            ))}
-          </g>
-        ))}
-
-        {/* the numbers riding the belt, each named over it */}
-        {packets.map(({ x, values, name, letter, color }) => (
-          <g key={letter}>
-            <text x={x + span(values.length) / 2} y={CV_NAME_Y} textAnchor="middle" className={NAME}>
-              {name} <tspan style={{ fill: color }}>{letter}</tspan>
-            </text>
-            <CellRow x={x} top={CV_CELLS_TOP} values={values} color={color} scale={CV_SCALE} />
-          </g>
-        ))}
-      </svg>
-    </Figure>
+    <rect
+      x={x}
+      y={middle - CELL_H / 2}
+      width={CELL_W}
+      height={CELL_H}
+      rx={4}
+      fill={color}
+      stroke={color}
+      strokeWidth={1.25}
+      style={{ fillOpacity: fill, strokeOpacity: stroke, transition: "fill-opacity 300ms, stroke-opacity 300ms" }}
+    />
   )
 }
 
-// ---- each layer a row of neurons: every number feeding every neuron in the next layer ----
+function FitsALine() {
+  const ref = useRef<SVGSVGElement>(null)
+  const { cycle, shown, reduce } = useStepLoop(ref, FL_LINE, FL_TICK) // it plays on its own, with no controls
+  // with reduced motion it's simply finished, nothing bright
+  const stage = reduce ? FL_LINE + 1 : shown
+  const grow = reduce ? undefined : FL_TICK
+  const names = [
+    { x: AL_X_X + CELL_W / 2, y: AL_NAME_Y, name: "input", letter: "x", color: INPUT },
+    { x: AL_A_X + CELL_W / 2, y: AL_NAME_Y, name: "activations", letter: "a", color: ACT },
+    { x: AL_Y_X + CELL_W / 2, y: AL_NAME_Y, name: "output", letter: "y", color: SUM },
+    { x: (AL_X_X + CELL_W + AL_A_X) / 2, y: AL_WEIGHTS_Y, name: "weights", letter: "W₁", color: W1 },
+    { x: (AL_A_X + CELL_W + AL_Y_X) / 2, y: AL_WEIGHTS_Y, name: "weights", letter: "W₂", color: W2 },
+  ]
+  // x to every activation, every activation to y, each line as thick as its own weight, and y into the plot. Each is
+  // faint until its stage, draws in on it, and streams after
+  const lines = [
+    ...AL_W1.map((w, j) => ({
+      from: { x: AL_X_X + CELL_W + GAP, y: AL_MIDDLE },
+      to: { x: AL_A_X - GAP, y: alActivation(j) },
+      color: W1,
+      w,
+      at: FL_W1,
+    })),
+    ...AL_W2.map((w, j) => ({
+      from: { x: AL_A_X + CELL_W + GAP, y: alActivation(j) },
+      to: { x: AL_Y_X - GAP, y: AL_MIDDLE },
+      color: W2,
+      w,
+      at: FL_W2,
+    })),
+  ]
+  const arrow = { from: { x: AL_Y_X + CELL_W + GAP, y: AL_MIDDLE }, to: { x: PL_LEFT - 2 * GAP, y: AL_MIDDLE } }
 
-// viewBox units: a column of boxes for each of x, z, a and u, flowing right, each named over it; the weights' lines
-// fan out from x to z and back in from a to u, and ReLU's run straight from z to a. Brackets along the bottom
-const NW_W = 640
-const NW_WORD_Y = 20 // each column's name, in words
-const NW_LETTER_Y = 36 // and its letter, under the words
-const NW_TOP = 56 // the first of layer 1's 4 boxes
-const NW_ROW = 40 // between them: room for ReLU's name between two of its lines
-const NW_SPREAD = 60 // between the 2 boxes at each end, centred on the middle ones
-const NW_X = 54 // the columns' left edges: x, z, a and u
-const NW_Z = 224
-const NW_A = 378
-const NW_U = 548
-const NW_GROUP_GAP = 8 // each bracket stops this far short of the next
-const NW_GROUP_Y = NW_TOP + 3 * NW_ROW + CELL_H + 22 // the brackets, under the boxes
-const NW_H = NW_GROUP_Y + 34
-
-const nwMiddle = NW_TOP + (3 * NW_ROW + CELL_H) / 2
-const nwHidden = (j: number) => NW_TOP + j * NW_ROW + CELL_H / 2 // a middle row's height
-const nwEnd = (i: number) => nwMiddle + (i - 0.5) * NW_SPREAD // and an end row's
-const NW_SUM_SCALE = largest([...RUN.z, ...RUN.u])
-// the names over the columns, and over the lines between them
-const NW_NAMES = [
-  { x: NW_X + CELL_W / 2, word: "input", letter: "x", color: INPUT },
-  { x: (NW_X + CELL_W + NW_Z) / 2, word: "weights", letter: "W₁", color: W1 },
-  { x: NW_Z + CELL_W / 2, word: "sums", letter: "z", color: SUM },
-  { x: (NW_Z + CELL_W + NW_A) / 2, word: "function", letter: "ReLU", color: ACT },
-  { x: NW_A + CELL_W / 2, word: "activations", letter: "a", color: ACT },
-  { x: (NW_A + CELL_W + NW_U) / 2, word: "weights", letter: "W₂", color: W2 },
-  { x: NW_U + CELL_W / 2, word: "output", letter: "u", color: SUM },
-]
-const NW_GROUPS = [
-  { name: "layer 1: 4 neurons", from: NW_X, to: NW_Z + CELL_W, color: W1 },
-  { name: "activation", from: NW_Z + CELL_W + NW_GROUP_GAP, to: NW_A + CELL_W, color: ACT },
-  { name: "layer 2: 2 neurons", from: NW_A + CELL_W + NW_GROUP_GAP, to: NW_U + CELL_W, color: W2 },
-]
-
-function Network() {
-  // with reduced motion the lines stay still
-  const moving = !useReducedMotion()
   return (
-    <Figure caption="Every number feeds every neuron in the next layer, and ReLU takes each sum on its own. A line is as thick as its weight is big.">
-      <svg viewBox={`0 0 ${NW_W} ${NW_H}`} className="w-full select-none">
-        {NW_NAMES.map(({ x, word, letter, color }) => (
-          <g key={word + letter}>
-            <text x={x} y={NW_WORD_Y} textAnchor="middle" className={NAME}>
-              {word}
-            </text>
-            <text x={x} y={NW_LETTER_Y} textAnchor="middle" fill={color} className="font-mono text-[12px]">
-              {letter}
-            </text>
+    <Figure caption="Each input x goes in and comes out as an output y. Drawn for every x, the outputs make a straight line through the data.">
+      <svg ref={ref} viewBox={`0 0 ${AL_W} ${AL_H}`} className="w-full select-none">
+        {names.map(({ x, y, name, letter, color }) => (
+          <text key={letter} x={x} y={y} textAnchor="middle" className={NAME}>
+            {name} <tspan style={{ fill: color }}>{letter}</tspan>
+          </text>
+        ))}
+
+        {lines.map(({ from, to, color, w, at }, k) => (
+          <g key={k}>
+            <FaintLine from={from} to={to} />
+            {stage >= at && (
+              <Wire
+                key={cycle}
+                from={from}
+                to={to}
+                color={color}
+                width={weightWidth(w, 1)}
+                opacity={weightOpacity(w, 1)}
+                moving={!reduce && stage > at}
+                grow={grow}
+              />
+            )}
           </g>
         ))}
+        <FaintLine {...arrow} />
+        {stage >= FL_ARROW && <Wire key={`arrow-${cycle}`} {...arrow} color={SUM} arrow moving={!reduce && stage > FL_ARROW} grow={grow} />}
+        <Blank x={AL_X_X} middle={AL_MIDDLE} color={INPUT} at={FL_X} stage={stage} />
+        {AL_W1.map((_, j) => (
+          <Blank key={j} x={AL_A_X} middle={alActivation(j)} color={ACT} at={FL_A} stage={stage} />
+        ))}
+        <Blank x={AL_Y_X} middle={AL_MIDDLE} color={SUM} at={FL_Y} stage={stage} />
 
-        {/* layer 1's weights, every number of x to every sum; ReLU, each sum to its own activation; and layer 2's
-            weights, every activation to every number of u */}
-        {W1_ROWS.map((row, j) =>
-          row.map((w, i) => (
-            <Wire
-              key={`w1-${j}-${i}`}
-              from={{ x: NW_X + CELL_W + GAP, y: nwEnd(i) }}
-              to={{ x: NW_Z - GAP, y: nwHidden(j) }}
-              color={W1}
-              width={weightWidth(w, W1_SCALE)}
-              opacity={weightOpacity(w, W1_SCALE)}
-              moving={moving && w !== 0}
+        {/* the plot's axes, each named at its far end */}
+        <line x1={PL_LEFT} x2={PL_RIGHT + PL_X_PAST} y1={PL_BOTTOM} y2={PL_BOTTOM} className="stroke-foreground/25" />
+        <line x1={PL_LEFT} x2={PL_LEFT} y1={PL_TOP - PL_Y_PAST} y2={PL_BOTTOM} className="stroke-foreground/25" />
+        <text x={PL_RIGHT + PL_X_PAST} y={PL_BOTTOM + PL_NAME_GAP} dy="0.8em" textAnchor="end" className={TICK}>
+          input <tspan fill={INPUT}>x</tspan>
+        </text>
+        <text x={PL_LEFT - PL_NAME_GAP} y={PL_TOP - PL_Y_PAST} dy="0.8em" textAnchor="end" className={TICK}>
+          output <tspan fill={SUM}>y</tspan>
+        </text>
+
+        {/* the network's output for every x: a straight line through the data, drawn in left to right, then named */}
+        {stage >= FL_LINE && (
+          <g key={`line-${cycle}`}>
+            <motion.path
+              d={`M${plx(0)},${ply(PL_FIT(0))} L${plx(1)},${ply(PL_FIT(1))}`}
+              fill="none"
+              stroke={SUM}
+              strokeWidth={2.5}
+              strokeLinecap="round"
+              initial={reduce ? false : { pathLength: 0 }}
+              animate={{ pathLength: 1 }}
+              transition={{ duration: FL_LINE_OVER, ease: "easeInOut" }}
             />
-          )),
+            <motion.text
+              x={PL_RIGHT}
+              y={ply(PL_FIT(1)) - PL_LINE_GAP}
+              textAnchor="end"
+              fill={SUM}
+              className="font-mono text-[11px]"
+              initial={reduce ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ ...FADE, delay: FL_LINE_OVER }}
+            >
+              best straight line
+            </motion.text>
+          </g>
         )}
-        {RUN.z.map((_, j) => (
-          <Wire
-            key={`relu-${j}`}
-            from={{ x: NW_Z + CELL_W + GAP, y: nwHidden(j) }}
-            to={{ x: NW_A - GAP, y: nwHidden(j) }}
-            color={ACT}
-            arrow
-            moving={moving}
-          />
-        ))}
-        {W2_ROWS.map((row, k) =>
-          row.map((w, j) => (
-            <Wire
-              key={`w2-${k}-${j}`}
-              from={{ x: NW_A + CELL_W + GAP, y: nwHidden(j) }}
-              to={{ x: NW_U - GAP, y: nwEnd(k) }}
-              color={W2}
-              width={weightWidth(w, W2_SCALE)}
-              opacity={weightOpacity(w, W2_SCALE)}
-              moving={moving && w !== 0}
-            />
-          )),
-        )}
-
-        {/* the boxes, each with its number from the example */}
-        {X.map((v, i) => (
-          <Cell key={`x-${i}`} at={{ x: NW_X + CELL_W / 2, y: nwEnd(i) }} value={v} color={INPUT} scale={largest(X)} />
-        ))}
-        {RUN.z.map((v, j) => (
-          <Cell key={`z-${j}`} at={{ x: NW_Z + CELL_W / 2, y: nwHidden(j) }} value={v} color={SUM} scale={NW_SUM_SCALE} />
-        ))}
-        {RUN.a.map((v, j) => (
-          <Cell key={`a-${j}`} at={{ x: NW_A + CELL_W / 2, y: nwHidden(j) }} value={v} color={ACT} scale={NW_SUM_SCALE} />
-        ))}
-        {RUN.u.map((v, k) => (
-          <Cell key={`u-${k}`} at={{ x: NW_U + CELL_W / 2, y: nwEnd(k) }} value={v} color={SUM} scale={NW_SUM_SCALE} />
-        ))}
-
-        {NW_GROUPS.map((g) => (
-          <Bracket key={g.name} {...g} y={NW_GROUP_Y} />
+        {PL_DATA.map(({ t, v }) => (
+          <circle key={t} cx={plx(t)} cy={ply(v)} r={PL_DOT} className="fill-foreground stroke-card" strokeWidth={1.5} />
         ))}
       </svg>
     </Figure>

@@ -1,6 +1,6 @@
 ---
 name: locator
-description: Wrap a note's pieces in Locators so each one can be pointed at by id. Use when adding or changing anything in a note: a title, paragraph, bullet, figure or accordion.
+description: Wrap a note's pieces in Locators so each one can be pointed at by id. Use when adding or changing anything in a note: a section, title, paragraph, bullet, figure or accordion.
 ---
 
 `Locator` from `@/components/locator` names what it wraps. In dev mode (`VITE_DEV_MODE=1`) hovering it shows its id, and clicking copies it led by the page's path, so the user can point Claude Code at one exact piece of a note: `url: /notes/network-normalization/ › network-normalization › depth-figures › too-big-with step 3/7`. Outside dev mode it renders only its children.
@@ -16,6 +16,10 @@ Every piece of a note the reader can see gets its own Locator, so every id point
 - **each accordion**: one Locator around it; a figure or "Learn more" inside gets its own too.
 
 Done when hovering any title, paragraph, bullet or animation on the note shows an id that names only that piece.
+
+## Where a new section goes
+
+The FAQ is always a note's last section. A new section goes just above the FAQ, even when it's asked for "at the end" of the note.
 
 ## Names
 
