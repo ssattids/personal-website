@@ -141,6 +141,8 @@ export default function Bert3D({
   const zoomed = useRef<HTMLSpanElement>(null)
   // the distance the camera was last fitted at, for a step: zoom 1×
   const fit = useRef(0)
+  // the distance step 1 is fitted at, where the labels are their own size
+  const textAt = useRef(0)
   return (
     <div className="relative isolate size-full">
       <Canvas frameloop="demand" camera={{ fov: FOV, near: 0.1, far: 4000 }} dpr={[1, 2]} className="touch-none">
@@ -155,10 +157,12 @@ export default function Bert3D({
           turnBack={turnBack}
           refit={refit}
           inset={inset}
-          onFit={(d) => {
+          onFit={(d, d1) => {
             fit.current = d
+            textAt.current = d1
           }}
         />
+        <TextScale overlay={overlay} textAt={textAt} />
         <OrbitControls makeDefault enableZoom={false} enableDamping={false} rotateSpeed={0.6} screenSpacePanning />
         <WatchAngles
           onChange={(text, distance) => {
@@ -207,9 +211,26 @@ function WatchAngles({ onChange }: { onChange: (text: string, distance: number) 
 // the labels and buttons pinned in the scene all go in one overlay over the canvas. Left to itself, drei's Html finds
 // its container only after its first render, makes its React root twice, and the first step change then throws
 const Overlay = createContext<RefObject<HTMLDivElement | null>>({ current: null })
+
+// The labels are part of the scene: they grow and shrink with it as the camera comes nearer or goes further. They're
+// their own size at `textAt`, the distance step 1 is fitted at, so step 1 always reads the same. The scale goes on the
+// overlay as --text-scale, which every label takes; until the camera is first placed it's unset, and the labels hidden.
+// Rendered after the Rig, so each frame reads the camera where the Rig has just put it.
+function TextScale({ overlay, textAt }: { overlay: RefObject<HTMLDivElement | null>; textAt: RefObject<number> }) {
+  const controls = useThree((s) => s.controls) as unknown as Controls | null
+  useFrame(({ camera }) => {
+    const el = overlay.current
+    if (!el || !controls || !textAt.current) return
+    const scale = String(textAt.current / camera.position.distanceTo(controls.target))
+    if (el.style.getPropertyValue("--text-scale") !== scale) el.style.setProperty("--text-scale", scale)
+  })
+  return null
+}
+
 // `locate` wraps what's pinned in a Locator of that name, under the explorer's own. Html renders in its own React root,
 // which the Locator context doesn't reach, so the id around the scene is read here and handed on by hand. `place`
-// classes a box around the Locator, to shift it beside its point: shifted inside, the Locator's id would sit astray
+// classes a box around the Locator, to shift it beside its point: shifted inside, the Locator's id would sit astray.
+// What's pinned is scaled by --text-scale about its point, the box's top left
 function Pin({ locate, place, children, ...props }: ComponentProps<typeof Html> & { locate?: string; place?: string }) {
   const overlay = useContext(Overlay)
   return (
@@ -227,7 +248,9 @@ function Pin({ locate, place, children, ...props }: ComponentProps<typeof Html> 
         )
         return (
           <Html portal={overlay as RefObject<HTMLElement>} {...props}>
-            {place ? <div className={place}>{inner}</div> : inner}
+            <div style={{ transform: "scale(var(--text-scale, 0))", transformOrigin: "0 0" }}>
+              {place ? <div className={place}>{inner}</div> : inner}
+            </div>
           </Html>
         )
       }}
@@ -291,6 +314,45 @@ const GRIDS = new Map(
   ),
 )
 
+// where the camera looks at a step, or the overview, from, on a canvas of this aspect: the point it looks at, the way
+// to it and how far off
+function fitOf(active: number | null, trail: Trail | null, aspect: number) {
+  let [min, max] = active === null ? [SCENE_MIN, SCENE_MAX] : [STATIONS[active].min, STATIONS[active].max]
+  const grow = (c: V3) => {
+    min = min.map((v, a) => Math.min(v, c[a])) as V3
+    max = max.map((v, a) => Math.max(v, c[a])) as V3
+  }
+  // Multi-head projections already include the shared input in their bounds.
+  // Fit those tightly so the depth of the weight blocks stays visible.
+  // a solid step is fitted on its own; a flat one keeps its neighbours in view
+  const { solid, dir } = viewOf(active)
+  if (active !== null && !solid) {
+    for (const s of STATIONS.slice(Math.max(0, active - NEIGHBOURS), active + NEIGHBOURS + 1)) {
+      grow(s.min)
+      grow(s.max)
+    }
+    // and every matrix it reads, where that was made, with the lines bringing them in: an add's residual comes from
+    // three steps up, round the left of the steps between
+    const reads = linksOf(active).flatMap((l) =>
+      l.role === "input" && l.from !== undefined && l.from >= 0
+        ? STATIONS[l.from].plates.filter((p) => p.mat.id === l.mat.id)
+        : [],
+    )
+    reads.flatMap(corners).forEach(grow)
+    STATIONS[active].traces.flatMap((t) => t.points).forEach(grow)
+  }
+  // a followed matrix keeps its plates in the step it left on screen too
+  if (active !== null && trail?.to === active) trailPlates(trail, trail.from).flatMap(corners).forEach(grow)
+  // room either side for the labels beside the matrices
+  const pad = active === null ? 0 : solid ? 1.4 + 0.08 * (max[0] - min[0]) : 3 + 0.08 * (max[0] - min[0])
+  // and room on the left for a scale plane's label, written off its front-left corner
+  const room = active !== null && STATIONS[active].planes.length ? PLANE_LABEL_ROOM : 0
+  const lo: V3 = [min[0] - pad - room, min[1] - 1, min[2]]
+  const hi: V3 = [max[0] + pad, max[1] + 1, max[2]]
+  const centre = new Vector3(...lo).add(new Vector3(...hi)).multiplyScalar(0.5)
+  return { centre, dir, dist: fitDistance(lo, hi, centre, dir, aspect) }
+}
+
 // flies the camera to the step on show, or back to the overview, and dollies it in and out for the zoom buttons
 function Rig({
   active,
@@ -309,8 +371,8 @@ function Rig({
   turnBack: number
   refit: number
   inset: number
-  // told the distance each step is fitted at
-  onFit: (distance: number) => void
+  // told the distance each step is fitted at, and the distance step 1 would be fitted at
+  onFit: (distance: number, step1: number) => void
 }) {
   const { camera, size, invalidate } = useThree()
   const controls = useThree((s) => s.controls) as unknown as Controls | null
@@ -345,42 +407,10 @@ function Rig({
   }
 
   useEffect(() => {
-    let [min, max] = active === null ? [SCENE_MIN, SCENE_MAX] : [STATIONS[active].min, STATIONS[active].max]
-    const grow = (c: V3) => {
-      min = min.map((v, a) => Math.min(v, c[a])) as V3
-      max = max.map((v, a) => Math.max(v, c[a])) as V3
-    }
-    // Multi-head projections already include the shared input in their bounds.
-    // Fit those tightly so the depth of the weight blocks stays visible.
-    // a solid step is fitted on its own; a flat one keeps its neighbours in view
-    const { solid, dir } = viewOf(active)
-    if (active !== null && !solid) {
-      for (const s of STATIONS.slice(Math.max(0, active - NEIGHBOURS), active + NEIGHBOURS + 1)) {
-        grow(s.min)
-        grow(s.max)
-      }
-      // and every matrix it reads, where that was made, with the lines bringing them in: an add's residual comes from
-      // three steps up, round the left of the steps between
-      const reads = linksOf(active).flatMap((l) =>
-        l.role === "input" && l.from !== undefined && l.from >= 0
-          ? STATIONS[l.from].plates.filter((p) => p.mat.id === l.mat.id)
-          : [],
-      )
-      reads.flatMap(corners).forEach(grow)
-      STATIONS[active].traces.flatMap((t) => t.points).forEach(grow)
-    }
-    // a followed matrix keeps its plates in the step it left on screen too
-    if (active !== null && trail?.to === active) trailPlates(trail, trail.from).flatMap(corners).forEach(grow)
-    // room either side for the labels beside the matrices
-    const pad = active === null ? 0 : solid ? 1.4 + 0.08 * (max[0] - min[0]) : 3 + 0.08 * (max[0] - min[0])
-    // and room on the left for a scale plane's label, written off its front-left corner
-    const room = active !== null && STATIONS[active].planes.length ? PLANE_LABEL_ROOM : 0
-    const lo: V3 = [min[0] - pad - room, min[1] - 1, min[2]]
-    const hi: V3 = [max[0] + pad, max[1] + 1, max[2]]
-    const centre = new Vector3(...lo).add(new Vector3(...hi)).multiplyScalar(0.5)
     // fitted to the part of the canvas left uncovered
-    const dist = fitDistance(lo, hi, centre, dir, Math.max(size.width - inset, 1) / size.height)
-    onFit(dist)
+    const aspect = Math.max(size.width - inset, 1) / size.height
+    const { centre, dir, dist } = fitOf(active, trail, aspect)
+    onFit(dist, fitOf(0, null, aspect).dist)
     start(centre.clone().addScaledVector(dir, dist), centre)
     // only a new step, or the reset button, re-fits the camera; a resize keeps wherever the reader turned it
   }, [active, trail, controls, refit])
