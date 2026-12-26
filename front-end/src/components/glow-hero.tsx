@@ -2,8 +2,9 @@ import { useId, type ReactNode } from "react"
 import { motion } from "motion/react"
 
 import { cn } from "@/lib/utils"
-import { Blur, GridBackdrop, TopBeam } from "@/components/panel"
+import { GridBackdrop, TopBeam } from "@/components/panel"
 import { SlideButton } from "@/components/slide-button"
+import ringGlow from "@/assets/glow-ring.webp"
 
 const fadeUp = {
   hidden: { opacity: 0, y: 24, filter: "blur(8px)" },
@@ -74,39 +75,21 @@ export function GlowHero({ id, badge, title, description, cta, watermark, classN
   )
 }
 
+// The ring's blurred glow and halos, baked into an image by e2e/scripts/bake-glows.mjs. Drawn live as SVG blurs, they
+// made the page lag each time the hero scrolled back into view. [x, y, width, height] in the ring SVG's units.
+const RING_GLOW_BOX = [120, -12, 1712, 808]
+
 function Backdrop() {
   // ids must be unique per instance since SVG gradients are document-global
   const uid = useId().replace(/:/g, "")
   const arc = (n: number) => `${uid}-arc${n}`
-  const blur = (n: number) => `${uid}-blur${n}`
 
   // [stroke color, y1, y2] per arc gradient
   const arcs: [string, number, number][] = [
     ["#FA9A63", 108.5, 313.5],
     ["#FA9A63", 108.5, 582],
-    ["#FA9A63", 253, 392],
-    ["#FA9A63", 243, 468.5],
-    ["#FA9A63", 243, 328.5],
-    ["#CDA63C", 243, 334],
-    ["#CDA63C", 243, 361],
-    ["#CDA63C", 200, 336.5],
-    ["white", 200, 780.5],
   ]
-  const ring = "M975.5 255C1402.88 255 1749 569.029 1749 956C1749 1342.97 1402.88 1657 975.5 1657C548.119 1657 202 1342.97 202 956C202 569.029 548.119 255 975.5 255Z"
-  const halo = (top: number) =>
-    `M975.5 ${top}C1398.3 ${top} 1739 ${top + 310.452} 1739 ${top + 691}C1739 ${top + 1071.55} 1398.3 ${top + 1382} 975.5 ${top + 1382}C552.695 ${top + 1382} 212 ${top + 1071.55} 212 ${top + 691}C212 ${top + 310.452} 552.695 ${top} 975.5 ${top}Z`
-  // the ring's extent, and a halo's, with their strokes: [x, y, width, height]
-  const ringBox = [200, 253, 1551, 1406]
-  const haloBox = (top: number) => [200, top - 12, 1551, 1406]
-  const blurs: [number, number, number][] = [
-    // [gradient, blur px, halo top]
-    [3, 30, 255],
-    [4, 30, 255],
-    [5, 40, 255],
-    [6, 50, 255],
-    [7, 50, 212],
-    [8, 100, 212],
-  ]
+  const [x, y, width, height] = RING_GLOW_BOX
 
   return (
     <div className="pointer-events-none absolute inset-0" aria-hidden>
@@ -115,25 +98,26 @@ function Backdrop() {
       {/* glowing horizon ring */}
       <div className="absolute -bottom-75 left-1/2 flex h-full w-full -translate-x-1/2 justify-center">
         <svg width="1951" height="1806" viewBox="0 0 1951 1806" fill="none" overflow="visible" className="shrink-0">
-          <path d={ring} stroke={`url(#${arc(0)})`} strokeWidth="4" />
+          <path
+            d="M975.5 255C1402.88 255 1749 569.029 1749 956C1749 1342.97 1402.88 1657 975.5 1657C548.119 1657 202 1342.97 202 956C202 569.029 548.119 255 975.5 255Z"
+            stroke={`url(#${arc(0)})`}
+            strokeWidth="4"
+          />
           <path
             opacity="0.4"
             d="M975.5 253.5C1403.57 253.5 1750.5 568.065 1750.5 956C1750.5 1343.93 1403.57 1658.5 975.5 1658.5C547.432 1658.5 200.5 1343.93 200.5 956C200.5 568.065 547.432 253.5 975.5 253.5Z"
             stroke={`url(#${arc(1)})`}
           />
-          <g style={{ mixBlendMode: "plus-lighter" }} filter={`url(#${blur(0)})`}>
-            <path d={ring} stroke={`url(#${arc(2)})`} strokeWidth="4" />
-          </g>
-          {blurs.map(([n, , top]) => (
-            <g key={n} opacity="0.4" style={{ mixBlendMode: "plus-lighter" }} filter={`url(#${blur(n)})`}>
-              <path d={halo(top)} stroke={`url(#${arc(n)})`} strokeWidth="24" />
-            </g>
-          ))}
+          <image
+            href={ringGlow}
+            x={x}
+            y={y}
+            width={width}
+            height={height}
+            preserveAspectRatio="none"
+            style={{ mixBlendMode: "plus-lighter" }}
+          />
           <defs>
-            <Blur id={blur(0)} radius={12} box={ringBox} />
-            {blurs.map(([n, radius, top]) => (
-              <Blur key={n} id={blur(n)} radius={radius} box={haloBox(top)} />
-            ))}
             {arcs.map(([color, y1, y2], n) => (
               <linearGradient key={n} id={arc(n)} x1="975.5" y1={y1} x2="976" y2={y2} gradientUnits="userSpaceOnUse">
                 <stop stopColor={color} />
