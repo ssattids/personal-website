@@ -299,7 +299,7 @@ export function FeedForwardNetworksNote() {
                 <M>{texColor(SUM, "z")}</M> = layer 1's weighted sums, one per neuron
               </>,
               <>
-                <M>{texColor(ACT, "f")}</M> = the activation function, here ReLU, on each number on its own
+                <M>{texColor(ACT, "f")}</M> = the activation function, on each number on its own
               </>,
               <>
                 <M>{texColor(ACT, "a")}</M> = the activations, what layer 1 hands on to layer 2
@@ -323,7 +323,7 @@ export function FeedForwardNetworksNote() {
               <>
                 As a network, every number of <M>{texColor(INPUT, "x")}</M> has a line to every neuron, and each line carries
                 one weight. A neuron multiplies each number of <M>{texColor(INPUT, "x")}</M> by its line's weight, adds them
-                up with its bias, and ReLU turns that sum into its activation.
+                up with its bias, and the activation function turns that sum into its activation.
               </>,
             ]}
           />
@@ -340,7 +340,7 @@ export function FeedForwardNetworksNote() {
               <>
                 As a matrix multiplication, each neuron's weights are one row of <M>{texColor(W1, "W_1")}</M>, so{" "}
                 <M>{`${texColor(W1, "W_1")}${texColor(INPUT, "x")} + ${texColor(W1, "b_1")}`}</M> works out every neuron's
-                weighted sum at once. ReLU then runs on each sum on its own.
+                weighted sum at once. The activation function then runs on each sum on its own.
               </>,
             ]}
           />
@@ -405,8 +405,8 @@ export function FeedForwardNetworksNote() {
                         can still only draw a straight line.
                       </>,
                       <>
-                        With ReLU between the layers, it can bend. Below is a tiny network, 1 input, 3 neurons and 1
-                        output, with and without ReLU. See{" "}
+                        With an activation function between the layers, it can bend. Below is a tiny network, 1 input, 3
+                        neurons and 1 output, with and without one. See{" "}
                         <NoteLink to="/notes/activation-functions">Activation functions</NoteLink>.
                       </>,
                     ]}
@@ -629,7 +629,6 @@ const PL_X_PAST = 48 // how far the across axis runs past the plot, to hold its 
 const PL_Y_PAST = 16 // and the up axis past its top, to hold its name beside that end
 const PL_NAME_GAP = 6 // between an axis and its name
 const PL_DOT = 4
-const PL_LINE_GAP = 8 // between the line's end and its name
 // the data, across and up the plot from 0 to 1: scattered either side of a straight line, which the network's output
 // follows
 const PL_FIT = (t: number) => 0.15 + 0.7 * t
@@ -756,32 +755,19 @@ function FitsALine() {
           output <tspan fill={SUM}>y</tspan>
         </text>
 
-        {/* the network's output for every x: a straight line through the data, drawn in left to right, then named */}
+        {/* the network's output for every x: a straight line through the data, drawn in left to right */}
         {stage >= FL_LINE && (
-          <g key={`line-${cycle}`}>
-            <motion.path
-              d={`M${plx(0)},${ply(PL_FIT(0))} L${plx(1)},${ply(PL_FIT(1))}`}
-              fill="none"
-              stroke={SUM}
-              strokeWidth={2.5}
-              strokeLinecap="round"
-              initial={reduce ? false : { pathLength: 0 }}
-              animate={{ pathLength: 1 }}
-              transition={{ duration: FL_LINE_OVER, ease: "easeInOut" }}
-            />
-            <motion.text
-              x={PL_RIGHT}
-              y={ply(PL_FIT(1)) - PL_LINE_GAP}
-              textAnchor="end"
-              fill={SUM}
-              className="font-mono text-[11px]"
-              initial={reduce ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ ...FADE, delay: FL_LINE_OVER }}
-            >
-              best straight line
-            </motion.text>
-          </g>
+          <motion.path
+            key={`line-${cycle}`}
+            d={`M${plx(0)},${ply(PL_FIT(0))} L${plx(1)},${ply(PL_FIT(1))}`}
+            fill="none"
+            stroke={SUM}
+            strokeWidth={2.5}
+            strokeLinecap="round"
+            initial={reduce ? false : { pathLength: 0 }}
+            animate={{ pathLength: 1 }}
+            transition={{ duration: FL_LINE_OVER, ease: "easeInOut" }}
+          />
         )}
         {PL_DATA.map(({ t, v }) => (
           <circle key={t} cx={plx(t)} cy={ply(v)} r={PL_DOT} className="fill-foreground stroke-card" strokeWidth={1.5} />
@@ -1116,7 +1102,7 @@ const NETWORK_CAPTIONS = [
   "neuron 2: its own lines and its own bias",
   "neuron 3: this one comes out negative",
   "neuron 4: negative too. Every neuron used all of x",
-  "ReLU on each sum on its own: negatives become 0, the rest pass through",
+  "the activation function on each sum: negatives become 0, the rest pass through",
 ]
 const MATRIX_CAPTIONS = [
   "W₁ holds a row of weights for each of the layer's 4 neurons",
@@ -1124,7 +1110,7 @@ const MATRIX_CAPTIONS = [
   "row 2: its own weights and its own bias",
   "row 3: this one comes out negative",
   "row 4: negative too. Every row used all of x",
-  "ReLU on each sum on its own: negatives become 0, the rest pass through",
+  "the activation function on each sum: negatives become 0, the rest pass through",
 ]
 
 // both figures, viewBox units: the calculation along the top, the parts' names under it, a row for each neuron, and the
@@ -1145,7 +1131,8 @@ const rowTop = (j: number) => LAYER_TOP + j * ROW
 // rows), its bias, its weighted sum, and ReLU and its activation
 const LM_SIGN = 48 // between two parts, holding the sign between them, and room for their names
 const LM_EQUALS = 68 // the gap holding the =, wider: the weighted sums' name is the longest
-const LM_RELU = 130 // the length of ReLU's lines, from the weighted sums to the activations
+const LM_RELU = 130 // the length of the activation function's lines, from the weighted sums to the activations
+const ACT_NAME_LINE = 13 // the activation function's name, on two lines this far apart, between the sums and activations
 // the parts' left edges, left to right, with the whole lot centred: weights, input, biases, sums and activations. The
 // sums and activations are in the same columns in the network
 const LM_W_X = (LAYER_W - (span(X.length) + 2 * LM_SIGN + 4 * CELL_W + LM_EQUALS + LM_RELU)) / 2
@@ -1346,16 +1333,19 @@ function PartName({ x, name, letter, color }: { x: number; name: string; letter:
   )
 }
 
-// what both figures end in: each neuron's weighted sum, landing on its step, and its activation, rising in on ReLU's,
-// with ReLU's name between them. Ringed: the sum being worked out, or every sum and the activations ReLU makes
+// what both figures end in: each neuron's weighted sum, landing on its step, and its activation, rising in on the
+// activation function's, with the activation function's name between them, on two lines to fit. Ringed: the sum being
+// worked out, or every sum and the activations the activation function makes
 function Outputs({ tick, now, row, working, activating }: Omit<ReturnType<typeof useLayerSteps>, "controls">) {
   return (
     <g>
       <PartName x={sumAt(0).x} name="weighted sums" letter="z" color={SUM} />
-      <PartName x={actAt(0).x} name="after ReLU" letter="a" color={ACT} />
-      <text {...wordAt((Z_X + CELL_W + A_X) / 2, LAYER_MIDDLE)} fill={ACT} className="font-mono text-[11px]">
-        ReLU
-      </text>
+      <PartName x={actAt(0).x} name="activations" letter="a" color={ACT} />
+      {["activation", "function"].map((word, k) => (
+        <text key={word} {...wordAt((Z_X + CELL_W + A_X) / 2, LAYER_MIDDLE + (k - 0.5) * ACT_NAME_LINE)} fill={ACT} className="font-mono text-[11px]">
+          {word}
+        </text>
+      ))}
       {RUN.z.map((z, j) => (
         <g key={j}>
           <EmptyCell at={sumAt(j)} />
@@ -1631,12 +1621,12 @@ const BD_Y_PAST = 6 // and the up axis this far over it
 const BD_SAMPLES = 100 // points along each line
 const BD_PANELS = [
   { title: "no activation function", bent: false },
-  { title: "ReLU between the layers", bent: true },
+  { title: "with an activation function", bent: true },
 ]
 
 function Bends() {
   return (
-    <Figure caption="The same weights, with and without ReLU between the layers. Without it, the network can only draw a straight line.">
+    <Figure caption="The same weights, with and without an activation function between the layers. Without one, the network can only draw a straight line.">
       <svg viewBox={`0 0 ${BD_W} ${BD_H}`} className="w-full select-none">
         {BD_PANELS.map(({ title, bent }, k) => {
           const left = k * (BD_PANEL_W + BD_PANEL_GAP) + BD_PAD
@@ -1768,7 +1758,7 @@ function EveryToken() {
           token in <tspan fill={INPUT}>x</tspan>
         </text>
         <text x={(ET_BOX.left + ET_BOX.right) / 2} y={ET_NAME_Y} textAnchor="middle" className={NAME}>
-          the same <tspan fill={W1}>W₁</tspan>, <tspan fill={ACT}>ReLU</tspan>, <tspan fill={W2}>W₂</tspan> for each
+          shared <tspan fill={W1}>W₁</tspan>, <tspan fill={ACT}>activation function</tspan>, <tspan fill={W2}>W₂</tspan>
         </text>
         <text x={ET_U + span(2) / 2} y={ET_NAME_Y} textAnchor="middle" className={NAME}>
           token out <tspan fill={SUM}>u</tspan>
