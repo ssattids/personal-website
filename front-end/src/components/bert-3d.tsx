@@ -708,16 +708,17 @@ function Scene({
         )
       })}
       {lines && <TextLinks ink={muted} active={active} />}
-      {FRAMES.map((f) => (
-        <LayerFrame
-          key={f.layer}
-          frame={f}
-          color={col(LAYER)}
-          lit={active === null || !!STATIONS[active].layers?.includes(f.layer)}
-          dimUntil={reachedAt(f.layer)}
-          names={names}
-        />
-      ))}
+      {/* the encoder frames are labels too: they go with the names */}
+      {names &&
+        FRAMES.map((f) => (
+          <LayerFrame
+            key={f.layer}
+            frame={f}
+            color={col(LAYER)}
+            lit={active === null || !!STATIONS[active].layers?.includes(f.layer)}
+            dimUntil={reachedAt(f.layer)}
+          />
+        ))}
       <MatrixLocator ref={hover} />
 
       {/* what the step on show reads part of, named where it was made, though its step may name nothing */}
@@ -808,8 +809,8 @@ function MatrixLocator({ ref }: { ref: Ref<ShowLocator> }) {
 }
 
 // An encoder layer's frame: a thin yellow outline, the colour the parameters note draws encoder layers in, named just
-// over its top left corner as the parameters note names them. Lit in the overview and with any of the layer's steps,
-// faint otherwise. Its name shrinks with the scene only so far, so a far-off view still names all 12. Where the
+// over its top left corner as the parameters note names them, and drawn only with the names. Lit in the overview and
+// with any of the layer's steps, faint otherwise. Its name shrinks with the scene only so far, so a far-off view still names all 12. Where the
 // columns are too thin on screen for "encoder 12" to fit before the next one's name, it's just the number: the same
 // for all 12, from how far apart the frames are on screen on average, though the nearer ones look a little wider.
 const firstLeft = new Vector3()
@@ -819,14 +820,12 @@ function LayerFrame({
   color,
   lit,
   dimUntil,
-  names,
 }: {
   frame: Frame
   color: Color
   lit: boolean
   // until when it's faint, as the sweep comes to its layer
   dimUntil?: number
-  names: boolean
 }) {
   const [x0, y0, z] = frame.min
   const [x1, y1] = frame.max
@@ -862,14 +861,12 @@ function LayerFrame({
         opacity={lit ? FRAME_LIT : FAINT}
         lineWidth={1}
       />
-      {names && (
-        <Label at={[x0, y1 + 1.2, z]} side="right" locate={`encoder-${frame.layer}`} floor={FRAME_LABEL_FLOOR}>
-          <span ref={name} style={{ color: LAYER }}>
-            <span ref={word}>encoder </span>
-            {frame.layer}
-          </span>
-        </Label>
-      )}
+      <Label at={[x0, y1 + 1.2, z]} side="right" locate={`encoder-${frame.layer}`} floor={FRAME_LABEL_FLOOR}>
+        <span ref={name} style={{ color: LAYER }}>
+          <span ref={word}>encoder </span>
+          {frame.layer}
+        </span>
+      </Label>
     </>
   )
 }
