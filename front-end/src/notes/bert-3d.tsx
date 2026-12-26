@@ -32,7 +32,7 @@ import type { Labels, Pan, Show, Trail, Zoom } from "@/components/bert-3d"
 import { Locator } from "@/components/locator"
 import { Tex } from "@/components/tex"
 import { cn } from "@/lib/utils"
-import { linksOf, shape, STATIONS, type Link } from "@/notes/bert-3d-model"
+import { LAYERS, linksOf, shape, STATIONS, type Link } from "@/notes/bert-3d-model"
 import { Bullets, Figure, H2, NoteLink, Section, SubBullets, Wide } from "@/notes/parts"
 
 // three.js is heavy, so the scene loads only when the figure comes near the screen
@@ -415,7 +415,7 @@ function Explorer() {
           </div>
           <p className="mt-2 flex items-center justify-end gap-1.5 font-mono text-xs text-muted-foreground">
             <Hand className="size-3.5" />
-            drag to turn, right-drag to slide, click a matrix to pick it
+            drag to turn, right-drag to slide, click a matrix or its name to pick it
           </p>
 
           <Steps step={step} go={go} />
@@ -553,6 +553,7 @@ function MatrixDetails({
             </span>,
           )}
           {fact("kind", "kind", <span className="font-mono">{ROLE[link.role]}</span>)}
+          {link.layers !== undefined && fact("layers", "layers", `one in each of ${link.layers}`)}
           {link.params !== undefined &&
             fact("parameters", "parameters", <span className="font-mono">{fmt(link.params)}</span>)}
           {fact("step", "step", `${step + 1}. ${STATIONS[step].title}`)}
@@ -577,8 +578,8 @@ function MatrixDetails({
 }
 
 // a numbered button for every step, after 0 for the overview of them all, and previous and next under them, which
-// count 0 as a step too. On a phone only previous and next: the numbers would wrap onto two rows, and the step's
-// number is in its details under them
+// count 0 as a step too. On a phone only previous and next, with the step's number out of all under them, as the
+// notes' played figures count their steps: the numbered buttons would wrap onto two rows
 function Steps({ step, go }: { step: number | null; go: (i: number | null, mat?: string) => void }) {
   const arrow =
     "grid size-7 place-items-center rounded-md border text-muted-foreground hover:text-foreground disabled:opacity-30"
@@ -633,6 +634,12 @@ function Steps({ step, go }: { step: number | null; go: (i: number | null, mat?:
           <ChevronRight className="size-4" />
         </button>
       </div>
+      {/* hidden on its Locator too, which in dev mode is a box of its own, so it leaves no gap on desktop */}
+      <Locator name="step-count" className="sm:hidden">
+        <span className="font-mono text-xs text-muted-foreground tabular-nums sm:hidden">
+          {step === null ? 0 : step + 1}/{STATIONS.length}
+        </span>
+      </Locator>
     </div>
   )
 }
@@ -641,11 +648,11 @@ function Overview() {
   return (
     <div className="mt-4 space-y-2 text-sm sm:mt-0">
       <Locator name="overview-title">
-        <p className="font-medium">Every step, top to bottom</p>
+        <p className="font-medium">Every step, start to finish</p>
       </Locator>
       <Locator name="overview-text">
         <p className="text-muted-foreground">
-          Follow {STATIONS.length} steps from the raw sentence through the first encoder layer to the pooled vector.{" "}
+          Follow {STATIONS.length} steps from the raw sentence through all {LAYERS} encoder layers to the pooled vector.{" "}
           <span className="sm:hidden">Step through them with the arrows.</span>
           <span className="max-sm:hidden">Click a step's number to fly to it.</span>
         </p>
@@ -708,15 +715,6 @@ function Panel({
           </p>
         </Locator>
       )}
-      {s.cell && (
-        <Locator name="bright-lines">
-          <p className="text-pretty text-muted-foreground">
-            <span className="text-foreground">The bright lines: </span>
-            {s.cell}
-          </p>
-        </Locator>
-      )}
-
       {/* the raw text step has no matrices, so no list */}
       {links.length > 0 && (
         <Locator name="matrices">
@@ -759,6 +757,7 @@ function Panel({
                               {shape(l.mat)}
                             </span>{" "}
                             {ROLE[l.role]}
+                            {l.layers !== undefined && ` in each of ${l.layers} layers`}
                             {l.params !== undefined && `, ${fmt(l.params)} parameters`}
                           </p>
                           {l.from !== undefined && (
