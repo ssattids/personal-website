@@ -1,5 +1,5 @@
 import { useRef, type ReactNode, type RefObject } from "react"
-import { motion, useReducedMotion } from "motion/react"
+import { motion, useInView, useReducedMotion } from "motion/react"
 
 import { Locator } from "@/components/locator"
 import { cn } from "@/lib/utils"
@@ -247,7 +247,7 @@ export function FeedForwardNetworksNote() {
             items={[
               "It assumes very little about the order or position of your data, unlike other networks (e.g. CNNs, RNNs, attention).",
               <>
-                Good for:
+                Best for:
                 <SubBullets
                   items={["Table-style data, like house size, age and price.", "Building blocks inside much bigger models."]}
                 />
@@ -255,8 +255,8 @@ export function FeedForwardNetworksNote() {
             ]}
           />
         </Locator>
-        <Locator name="good-for">
-          <GoodFor />
+        <Locator name="best-for">
+          <BestFor />
         </Locator>
         <Locator name="every-input">
           <Bullets
@@ -791,47 +791,140 @@ function FitsALine() {
   )
 }
 
-// ---- good for: two plain picture cards, a table and a stack of blocks, all in the foreground colour. They rise in one
-// after the other as the figure comes into view, then stay still ----
+// ---- best for: two picture cards, a table and a wall of toy bricks, all in the foreground colour. The cards rise in one
+// after the other as the figure comes into view. The grey bricks stay still; the feed-forward brick, its name on its
+// front, keeps lifting out of its gap and dropping back in, for as long as the figure is on screen ----
 
 // viewBox units: the two cards side by side, centred, each with its picture over its name
-const GF_W = 640
-const GF_H = 196
-const GF_CARD_TOP = 12
-const GF_CARD_W = 260
-const GF_CARD_H = 172
-const GF_CARD_GAP = 24 // between the cards
-const GF_ART_MIDDLE = 86 // the pictures' middle, up and down
-const GF_NAME_Y = 160 // a card's name, or the middle of its two lines
-const GF_NAME_LINE = 14
-const GF_COLS = 3 // the table: its columns, and its rows, the first a header
-const GF_ROWS = 5
-const GF_COL_W = 64
-const GF_COL_GAP = 6
-const GF_ROW_H = 16
-const GF_ROW_PITCH = 21 // from one row's top to the next
-const GF_BLOCKS = 6 // the stack: its blocks
-const GF_BLOCK_W = 150
-const GF_BLOCK_H = 14
-const GF_BLOCK_PITCH = 18
-const GF_RISE_GAP = 0.3 // seconds between one card rising in and the next
-const gfCard = (k: number) => (GF_W - 2 * GF_CARD_W - GF_CARD_GAP) / 2 + k * (GF_CARD_W + GF_CARD_GAP)
+const BF_W = 640
+const BF_H = 196
+const BF_CARD_TOP = 12
+const BF_CARD_W = 260
+const BF_CARD_H = 172
+const BF_CARD_GAP = 24 // between the cards
+const BF_ART_MIDDLE = 86 // the table's middle, up and down
+const BF_NAME_Y = 160 // a card's name, or the middle of its two lines
+const BF_NAME_LINE = 14
+const BF_COLS = 3 // the table: its columns, and its rows, the first a header
+const BF_ROWS = 5
+const BF_COL_W = 64
+const BF_COL_GAP = 6
+const BF_ROW_H = 16
+const BF_ROW_PITCH = 21 // from one row's top to the next
+const BF_RISE_GAP = 0.3 // seconds between one card rising in and the next
+const bfCard = (k: number) => (BF_W - 2 * BF_CARD_W - BF_CARD_GAP) / 2 + k * (BF_CARD_W + BF_CARD_GAP)
 
-function GoodFor() {
+// the wall, in studs (from one stud to the next is 1) and bricks: 8 long, 2 deep and 2 high. Grey bricks, but for the
+// feed-forward brick in the middle of the top row
+const BF_WALL = { long: 8, deep: 2, high: 2 }
+type Brick = { from: number; to: number; row: number } // along the wall, and which row up, each brick the wall's depth
+const BF_GREY: Brick[] = [
+  { from: 0, to: 4, row: 0 },
+  { from: 4, to: 8, row: 0 },
+  { from: 0, to: 2, row: 1 },
+  { from: 6, to: 8, row: 1 },
+]
+const BF_FF: Brick = { from: 2, to: 6, row: 1 }
+const BF_BRICK_H = 1.2 // a brick's height, in studs
+const BF_STUD_R = 0.3 // a stud's radius and height, in studs
+const BF_STUD_H = 0.2
+const BF_PITCH = (26 * Math.PI) / 180 // the camera faces the wall straight on, tilted this far down so its tops show
+const BF_WALL_BOX = { left: 12, right: 248, top: 20, bottom: 142 } // where the wall may go, from the card's left edge
+// how much of the card's colour each face takes: the rest is the foreground, so the tops are lightest. Solid, so nothing
+// behind a brick shows through it
+const BF_GREY_SHADES = { top: 26, front: 16 }
+const BF_FF_SHADES = { top: 14, front: 9 }
+const BF_FF_NAME = "fill-foreground font-mono text-[13px]" // the feed-forward brick's name, on its front
+// the feed-forward brick's loop: it sits in its gap, lifts this far out, hangs there, drops back in and bounces once.
+// Each keyframe's height, when it's reached as a share of the loop, and how it eases into the next
+const BF_LIFT = 34
+const BF_BOUNCE = 3
+const BF_LOOP = 2.8 // seconds
+const BF_LOOP_Y = [0, 0, -BF_LIFT, -BF_LIFT, 0, -BF_BOUNCE, 0, 0]
+const BF_LOOP_TIMES = [0, 0.4, 0.56, 0.66, 0.8, 0.85, 0.9, 1]
+const EASE_IN = [0.5, 0, 0.75, 0] as const
+const BF_LOOP_EASE = ["linear", EASE, "linear", EASE_IN, EASE, EASE_IN, "linear"] as const
+
+// a point on the wall, before it's scaled to the card: along the wall, back into it and up it, in studs and bricks
+const bfView = (along: number, back: number, up: number): Spot => ({
+  x: along,
+  y: back * Math.sin(BF_PITCH) - up * BF_BRICK_H * Math.cos(BF_PITCH),
+})
+// the wall's scale, and its offset from the card's left edge, so it fills the box and sits in its middle
+const BF_FIT = (() => {
+  const corners = [0, BF_WALL.long].flatMap((a) => [0, BF_WALL.deep].flatMap((b) => [0, BF_WALL.high].map((u) => bfView(a, b, u))))
+  const xs = corners.map((c) => c.x)
+  const ys = corners.map((c) => c.y)
+  const studTop = BF_STUD_H * Math.cos(BF_PITCH) + BF_STUD_R * Math.sin(BF_PITCH) // a top stud reaches this far over the wall
+  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys) - studTop, Math.max(...ys)]
+  const boxW = BF_WALL_BOX.right - BF_WALL_BOX.left
+  const boxH = BF_WALL_BOX.bottom - BF_WALL_BOX.top
+  const scale = Math.min(boxW / (right - left), boxH / (bottom - top))
+  return {
+    scale,
+    x: BF_WALL_BOX.left + (boxW - scale * (right - left)) / 2 - scale * left,
+    y: BF_WALL_BOX.top + (boxH - scale * (bottom - top)) / 2 - scale * top,
+  }
+})()
+
+function BrickShape({ brick, left, ff }: { brick: Brick; left: number; ff: boolean }) {
+  const at = (along: number, back: number, up: number) => {
+    const p = bfView(along, back, up)
+    return { x: left + BF_FIT.x + BF_FIT.scale * p.x, y: BF_FIT.y + BF_FIT.scale * p.y }
+  }
+  const points = (...ps: Spot[]) => ps.map((p) => `${p.x},${p.y}`).join(" ")
+  const { from, to, row } = brick
+  const [back, front] = [0, BF_WALL.deep]
+  const shades = ff ? BF_FF_SHADES : BF_GREY_SHADES
+  const shade = (pct: number) => `color-mix(in oklch, var(--foreground) ${pct}%, var(--card))`
+  const stroke = ff ? "stroke-foreground/90" : "stroke-foreground/40"
+  // a stud seen from the camera: an ellipse as wide as the stud and squashed by the tilt, on a short upright side;
+  // listed back row first, so the front row covers it
+  const rx = BF_STUD_R * BF_FIT.scale
+  const ry = rx * Math.sin(BF_PITCH)
+  const studH = BF_STUD_H * BF_FIT.scale * Math.cos(BF_PITCH)
+  const studs = Array.from({ length: BF_WALL.deep }, (_, b) => Array.from({ length: to - from }, (_, a) => at(from + a + 0.5, b + 0.5, row + 1))).flat()
+  const name = at((from + to) / 2, front, row + 0.5) // the middle of its front
+
+  return (
+    <g strokeWidth={ff ? 1.2 : 0.9} strokeLinejoin="round">
+      <polygon points={points(at(from, front, row), at(to, front, row), at(to, front, row + 1), at(from, front, row + 1))} fill={shade(shades.front)} className={stroke} />
+      <polygon points={points(at(from, back, row + 1), at(to, back, row + 1), at(to, front, row + 1), at(from, front, row + 1))} fill={shade(shades.top)} className={stroke} />
+      {ff && (
+        <text {...wordAt(name.x, name.y)} className={BF_FF_NAME}>
+          feed-forward
+        </text>
+      )}
+      {studs.map((s, k) => (
+        <g key={k}>
+          <path
+            d={`M${s.x - rx},${s.y} L${s.x - rx},${s.y - studH} A${rx},${ry} 0 0 0 ${s.x + rx},${s.y - studH} L${s.x + rx},${s.y} A${rx},${ry} 0 0 1 ${s.x - rx},${s.y} Z`}
+            fill={shade(shades.front)}
+            className={stroke}
+          />
+          <ellipse cx={s.x} cy={s.y - studH} rx={rx} ry={ry} fill={shade(shades.top)} className={stroke} />
+        </g>
+      ))}
+    </g>
+  )
+}
+
+function BestFor() {
   const reduce = useReducedMotion()
-  const tableW = GF_COLS * GF_COL_W + (GF_COLS - 1) * GF_COL_GAP
-  const tableTop = GF_ART_MIDDLE - ((GF_ROWS - 1) * GF_ROW_PITCH + GF_ROW_H) / 2
-  const stackTop = GF_ART_MIDDLE - ((GF_BLOCKS - 1) * GF_BLOCK_PITCH + GF_BLOCK_H) / 2
+  const ref = useRef<SVGSVGElement>(null)
+  const looping = useInView(ref, { amount: 0.5 }) && !reduce
+  const tableW = BF_COLS * BF_COL_W + (BF_COLS - 1) * BF_COL_GAP
+  const tableTop = BF_ART_MIDDLE - ((BF_ROWS - 1) * BF_ROW_PITCH + BF_ROW_H) / 2
   const table = (
     <g>
-      {Array.from({ length: GF_ROWS }, (_, r) =>
-        Array.from({ length: GF_COLS }, (_, c) => (
+      {Array.from({ length: BF_ROWS }, (_, r) =>
+        Array.from({ length: BF_COLS }, (_, c) => (
           <rect
             key={`${r}-${c}`}
-            x={gfCard(0) + (GF_CARD_W - tableW) / 2 + c * (GF_COL_W + GF_COL_GAP)}
-            y={tableTop + r * GF_ROW_PITCH}
-            width={GF_COL_W}
-            height={GF_ROW_H}
+            x={bfCard(0) + (BF_CARD_W - tableW) / 2 + c * (BF_COL_W + BF_COL_GAP)}
+            y={tableTop + r * BF_ROW_PITCH}
+            width={BF_COL_W}
+            height={BF_ROW_H}
             rx={3}
             className={r === 0 ? "fill-foreground/25 stroke-foreground/70" : "fill-foreground/5 stroke-foreground/50"}
           />
@@ -839,44 +932,43 @@ function GoodFor() {
       )}
     </g>
   )
-  const stack = (
+  // the feed-forward brick is drawn last, so it passes in front of the wall as it lifts out; it opens sitting in its gap
+  const wall = (
     <g>
-      {Array.from({ length: GF_BLOCKS }, (_, k) => (
-        <rect
-          key={k}
-          x={gfCard(1) + (GF_CARD_W - GF_BLOCK_W) / 2}
-          y={stackTop + k * GF_BLOCK_PITCH}
-          width={GF_BLOCK_W}
-          height={GF_BLOCK_H}
-          rx={3}
-          className="fill-foreground/10 stroke-foreground/70"
-        />
+      {BF_GREY.map((b, k) => (
+        <BrickShape key={k} brick={b} left={bfCard(1)} ff={false} />
       ))}
+      <motion.g
+        animate={looping ? { y: BF_LOOP_Y } : { y: 0 }}
+        transition={looping ? { duration: BF_LOOP, times: BF_LOOP_TIMES, ease: [...BF_LOOP_EASE], repeat: Infinity } : FADE}
+      >
+        <BrickShape brick={BF_FF} left={bfCard(1)} ff />
+      </motion.g>
     </g>
   )
   const cards = [
     { art: table, lines: ["table-style data"] },
-    { art: stack, lines: ["building blocks inside", "much bigger models"] },
+    { art: wall, lines: ["building blocks inside", "much bigger models"] },
   ]
 
   return (
     <Figure>
-      <svg viewBox={`0 0 ${GF_W} ${GF_H}`} className="w-full select-none">
+      <svg ref={ref} viewBox={`0 0 ${BF_W} ${BF_H}`} className="w-full select-none">
         {cards.map(({ art, lines }, k) => (
           <motion.g
             key={k}
             initial={reduce ? false : { opacity: 0, y: RISE }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.5 }}
-            transition={{ ...FADE, delay: k * GF_RISE_GAP }}
+            transition={{ ...FADE, delay: k * BF_RISE_GAP }}
           >
-            <rect x={gfCard(k)} y={GF_CARD_TOP} width={GF_CARD_W} height={GF_CARD_H} rx={10} className="fill-card stroke-foreground/20" />
+            <rect x={bfCard(k)} y={BF_CARD_TOP} width={BF_CARD_W} height={BF_CARD_H} rx={10} className="fill-card stroke-foreground/20" />
             {art}
             {lines.map((line, i) => (
               <text
                 key={line}
-                x={gfCard(k) + GF_CARD_W / 2}
-                y={GF_NAME_Y + (i - (lines.length - 1) / 2) * GF_NAME_LINE}
+                x={bfCard(k) + BF_CARD_W / 2}
+                y={BF_NAME_Y + (i - (lines.length - 1) / 2) * BF_NAME_LINE}
                 dy="0.35em"
                 textAnchor="middle"
                 className="fill-foreground font-mono text-[11px]"
