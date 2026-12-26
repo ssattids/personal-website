@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type ComponentProps,
+  type ComponentRef,
   type Ref,
   type RefObject,
 } from "react"
@@ -21,13 +22,17 @@ import {
   DoubleSide,
   EdgesGeometry,
   FrontSide,
+  type LineBasicMaterial,
+  type Mesh,
   LinearMipmapLinearFilter,
   NearestFilter,
   PerspectiveCamera,
   Quaternion,
   RedFormat,
+  RepeatWrapping,
   ShaderMaterial,
   UnsignedByteType,
+  Vector2,
   Vector3,
   type Color,
 } from "three"
@@ -38,14 +43,17 @@ import { Tex } from "@/components/tex"
 import { useTheme } from "@/components/theme-provider"
 import { cn } from "@/lib/utils"
 import {
+  FRAMES,
+  LAYER,
   TEXT_LINKS,
   SCENE_MAX,
   SCENE_MIN,
   STATIONS,
-  WEIGHT,
   linksOf,
+  listedId,
   plateCenter,
   shape,
+  type Frame,
   type Plate,
   type ScalePlane,
   type Side,
@@ -66,8 +74,6 @@ const VIEW_DIR = new Vector3(
 )
 // Look across the head axis as well as the broad face of the projection weights.
 const STACK_DIR = new Vector3(0.65, 0.3, 1).normalize()
-// a product box, from the front left and above: its left wall's outside, its ceiling's top and its front face all show
-const BOX_DIR = new Vector3(-0.65, 0.45, 1).normalize()
 // how strongly a matrix is drawn: in the step on show, in the step on show but not the matrix picked, in the overview
 const LIT = 1
 const SIDELINED = 0.4
@@ -79,6 +85,10 @@ const strengthOf = (active: number, i: number, picked: boolean) =>
 
 // how strongly the lines and labels of a step not on show are drawn
 const FAINT = 0.2
+const FRAME_LIT = 0.7 // a lit frame's outline
+const FAINT_LABEL = 0.25 // how strongly a faint label is drawn, as Label's `faint` draws it
+const FRAME_LABEL_FLOOR = 0.85 // the smallest a frame's name gets, as a share of its own size
+const FRAME_NAME_PX = 80 // a frame's whole name, "encoder 12", at its own size, with a little to spare
 const GRID_CELL = 4 // the scale plane's grid: about this many units a cell
 const PLANE_LABEL_ROOM = 16 // world units kept clear left of a step with a scale plane, for its label
 
@@ -230,8 +240,15 @@ function TextScale({ overlay, textAt }: { overlay: RefObject<HTMLDivElement | nu
 // `locate` wraps what's pinned in a Locator of that name, under the explorer's own. Html renders in its own React root,
 // which the Locator context doesn't reach, so the id around the scene is read here and handed on by hand. `place`
 // classes a box around the Locator, to shift it beside its point: shifted inside, the Locator's id would sit astray.
-// What's pinned is scaled by --text-scale about its point, the box's top left
-function Pin({ locate, place, children, ...props }: ComponentProps<typeof Html> & { locate?: string; place?: string }) {
+// What's pinned is scaled by --text-scale about its point, the box's top left; with a `floor`, never smaller than that,
+// though still hidden until the camera is placed and --text-scale set
+function Pin({
+  locate,
+  place,
+  floor,
+  children,
+  ...props
+}: ComponentProps<typeof Html> & { locate?: string; place?: string; floor?: number }) {
   const overlay = useContext(Overlay)
   return (
     <LocatorPath>
@@ -248,7 +265,14 @@ function Pin({ locate, place, children, ...props }: ComponentProps<typeof Html> 
         )
         return (
           <Html portal={overlay as RefObject<HTMLElement>} {...props}>
-            <div style={{ transform: "scale(var(--text-scale, 0))", transformOrigin: "0 0" }}>
+            <div
+              style={{
+                transform: floor
+                  ? `scale(max(var(--text-scale, 0), min(var(--text-scale, 0) * 1000, ${floor})))`
+                  : "scale(var(--text-scale, 0))",
+                transformOrigin: "0 0",
+              }}
+            >
               {place ? <div className={place}>{inner}</div> : inner}
             </div>
           </Html>
@@ -284,11 +308,11 @@ function fitDistance(min: V3, max: V3, centre: Vector3, dir: Vector3, aspect: nu
   return hi
 }
 
-// how the camera looks at a step, or the overview: a step drawn as a box, or as the heads' stacks, is solid, seen from
-// the front right and above and fitted on its own; the rest are seen nearly straight on
+// how the camera looks at a step, or the overview: the heads' stacks are solid, seen from the front right and above and
+// fitted on their own; the rest are seen nearly straight on
 function viewOf(active: number | null) {
-  const solid = active !== null && (!!STATIONS[active].heads || STATIONS[active].view === "product")
-  const dir = active === null ? VIEW_DIR : STATIONS[active].heads ? STACK_DIR : solid ? BOX_DIR : VIEW_DIR
+  const solid = active !== null && !!STATIONS[active].heads
+  const dir = solid ? STACK_DIR : VIEW_DIR
   return { solid, dir }
 }
 
@@ -324,12 +348,19 @@ function fitOf(active: number | null, trail: Trail | null, aspect: number) {
   }
   // Multi-head projections already include the shared input in their bounds.
   // Fit those tightly so the depth of the weight blocks stays visible.
-  // a solid step is fitted on its own; a flat one keeps its neighbours in view
+  // a solid step is fitted on its own; a flat one keeps its neighbours in view, but not a whole layer, which is far
+  // taller than a step. A whole layer is fitted on its own, frame and all
   const { solid, dir } = viewOf(active)
   if (active !== null && !solid) {
-    for (const s of STATIONS.slice(Math.max(0, active - NEIGHBOURS), active + NEIGHBOURS + 1)) {
-      grow(s.min)
-      grow(s.max)
+    const s = STATIONS[active]
+    const near = s.whole ? [] : STATIONS.slice(Math.max(0, active - NEIGHBOURS), active + NEIGHBOURS + 1)
+    for (const t of near.filter((t) => !t.whole)) {
+      grow(t.min)
+      grow(t.max)
+    }
+    for (const f of s.whole ? FRAMES.filter((f) => s.layers?.includes(f.layer)) : []) {
+      grow(f.min)
+      grow(f.max)
     }
     // and every matrix it reads, where that was made, with the lines bringing them in: an add's residual comes from
     // three steps up, round the left of the steps between
@@ -497,6 +528,19 @@ const corners = (p: Plate): V3[] => [
   add(add(p.origin, p.colVec), p.rowVec),
 ]
 
+// Coming into a step of whole layers, the data passes through them in turn: each layer lights as it's reached, the
+// last as the camera arrives. Each plate and frame dims itself until its layer's moment, frame by frame, so the scene
+// doesn't draw again for each layer. The moment layer n is reached, or nothing with reduced motion or outside such a
+// step
+function sweepOf(active: number | null) {
+  const layers = active !== null && STATIONS[active].whole ? STATIONS[active].layers : undefined
+  if (!layers || matchMedia("(prefers-reduced-motion: reduce)").matches) return () => undefined
+  const t0 = performance.now()
+  const each = FLY_MS / layers.length
+  return (n: number) => (layers.includes(n) ? t0 + layers.indexOf(n) * each : undefined)
+}
+const SWEEP_DIM = FADE[1] // how strongly a layer the sweep hasn't reached yet is drawn
+
 function Scene({
   active,
   focus,
@@ -516,13 +560,18 @@ function Scene({
   const { invalidate } = useThree()
   // three.js can't read oklch() or var(), so resolve each colour once per theme
   const palette = useMemo(() => {
-    const css = new Set<string>(["var(--foreground)", "var(--muted-foreground)", WEIGHT])
+    const css = new Set<string>(["var(--foreground)", "var(--muted-foreground)", LAYER])
     STATIONS.forEach((s) => s.plates.forEach((p) => css.add(p.color)))
     return new Map([...css].map((c) => [c, toThree(c)]))
   }, [theme])
   const col = (c: string) => palette.get(c)!
+  // every texture, made once and shared by every plate drawing it, and freed when the scene goes
+  const textures = useMemo(() => new Map<string, DataTexture>(), [])
+  useEffect(() => () => textures.forEach((t) => t.dispose()), [textures])
   const ink = col("var(--foreground)")
   const muted = col("var(--muted-foreground)")
+  // the sweep starts each time a step of whole layers comes on show
+  const reachedAt = useMemo(() => sweepOf(active), [active])
   useLayoutEffect(() => invalidate(), [active, focus, trail, theme, show, labels, invalidate])
   const { names, sizes } = labels
   // The lines and the scale plane join the two kinds of matrix, so they show whenever both kinds do, labels or not:
@@ -538,7 +587,7 @@ function Scene({
   const strengthOfPlate = (i: number, p: Plate) => {
     if (active === null) return OVERVIEW
     if (left.includes(p) || (shared?.includes(p.mat) && (!focus || focus === p.mat.id))) return LIT
-    return strengthOf(active, i, !focus || p.mat.id === focus)
+    return strengthOf(active, i, !focus || listedId(STATIONS[i], p) === focus)
   }
   // the matrix under the pointer, handed to its Locator without drawing the scene again
   const hover = useRef<ShowLocator>(null)
@@ -562,35 +611,14 @@ function Scene({
               <PlateMesh
                 key={k}
                 plate={p}
+                textures={textures}
+                dimUntil={on && p.mat.layer ? reachedAt(p.mat.layer.n) : undefined}
                 color={col(p.color)}
                 strength={strengthOfPlate(i, p)}
-                onClick={pick(i, p.mat.id)}
+                picked={on && focus !== null && listedId(s, p) === focus}
+                onClick={pick(i, listedId(s, p))}
                 onHover={(over) => hover.current?.(over ? { step: s.id, plate: p } : null)}
               />
-            ))}
-
-            {s.blocks.map((b, k) => (
-              <group key={k}>
-                <mesh position={b.min.map((v, a) => (v + b.max[a]) / 2) as V3} onClick={pick(i)}>
-                  <boxGeometry args={b.max.map((v, a) => v - b.min[a]) as V3} />
-                  <meshBasicMaterial
-                    color={col(WEIGHT)}
-                    transparent
-                    opacity={active === null ? 0.25 : 0.25 * strengthOf(active, i, true)}
-                    depthWrite={false}
-                  />
-                </mesh>
-                {names && (
-                  <Label
-                    at={[(b.min[0] + b.max[0]) / 2, b.max[1] + 0.3, (b.min[2] + b.max[2]) / 2]}
-                    side="above"
-                    locate={`${s.id} › layer-${b.label}`}
-                    faint={faint}
-                  >
-                    <span className="text-muted-foreground">{b.label}</span>
-                  </Label>
-                )}
-              </group>
             ))}
 
             {/* where the drawing changes scale: a flat grey grid, every line dashed, so it can't be taken for a matrix,
@@ -637,9 +665,21 @@ function Scene({
                   opacity={faint ? FAINT : 1}
                 />
               ))}
-            {(!s.heads || on) && plates.map((p, k) => (
-              <PlateLabels key={k} plate={p} step={s.id} names={names} sizes={sizes} faint={faint && !shared?.includes(p.mat)} />
-            ))}
+            {/* a stack of heads is named only while it's on show, and whole layers only where a matrix is picked, in
+                every layer: their many names would crowd the steps around them, and each other */}
+            {plates
+              .filter((p) => (on ? !s.whole || listedId(s, p) === focus : !(s.heads || s.whole)))
+              .map((p, k) => (
+                <PlateLabels
+                  key={k}
+                  plate={p}
+                  step={s.id}
+                  names={names}
+                  sizes={sizes}
+                  faint={faint && !shared?.includes(p.mat)}
+                  onPick={() => onSelect(i, listedId(s, p))}
+                />
+              ))}
             {names && s.heads && !on && (
               <Label at={[0, s.min[1], s.min[2]]} locate={s.id} faint={faint}>
                 Q, K, V · {s.heads} heads
@@ -668,7 +708,34 @@ function Scene({
         )
       })}
       {lines && <TextLinks ink={muted} active={active} />}
+      {FRAMES.map((f) => (
+        <LayerFrame
+          key={f.layer}
+          frame={f}
+          color={col(LAYER)}
+          lit={active === null || !!STATIONS[active].layers?.includes(f.layer)}
+          dimUntil={reachedAt(f.layer)}
+          names={names}
+        />
+      ))}
       <MatrixLocator ref={hover} />
+
+      {/* what the step on show reads part of, named where it was made, though its step may name nothing */}
+      {active !== null &&
+        STATIONS.flatMap((t) =>
+          t.plates
+            .filter((p) => STATIONS[active].reads?.includes(p.mat))
+            .map((p) => (
+              <PlateLabels
+                key={`${t.id} ${p.mat.id}`}
+                plate={p}
+                step={t.id}
+                names={names}
+                sizes={sizes}
+                onPick={() => onSelect(active, p.mat.id)}
+              />
+            )),
+        )}
 
       {/* the followed matrix where it was, labelled, and a dashed line in its colour from there to where it is now */}
       {left.map((p, k) => (
@@ -740,6 +807,73 @@ function MatrixLocator({ ref }: { ref: Ref<ShowLocator> }) {
   )
 }
 
+// An encoder layer's frame: a thin yellow outline, the colour the parameters note draws encoder layers in, named just
+// over its top left corner as the parameters note names them. Lit in the overview and with any of the layer's steps,
+// faint otherwise. Its name shrinks with the scene only so far, so a far-off view still names all 12. Where the
+// columns are too thin on screen for "encoder 12" to fit before the next one's name, it's just the number: the same
+// for all 12, from how far apart the frames are on screen on average, though the nearer ones look a little wider.
+const firstLeft = new Vector3()
+const lastLeft = new Vector3()
+function LayerFrame({
+  frame,
+  color,
+  lit,
+  dimUntil,
+  names,
+}: {
+  frame: Frame
+  color: Color
+  lit: boolean
+  // until when it's faint, as the sweep comes to its layer
+  dimUntil?: number
+  names: boolean
+}) {
+  const [x0, y0, z] = frame.min
+  const [x1, y1] = frame.max
+  const overlay = useContext(Overlay)
+  const outline = useRef<ComponentRef<typeof Line>>(null)
+  const name = useRef<HTMLSpanElement>(null)
+  const word = useRef<HTMLSpanElement>(null)
+  useFrame(({ camera, size, invalidate }) => {
+    // faint, or lit, frame by frame, so the name keeps time with the sweep: the names are drawn in a React root of their
+    // own, which comes round to a change later than the scene does
+    const waiting = dimUntil !== undefined && performance.now() < dimUntil
+    const on = lit && !waiting
+    if (outline.current) outline.current.material.opacity = on ? FRAME_LIT : FAINT
+    const opacity = on ? "" : String(FAINT_LABEL)
+    if (name.current && name.current.style.opacity !== opacity) name.current.style.opacity = opacity
+    if (waiting) invalidate()
+    const el = word.current
+    if (!el) return
+    firstLeft.set(FRAMES[0].min[0], y1, z).project(camera)
+    lastLeft.set(FRAMES[FRAMES.length - 1].min[0], y1, z).project(camera)
+    const room = (Math.abs(lastLeft.x - firstLeft.x) * size.width) / 2 / (FRAMES.length - 1)
+    const scale = Math.max(Number(overlay.current?.style.getPropertyValue("--text-scale")) || 0, FRAME_LABEL_FLOOR)
+    const display = FRAME_NAME_PX * scale < room ? "" : "none"
+    if (el.style.display !== display) el.style.display = display
+  })
+  return (
+    <>
+      <Line
+        ref={outline}
+        points={[[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], [x0, y0, z]]}
+        color={color}
+        transparent
+        opacity={lit ? FRAME_LIT : FAINT}
+        lineWidth={1}
+      />
+      {names && (
+        <Label at={[x0, y1 + 1.2, z]} side="right" locate={`encoder-${frame.layer}`} floor={FRAME_LABEL_FLOOR}>
+          <span ref={name} style={{ color: LAYER }}>
+            <span ref={word}>encoder </span>
+            {frame.layer}
+          </span>
+        </Label>
+      )}
+    </>
+  )
+}
+
 // dashed lines from the raw sentence down to the ids, positions and segments it becomes
 function TextLinks({ ink, active }: { ink: Color; active: number | null }) {
   const lit = active === null || active === TEXT_LINKS.from || active === TEXT_LINKS.to
@@ -767,19 +901,22 @@ function PlateLabels({
   names = true,
   sizes = true,
   faint,
+  onPick,
 }: {
   plate: Plate
   step: string
   names?: boolean
   sizes?: boolean
   faint?: boolean
+  // picks the matrix from its name
+  onPick?: () => void
 }) {
   const name = `${step} › ${plate.mat.id}`
   const stackShape = sizes && plate.depth && plate.role === "weight" && plate.mat.rows.count > 1
   return (
     <>
       {plate.label && (names || stackShape) && (
-        <Label at={plate.label.at} side={plate.label.side} locate={`${name}-name`} faint={faint}>
+        <Label at={plate.label.at} side={plate.label.side} locate={`${name}-name`} faint={faint} onPick={onPick}>
           {names && <Tex className="text-foreground">{plate.label.sym}</Tex>}
           {stackShape && (
             <span className="hidden text-[10px] text-muted-foreground lg:block">
@@ -806,6 +943,8 @@ function Label({
   locate,
   big,
   faint,
+  floor,
+  onPick,
   children,
 }: {
   at: V3
@@ -813,6 +952,9 @@ function Label({
   locate?: string
   big?: boolean
   faint?: boolean
+  floor?: number
+  // clicking the label picks what it names; the other labels let the pointer through to the scene
+  onPick?: () => void
   children: React.ReactNode
 }) {
   const shift = {
@@ -829,12 +971,15 @@ function Label({
       style={{ pointerEvents: "none" }}
       locate={locate}
       place={cn("w-max", shift)}
+      floor={floor}
     >
       <div
+        onClick={onPick}
         className={cn(
           "w-max rounded bg-card/80 px-1 leading-snug [&_.katex]:text-[1.05em]",
           big ? "px-1.5 py-0.5 text-[13px] font-medium" : "font-mono text-[11px]",
           faint && "opacity-25",
+          onPick && "pointer-events-auto cursor-pointer hover:bg-muted",
         )}
       >
         {children}
@@ -850,14 +995,16 @@ const VERTEX = /* glsl */ `
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
 `
-// a matrix's cells: each one's value shades its colour, as the attention note's cells are shaded; 0 is a gap
+// a matrix's cells: each one's value shades its colour, as the attention note's cells are shaded; 0 is a gap. A matrix
+// of layers 2 to 12 reads layer 1's texture, rolled: the texture wraps round
 const FRAGMENT = /* glsl */ `
   uniform sampler2D map;
+  uniform vec2 roll;
   uniform vec3 color;
   uniform float strength;
   varying vec2 vUv;
   void main() {
-    float t = texture2D(map, vUv).r;
+    float t = texture2D(map, vUv + roll).r;
     float a = t < 0.002 ? 0.0 : 0.12 + 0.8 * t;
     gl_FragColor = vec4(color, a * strength);
     #include <colorspace_fragment>
@@ -865,7 +1012,7 @@ const FRAGMENT = /* glsl */ `
 `
 
 // The texture packs the head slices side by side. On the thin faces, depth
-// picks the slice.
+// picks the slice. A later layer's stack rolls by whole heads, so each slice still reads one head.
 const STACK_VERTEX = /* glsl */ `
   varying vec3 cell;
   varying float light;
@@ -877,6 +1024,7 @@ const STACK_VERTEX = /* glsl */ `
 `
 const STACK_FRAGMENT = /* glsl */ `
   uniform sampler2D map;
+  uniform vec2 roll;
   uniform vec3 color;
   uniform float strength;
   uniform float heads;
@@ -886,7 +1034,7 @@ const STACK_FRAGMENT = /* glsl */ `
     float h = min(floor(cell.z * heads), heads - 1.0);
     float halfCell = 0.5 * heads / float(textureSize(map, 0).x);
     float x = clamp(cell.x, halfCell, 1.0 - halfCell);
-    float t = texture2D(map, vec2((h + x) / heads, cell.y)).r;
+    float t = texture2D(map, vec2((h + x) / heads + roll.x, cell.y + roll.y)).r;
     gl_FragColor = vec4(color * light * (0.5 + 0.65 * t), strength);
     #include <colorspace_fragment>
   }
@@ -914,6 +1062,37 @@ function headDividers(heads: number) {
   const geometry = new BufferGeometry()
   geometry.setAttribute("position", new BufferAttribute(new Float32Array(points), 3))
   return geometry
+}
+
+// A flat plate thinner than PICK_MIN on a side, a row or two of numbers like a bias, x_[CLS] or p, is too thin to point
+// at. An unseen band PICK_MIN across, about its middle, takes the pointer for it, a hair in front of it, so the band is
+// met before a matrix it lies on, as x_[CLS] lies on the last layer's output. PICK_MIN is the gap between weights and
+// their bias, so a bias's band fills half that gap and never reaches its weights. Picked, the band glows faintly, as a hairline
+// lit on its own would barely show. A matrix's name picks it too (PlateLabels).
+const PICK_MIN = 0.8
+const PICK_FRONT = 0.01
+const PICK_GLOW = 0.18 // how strongly a picked plate's band is drawn
+function pickBand(plate: Plate) {
+  if (plate.depth) return undefined
+  const w = Math.hypot(...plate.colVec)
+  const h = Math.hypot(...plate.rowVec)
+  if (w >= PICK_MIN && h >= PICK_MIN) return undefined
+  // half of each side, grown to PICK_MIN where it's shorter
+  const half = (v: V3, n: number) => v.map((x) => ((x / n) * Math.max(n, PICK_MIN)) / 2) as V3
+  const across = half(plate.colVec, w)
+  const down = half(plate.rowVec, h)
+  const c = add(plateCenter(plate), [0, 0, PICK_FRONT])
+  const back = (v: V3): V3 => [-v[0], -v[1], -v[2]]
+  const corners = [
+    add(add(c, back(across)), back(down)),
+    add(add(c, across), back(down)),
+    add(add(c, back(across)), down),
+    add(add(c, across), down),
+  ]
+  const band = new BufferGeometry()
+  band.setAttribute("position", new BufferAttribute(new Float32Array(corners.flat()), 3))
+  band.setIndex([0, 2, 1, 1, 2, 3])
+  return band
 }
 
 function plateGeometry(plate: Plate) {
@@ -948,26 +1127,38 @@ function plateGeometry(plate: Plate) {
 
 function PlateMesh({
   plate,
+  textures,
+  dimUntil,
   color,
   strength,
+  picked,
   onClick,
   onHover,
 }: {
   plate: Plate
+  // the scene's textures, shared between plates
+  textures: Map<string, DataTexture>
+  // until when it's dimmed, as the sweep comes to its layer
+  dimUntil?: number
   color: Color
   strength: number
+  // whether it's the matrix picked, or one of the kind picked
+  picked: boolean
   onClick: (e: ThreeEvent<MouseEvent>) => void
   // the pointer coming onto the matrix, or leaving it
   onHover: (on: boolean) => void
 }) {
   const { invalidate } = useThree()
-  const { geometry, outline, dividers, material } = useMemo(() => {
+  const { geometry, outline, dividers, band, material } = useMemo(() => {
     const { geometry, outline, dividers } = plateGeometry(plate)
+    const band = pickBand(plate)
+    const { texture, roll } = textureOf(plate, textures)
     const material = new ShaderMaterial({
       vertexShader: plate.depth ? STACK_VERTEX : VERTEX,
       fragmentShader: plate.depth ? STACK_FRAGMENT : FRAGMENT,
       uniforms: {
-        map: { value: cells(plate) },
+        map: { value: texture },
+        roll: { value: roll },
         color: { value: color.clone() },
         strength: { value: strength },
         heads: { value: plate.mat.heads ?? 1 },
@@ -976,51 +1167,72 @@ function PlateMesh({
       depthWrite: !!plate.depth,
       side: plate.depth ? FrontSide : DoubleSide,
     })
-    return { geometry, outline, dividers, material }
+    return { geometry, outline, dividers, band, material }
     // the plate never changes; colour and strength are set below
-  }, [plate])
+  }, [plate, textures])
   useEffect(
     () => () => {
       geometry.dispose()
       outline.dispose()
       dividers?.dispose()
-      material.uniforms.map.value.dispose()
+      band?.dispose()
+      // the texture is shared, so the scene frees it
       material.dispose()
     },
-    [geometry, outline, dividers, material],
+    [geometry, outline, dividers, band, material],
   )
   useEffect(() => {
     material.uniforms.color.value.copy(color)
     material.uniforms.strength.value = strength
     invalidate()
   }, [material, color, strength, invalidate])
+  // its outline faint on a stack of heads, where it would cross the slices
+  const outlineShare = plate.depth && plate.mat.rows.count > 1 ? 0.25 : 0.9
+  const mesh = useRef<Mesh<BufferGeometry, ShaderMaterial>>(null)
+  const outlineMaterial = useRef<LineBasicMaterial>(null)
+  const dividerMaterial = useRef<LineBasicMaterial>(null)
+  // the pointer on the plate, or on the band that takes it for a thin one
+  const pointer = {
+    onClick,
+    onPointerOver: (e: ThreeEvent<PointerEvent>) => {
+      e.stopPropagation()
+      document.body.style.cursor = "pointer"
+      onHover(true)
+    },
+    onPointerOut: () => {
+      document.body.style.cursor = ""
+      onHover(false)
+    },
+  }
+  // dimmed until the sweep reaches it, then drawn at its strength
+  useFrame(() => {
+    if (dimUntil === undefined || !mesh.current) return
+    const waiting = performance.now() < dimUntil
+    const shown = waiting ? Math.min(strength, SWEEP_DIM) : strength
+    mesh.current.material.uniforms.strength.value = shown
+    if (outlineMaterial.current) outlineMaterial.current.opacity = shown * outlineShare
+    if (dividerMaterial.current) dividerMaterial.current.opacity = shown
+    if (waiting) invalidate()
+  })
 
   return (
     <group
       position={plate.depth ? plateCenter(plate) : undefined}
       scale={plate.depth ? [plate.colVec[0], -plate.rowVec[1], plate.depth] : undefined}
     >
-      <mesh
-        geometry={geometry}
-        material={material}
-        onClick={onClick}
-        onPointerOver={(e) => {
-          e.stopPropagation()
-          document.body.style.cursor = "pointer"
-          onHover(true)
-        }}
-        onPointerOut={() => {
-          document.body.style.cursor = ""
-          onHover(false)
-        }}
-      />
+      <mesh ref={mesh} geometry={geometry} material={material} {...pointer} />
+      {band && (
+        <mesh geometry={band} {...pointer}>
+          <meshBasicMaterial color={color} transparent opacity={picked ? PICK_GLOW : 0} depthWrite={false} side={DoubleSide} />
+        </mesh>
+      )}
       <lineSegments geometry={outline}>
-        <lineBasicMaterial color={color} transparent opacity={strength * (plate.depth && plate.mat.rows.count > 1 ? 0.25 : 0.9)} />
+        <lineBasicMaterial ref={outlineMaterial} color={color} transparent opacity={strength * outlineShare} />
       </lineSegments>
       {/* the lines between heads */}
       {dividers && (
         <lineSegments geometry={dividers}>
-          <lineBasicMaterial color="black" transparent opacity={strength} />
+          <lineBasicMaterial ref={dividerMaterial} color="black" transparent opacity={strength} />
         </lineSegments>
       )}
     </group>
@@ -1029,7 +1241,25 @@ function PlateMesh({
 
 const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 
-// a plate's cells as a one-channel texture, one texel per number
+// A plate's texture, and how far it's rolled, as a share of its width and height. A matrix of layers 2 to 12 draws
+// layer 1's texture, rolled by its own rows and columns, so each texture is made once; `made` keeps them, by matrix
+// and block.
+function textureOf(plate: Plate, made: Map<string, DataTexture>) {
+  const { mat, r, c } = plate
+  const of = mat.roll?.of ?? mat
+  const key = `${of.id} ${r} ${c}`
+  let texture = made.get(key)
+  if (!texture) {
+    texture = cells({ ...plate, mat: of })
+    made.set(key, texture)
+  }
+  const [rows, cols] = mat.roll?.by ?? [0, 0]
+  // a stack's heads lie side by side in its texture
+  const width = mat.heads ? mat.heads * mat.cols.count : c[1] - c[0]
+  return { texture, roll: new Vector2(cols / width, rows / (r[1] - r[0])) }
+}
+
+// a plate's cells as a one-channel texture, one texel per number, wrapping round so it can be drawn rolled
 function cells({ mat, r, c }: Plate) {
   const axis = ([lo, hi]: [number, number]) => Array.from({ length: hi - lo }, (_, t) => lo + t)
   const ys = axis(r)
@@ -1042,6 +1272,8 @@ function cells({ mat, r, c }: Plate) {
   })
   const tex = new DataTexture(data, xs.length, ys.length, RedFormat, UnsignedByteType)
   tex.unpackAlignment = 1
+  tex.wrapS = RepeatWrapping
+  tex.wrapT = RepeatWrapping
   tex.magFilter = NearestFilter
   tex.minFilter = LinearMipmapLinearFilter
   tex.generateMipmaps = true

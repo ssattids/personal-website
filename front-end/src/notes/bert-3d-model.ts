@@ -3,11 +3,14 @@
 // query is one unit, the 768-wide hidden size twelve, and the input's P = 512 tokens eight. Only heads are counted, not
 // scaled: each is a slice HEAD_DEPTH deep.
 //
-// Attention out and the feed-forward network stand facing the camera: the weights, their bias right under them and
-// the output under that, with the input's line coming into the middle of the weights' top. The pooler is a matrix
-// product drawn as a box: the left matrix on the left wall, the right matrix on the ceiling, the product just under
-// the box. The two share the box's depth, the inner dimension, so each output cell sits under the end of the line
-// through the box where its row and its column meet.
+// BERT stacks 12 encoder layers, each the same shape with weights of its own, and all 12 are drawn, each in a yellow
+// frame. Drawn to scale one under the next they'd make a column 50 times taller than wide, too thin to see whole, so
+// they stand side by side, left to right, the data snaking from the foot of one to the top of the next. Layer 1 is
+// taken a step at a time; layers 2 to 12, drawn the same way, are one step, which lists each kind of matrix once for
+// all 11.
+//
+// Attention out, the feed-forward network and the pooler stand facing the camera: the weights, their bias right under
+// them and the output under that, with the input's line coming into the middle of the weights' top.
 
 // the colours: data brown (DATA, below); weights in the parameters note's colours, as each step sets them, except the
 // query, key and value weights, purple, orange and blue as in the attention note, and attention out's, pink
@@ -16,7 +19,8 @@ export const QUERY = "oklch(0.7 0.17 300)"
 export const KEY = "oklch(0.74 0.16 55)"
 export const VALUE = "oklch(0.7 0.14 240)"
 export const SCORE = "oklch(0.72 0.17 350)"
-export const WEIGHT = "oklch(0.85 0.16 95)"
+// the encoder layers' frames, yellow, as the parameters note draws its encoder layers
+export const LAYER = "oklch(0.85 0.16 95)"
 // every matrix of data flowing through the network, and the lines carrying it, brown; weights keep their own colours
 export const DATA = "oklch(0.6 0.08 60)"
 // the embedding tables, red: a colour of their own, apart from the data's brown and the other weights' colours
@@ -55,11 +59,16 @@ const LAYER_PARAMS = HEADS * PER_HEAD + (D * D + D) + (D * 4 * D + 4 * D) + (4 *
 const FF = 4 * D // the feed-forward network's width, 3,072
 const VOCAB = 30522
 const SEG = 2
+export const LAYERS = 12
+// the parameters outside the layers: the three embedding tables and their LayerNorm, and the pooler
+const EMBEDDING_PARAMS = (VOCAB + P + SEG) * D + 2 * D
+const POOLER_PARAMS = D * D + D
 
 export type V3 = [number, number, number]
 export type Range = [number, number]
 // an axis of a matrix, drawn to scale: `count` numbers long, 1/64 of a unit each
 export type Axis = { count: number }
+type Value = (r: number, c: number) => number
 export type Mat = {
   id: string
   heads?: number
@@ -67,11 +76,17 @@ export type Mat = {
   name: string
   rows: Axis
   cols: Axis
-  value: (r: number, c: number) => number
+  value: Value
   // a short sentence giving the matrix's real values, where they're worth reading, like the token ids
   example?: string
   // a one-hot matrix's 1 in each row
   hot?: (r: number) => number
+  // a matrix of layers 2 to 12: its numbers are layer 1's matrix `of`, rolled `by` rows and columns, wrapping round. So
+  // each layer has numbers of its own, while the scene makes each texture once, for layer 1, and draws it rolled
+  roll?: { of: Mat; by: [number, number] }
+  // an encoder layer's matrix: the layer, the matrix's key among the layer's, the same in every layer, and its symbol
+  // for any layer ℓ
+  layer?: { n: number; key: string; sym: string }
 }
 export type Role = "input" | "weight" | "output" | "act"
 
@@ -96,18 +111,19 @@ export type Plate = {
   seams?: { first?: boolean; last?: boolean }
 }
 export type Side = "left" | "right" | "above" | "below"
-// a line drawn through a product box, tracing how one output cell is made, or marking the rows a one-hot picks
+// a line carrying data from where it's made to where it's used; with no colour of its own, a bright line marking the
+// part of a matrix a step reads, as the pooler reads the [CLS] row
 export type Trace = { points: V3[]; color?: string }
-// a box with no matrices drawn in it, for the layers that repeat the first
-export type Block = { min: V3; max: V3; label: string }
+// a thin yellow outline round one encoder layer, flat at the lookups' middle depth
+export type Frame = { layer: number; min: V3; max: V3 }
 // a see-through grey plane where the drawing changes scale, flat at min's height, its lines written off its front-left corner
 export type ScalePlane = { min: V3; max: V3; lines: string[] }
 // `big` is for text that's the subject of its step, like the raw sentence; `input` is for text that is the input
 // itself, the raw sentence and its tokens, not a label on the drawing, so it shows whatever text or matrices are on
 export type Sign = { at: V3; text: string; side?: Side; big?: boolean; input?: boolean }
 
-// how the camera looks at a step: from the left, to see a box's wall and ceiling, or square on, for flat steps
-export type View = "box" | "front" | "product"
+// how the camera looks at a step: square on, a little from the right and above, or straight on for the raw text
+export type View = "box" | "front"
 export type Station = {
   id: string
   view: View
@@ -117,11 +133,8 @@ export type Station = {
   // the step's formula, and the same with each matrix's shape
   formula: string
   shapes: string
-  // how one output cell is made, under the formula
-  cell?: string
   plates: Plate[]
   traces: Trace[]
-  blocks: Block[]
   signs: Sign[]
   planes: ScalePlane[]
   joins: { mat: Mat; to: V3 }[]
@@ -131,7 +144,16 @@ export type Station = {
   // the heading over the step's learned matrices in the sidebar, if not "Weights"
   weights?: string
   sharedInputs?: Mat[]
+  // matrices made in an earlier step that the step reads only part of, marking that part: listed as its inputs, but
+  // left as faint as their own step, so the part stands out
+  reads?: Mat[]
   heads?: number
+  // the encoder layers the step draws, of 1 to 12
+  layers?: number[]
+  // whether the step draws whole layers at once, as the step for layers 2 to 12 does. It lists each kind of matrix
+  // once for all its layers, and picking one picks it in every layer. Its matrices are named only once picked, and the
+  // camera fits it on its own, without the steps around it
+  whole?: boolean
 }
 
 // a deterministic hash of a matrix's id and a cell, in [0, 1)
@@ -167,8 +189,6 @@ const weight = (id: string, sym: string, name: string, rows: number, cols: numbe
 
 // a bias: one row of numbers, to scale like any other, so a thin strip next to its weights
 const vector = (id: string, sym: string, name: string, cols: number) => mat(id, sym, name, num(1), num(cols), noise(id))
-// a LayerNorm's scale γ and shift β, two rows of numbers, to scale like a bias
-const pair = (id: string, sym: string, name: string) => mat(id, sym, name, num(2), num(D), noise(id))
 
 // the matrices, in the order BERT meets them
 // a lookup's output: the rows its ids pick from the table, so every [PAD] token gets the same row
@@ -180,8 +200,8 @@ const Eseg = weight("Eseg", "E_{\\text{seg}}", "segment embedding table", SEG, D
 const M = {
   eSum: mat("e_sum", "e_{\\text{sum}}", "sum of the embeddings", tok, num(D)),
   // two rows, the scale γ and the shift β, to scale like a bias; named as in the parameters note
-  normWeights: mat("normWeights", "\\gamma_1, \\beta_1", "LayerNorm scale and shift", num(2), num(D), noise("normWeights")),
-  xIn: mat("xIn", "X_{\\text{in}}", "the layer's input, the normalized embeddings", tok, num(D)),
+  normWeights: mat("normWeights", "\\gamma, \\beta", "LayerNorm scale and shift", num(2), num(D), noise("normWeights")),
+  xIn: mat("xIn", "X_{\\text{in}}", "layer 1's input, the normalized embeddings", tok, num(D)),
   ids: {
     ...mat("ids", "\\text{ids}", "the token ids", tok, num(1), (r) => idOf(r) / VOCAB),
     example: `${WORDS.join(", ")} have ids ${WORD_IDS.join(", ")}; the ${PADS} [PAD] tokens after them are all 0.`,
@@ -200,35 +220,92 @@ const M = {
   },
   Eseg,
   eSeg: mat("eSeg", "e_{\\text{seg}}", "segment embeddings", tok, num(D), picked(Eseg, () => 0)),
-  // the rest of the first encoder layer, named as in the parameters note where it names them
-  heads: mat("heads", "Z", "the 12 heads' outputs, joined end to end", tok, num(D)),
-  Wo: weight("Wo", "W_O", "attention out weights", D, D),
-  bo: vector("bo", "b_O", "attention out bias", D),
-  attn: mat("attn", "A", "attention's output", tok, num(D)),
-  sum1: mat("sum1", "S_1", "the layer's input plus attention's output", tok, num(D)),
-  norm1: pair("norm1", "\\gamma_2, \\beta_2", "LayerNorm scale and shift, after attention"),
-  xMid: mat("xMid", "X_{\\text{mid}}", "halfway through the layer, normalized after attention", tok, num(D)),
-  W1: weight("W1", "W_1", "feed-forward up weights", D, FF),
-  b1: vector("b1", "b_1", "feed-forward up bias", FF),
-  gelu: mat("gelu", "H", "the feed-forward network's hidden layer, after the GELU", tok, num(FF)),
-  W2: weight("W2", "W_2", "feed-forward down weights", FF, D),
-  b2: vector("b2", "b_2", "feed-forward down bias", D),
-  ffn: mat("ffn", "U", "the feed-forward network's output", tok, num(D)),
-  sum2: mat("sum2", "S_2", "the halfway vectors plus the feed-forward output", tok, num(D)),
-  norm2: pair("norm2", "\\gamma_3, \\beta_3", "LayerNorm scale and shift, after the feed-forward network"),
-  xOut: mat("xOut", "X_{\\text{out}}", "the first layer's output", tok, num(D)),
-  // the pooler reads one token's vector: [CLS]'s, the first row, after all 12 layers
-  cls: mat("cls", "x_{\\text{[CLS]}}", "the [CLS] token's vector out of the last layer, layer 12", num(1), num(D)),
+  // the pooler reads one token's vector: [CLS]'s, the first row of the last layer's output
+  cls: mat("cls", "x_{\\text{[CLS]}}", "the [CLS] token's vector: the first row of layer 12's output", num(1), num(D)),
   Wpool: weight("Wpool", "W_{\\text{pool}}", "pooler weights", D, D),
   bpool: vector("bpool", "b_{\\text{pool}}", "pooler bias", D),
-  pooled: mat("pooled", "p", "the pooled vector", num(1), num(D)),
+  pooled: mat("pooled", "p", "the pooled vector: one for the whole input, which a task's classifier reads", num(1), num(D)),
 }
+
+// a symbol in encoder layer n, the layer's number its superscript, so the 12 layers' matrices can't be mixed up; or in
+// any layer, ℓ
+const inLayer = (sym: string, n: number | string) => `${sym}^{(${n})}`
+type Sym = (layer: number | string) => string
+const frac = (x: number) => x - Math.floor(x)
+// how far layer n's matrices roll layer 1's: rows and columns by fractions of them that differ from layer to layer, so
+// no two layers' cells line up. A stack of heads rolls by whole heads, so each head stays one slice
+function rollOf(n: number, rows: number, cols: number, heads?: number): [number, number] {
+  const r = Math.round(frac(n * 0.618034) * rows) % rows
+  const along = frac(n * 0.754878)
+  const c = heads ? (Math.round(along * heads) % heads) * cols : Math.round(along * cols) % cols
+  return [r, c]
+}
+
+// layer 1's matrices, by key, which the later layers' are drawn from
+const FIRST = new Map<string, Mat>()
+// One encoder layer's matrices, named as in the parameters note, with the layer's number. Layer 1's numbers are its
+// own noise; a later layer's are layer 1's rolled.
+function makeLayer(n: number) {
+  const m = (key: string, sym: Sym, name: string, rows: Axis, cols: Axis, weights: boolean, heads?: number): Mat => {
+    const id = `${key}-l${n}`
+    const layer = { n, key, sym: sym("\\ell") }
+    const own: Mat = { id, sym: sym(n), name, rows, cols, heads, layer, value: (weights ? noise : smooth)(id) }
+    if (n === 1) {
+      FIRST.set(key, own)
+      return own
+    }
+    const of = FIRST.get(key)!
+    const by = rollOf(n, rows.count, cols.count, heads)
+    const width = cols.count * (heads ?? 1) // a stack's heads lie side by side, a row of all of them
+    const value: Value = (r, c) => of.value((r + by[0]) % rows.count, (c + by[1]) % width)
+    return { ...own, value, roll: { of, by } }
+  }
+  // a symbol in this layer, or in any layer ℓ
+  const up = (sym: string): Sym => (l) => inLayer(sym, l)
+  // a LayerNorm's scale γ and shift β, two rows of numbers, to scale like a bias
+  const pair = (key: string, k: number, name: string) =>
+    m(key, (l) => `${inLayer(`\\gamma_${k}`, l)}, ${inLayer(`\\beta_${k}`, l)}`, name, num(2), num(D), true)
+  return {
+    n,
+    // each head's queries, keys and values: weights, bias and output, a slice per head
+    proj: PROJECTIONS.map(({ symbol, name, color }) => ({
+      color,
+      W: m("W_" + symbol, up("W_" + symbol), name + " weights", num(D), num(HEAD_DIM), true, HEADS),
+      b: m("b_" + symbol, up("b_" + symbol), name + " bias", num(1), num(HEAD_DIM), true, HEADS),
+      out: m(symbol, up(symbol), name + " vectors", tok, num(HEAD_DIM), false, HEADS),
+    })),
+    Wo: m("Wo", up("W_O"), "attention out weights", num(D), num(D), true),
+    bo: m("bo", up("b_O"), "attention out bias", num(1), num(D), true),
+    attn: m("attn", up("A"), "attention's output", tok, num(D), false),
+    sum1: m("sum1", up("S_1"), "the layer's input plus attention's output", tok, num(D), false),
+    norm1: pair("norm1", 1, "LayerNorm scale and shift, after attention"),
+    xMid: m("xMid", up("X_{\\text{mid}}"), "halfway through the layer, normalized after attention", tok, num(D), false),
+    W1: m("W1", up("W_1"), "feed-forward up weights", num(D), num(FF), true),
+    b1: m("b1", up("b_1"), "feed-forward up bias", num(1), num(FF), true),
+    gelu: m("gelu", up("H"), "the feed-forward network's hidden layer, after the GELU", tok, num(FF), false),
+    W2: m("W2", up("W_2"), "feed-forward down weights", num(FF), num(D), true),
+    b2: m("b2", up("b_2"), "feed-forward down bias", num(1), num(D), true),
+    ffn: m("ffn", up("U"), "the feed-forward network's output", tok, num(D), false),
+    sum2: m("sum2", up("S_2"), "the halfway vectors plus the feed-forward output", tok, num(D), false),
+    norm2: pair("norm2", 2, "LayerNorm scale and shift, after the feed-forward network"),
+    xOut: m("xOut", up("X_{\\text{out}}"), `layer ${n}'s output`, tok, num(D), false),
+  }
+}
+type Layer = ReturnType<typeof makeLayer>
+// all 12, layer 1 first, since the others are drawn from it
+const LAYER_MATS: Layer[] = Array.from({ length: LAYERS }, (_, k) => makeLayer(k + 1))
 
 // world length of `count` rows or columns
 const len = (count: number) => count / UNIT
 const span = (r: Range) => r[1] - r[0]
 const fmt = (n: number) => n.toLocaleString("en-US")
 const shapeOf = (r: Range, c: Range) => `${fmt(span(r))} × ${fmt(span(c))}`
+// A step's formulas, with each line of shapes written from the matrices themselves, so the symbols and sizes can't
+// disagree with the drawing. The matrices on a line share a shape.
+const texNum = (n: number) => fmt(n).replace(/,/g, "{,}")
+const shapeLine = (...ms: Mat[]) =>
+  `${ms.map((m) => m.sym).join(", ")} &: ${texNum(ms[0].rows.count)} \\times ${texNum(ms[0].cols.count)}`
+const aligned = (...lines: string[]) => `\\begin{aligned} ${lines.join(" \\\\ ")} \\end{aligned}`
 // a length written beside the edge it measures, a little out from it
 const dim = (at: V3, n: number, side: Side): Sign => ({ at, text: fmt(n), side })
 const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
@@ -368,7 +445,6 @@ type Built = {
   plates: Plate[]
   traces?: Trace[]
   signs?: Sign[]
-  blocks?: Block[]
   planes?: ScalePlane[]
   // matrices made in an earlier step and used here without being drawn again: a line runs from each to `to`
   joins?: { mat: Mat; to: V3 }[]
@@ -376,9 +452,17 @@ type Built = {
   max: V3
   view?: View
   gap?: number
+  // the encoder layer the piece is part of; a piece of a later layer than the last piece's starts a new column
+  layer?: number
 }
-type Spec = Omit<Station, "plates" | "traces" | "signs" | "blocks" | "planes" | "joins" | "min" | "max" | "view"> & {
-  build: () => Built
+// A piece of a step's drawing: one operation, built about the origin. A step draws one piece; a step for one of layers
+// 2 to 12 draws the whole layer's eight, stacked as layer 1's eight steps are.
+type Piece = () => Built
+type Spec = Omit<
+  Station,
+  "plates" | "traces" | "signs" | "planes" | "joins" | "sharedInputs" | "reads" | "min" | "max" | "view"
+> & {
+  pieces: Piece[]
 }
 
 // The gaps every step keeps, so weights and the outputs they make sit the same distance apart throughout: from
@@ -391,15 +475,15 @@ const ADD_GAP = 3
 // the same as the gap under. The sum and the output stay as far apart as a step's gap and OUT_GAP put them.
 const NORM_GAP = (STATION_GAP + OUT_GAP) / 2
 
-// X_in comes in from step 4 at the top. Under it, one solid per weight tensor: columns run across, rows down and heads front to
-// back, each head counted, HEAD_DEPTH deep. Each slice reads all of X_in, so its 768 rows are shared by all
-// heads. All at the note's scale.
-function projections(): Built {
+// The layer's input comes in at the top: X_in from step 4 into layer 1, the layer before's output into the others.
+// Under it, one solid per weight tensor: columns run across, rows down and heads front to back, each head counted,
+// HEAD_DEPTH deep. Each slice reads all of the input, so its 768 rows are shared by all heads. All at the note's scale.
+function projections(layer: Layer, input: Mat): Built {
   const z = MID_Z
   // far enough apart that the 6-deep stacks, seen from the front-left, don't overlap, with room for their names
   const pitch = 7
   const point = (x: number, y: number): V3 => [x, y, z]
-  // X_in isn't drawn again: its line runs from step 4 down to the fork over the three stacks
+  // the input isn't drawn again: its line runs from where it was made down to the fork over the three stacks
   const fork = 0
   const weightY = fork - 1.5
   const height = len(D)
@@ -407,12 +491,12 @@ function projections(): Built {
   const resultY = biasY - len(1) - OUT_GAP
   const plates: Plate[] = []
   const traces: Trace[] = [{ points: [point(-pitch, fork), point(pitch, fork)], color: DATA }]
-  PROJECTIONS.forEach(({ symbol, name, color }, i) => {
+  layer.proj.forEach(({ W: weights, b: bias, out, color }, i) => {
     const x = (i - 1) * pitch
     const stack = ({ m, role, color, sym }: Use, y: number) => {
       const [w, h] = sizeOf(m)
       plates.push({
-        mat: { ...m, heads: HEADS },
+        mat: m,
         role,
         color,
         r: full(m.rows),
@@ -424,11 +508,9 @@ function projections(): Built {
         label: { at: point(x + w / 2 + 0.1, y - h / 2), side: "right", sym: sym ?? m.sym },
       })
     }
-    const projection = weight("W_" + symbol, "W_" + symbol, name + " weights", D, HEAD_DIM)
-    const bias = mat("b_" + symbol, "b_" + symbol, name + " bias", num(1), num(HEAD_DIM), noise("b_" + symbol))
-    stack(W(projection, color), weightY)
+    stack(W(weights, color), weightY)
     stack(W(bias, color, { sym: "+" + bias.sym }), biasY)
-    stack(OUT(mat(symbol, symbol, name + " vectors", tok, num(HEAD_DIM))), resultY)
+    stack(OUT(out), resultY)
     traces.push(
       { points: [point(x, fork), point(x, weightY)], color: DATA },
       { points: [point(x, weightY - height), point(x, resultY)], color: DATA },
@@ -438,104 +520,9 @@ function projections(): Built {
   return {
     plates,
     traces,
-    joins: [{ mat: M.xIn, to: point(0, fork) }],
+    joins: [{ mat: input, to: point(0, fork) }],
     min: [-pitch - 0.5, resultY - len(P), z - halfDepth],
     max: [pitch + 0.5, 0, z + halfDepth],
-  }
-}
-
-// A matrix product drawn as a box, at the note's scale: the left matrix x on the left
-// wall, its rows down and its columns running back; the right matrix w on the ceiling, its rows running back and its
-// columns across. The two share the box's depth, the inner length, so the lines along a row and a column meet on the
-// front face, over that cell of the output; the bright lines trace one such cell. As in the other steps, the bias, if
-// any, is a row BIAS_GAP under the box's front face, added to every token, and the product stands OUT_GAP under that,
-// with a line pointing down to it from the box. The box's front top-left corner is at x = 0, y = 0, and the box is
-// centred on the lookups' middle depth.
-function product(x: Use, w: Use, out: Use, bias?: Use): Built {
-  const [ow, oh] = sizeOf(out.m)
-  const k = w.m.rows.count
-  const depth = len(k)
-  const front = MID_Z + depth / 2
-  const back = front - depth
-  const bh = bias ? sizeOf(bias.m)[1] : 0
-  const biasY = -oh - BIAS_GAP // the bias's top
-  const drop = (bias ? -biasY + bh : oh) + OUT_GAP // the output's top
-  const plates: Plate[] = [
-    {
-      mat: x.m,
-      role: x.role,
-      color: x.color,
-      r: full(x.m.rows),
-      c: full(x.m.cols),
-      origin: [0, 0, back],
-      colVec: [0, 0, depth],
-      rowVec: [0, -oh, 0],
-      label: { at: [-0.3, -oh / 2, MID_Z], side: "left", sym: x.sym ?? x.m.sym },
-      // its length under its front quarter, clear of its name
-      dims: [dim([0, -oh - 0.15, back + depth * 0.8], k, "below")],
-    },
-    {
-      mat: w.m,
-      role: w.role,
-      color: w.color,
-      r: full(w.m.rows),
-      c: full(w.m.cols),
-      origin: [0, 0, back],
-      colVec: [ow, 0, 0],
-      rowVec: [0, 0, depth],
-      label: { at: [ow / 2, 0.2, back], side: "above", sym: w.sym ?? w.m.sym },
-      dims: [dim([ow + 0.3, 0, MID_Z], k, "right"), dim([ow / 2, 0.15, front], w.m.cols.count, "above")],
-    },
-    {
-      mat: out.m,
-      role: out.role,
-      color: out.color,
-      r: full(out.m.rows),
-      c: full(out.m.cols),
-      origin: [0, -drop, front],
-      colVec: [ow, 0, 0],
-      rowVec: [0, -oh, 0],
-      label: { at: [ow + 0.3, -drop - oh / 2, front], side: "right", sym: out.sym ?? out.m.sym },
-      dims: [dim([-0.15, -drop - oh / 2, front], out.m.rows.count, "left")],
-    },
-  ]
-  if (bias) {
-    plates.push({
-      mat: bias.m,
-      role: bias.role,
-      color: bias.color,
-      r: full(bias.m.rows),
-      c: full(bias.m.cols),
-      origin: [0, biasY, front],
-      colVec: [ow, 0, 0],
-      rowVec: [0, -bh, 0],
-      label: { at: [ow + 0.3, biasY - bh / 2, front], side: "right", sym: "+" + (bias.sym ?? bias.m.sym) },
-      dims: [dim([-0.15, biasY - bh / 2, front], bias.m.rows.count, "left")],
-    })
-  }
-  // one cell: a row of x a third of the way down the wall and a column of w a third of the way across the ceiling meet
-  // on the front face; and the box points down at the output, from the middle of its bottom edge to the middle of the
-  // output's top
-  const row = Math.floor(out.m.rows.count / 3)
-  const col = Math.floor(out.m.cols.count / 3)
-  const ry = -len(row) - len(1) / 2
-  const cx = len(col) + len(1) / 2
-  const traces: Trace[] = [
-    { points: [[0, ry, back], [0, ry, front]], color: x.color },
-    { points: [[cx, 0, back], [cx, 0, front]], color: w.color },
-    { points: [[0, ry, front], [cx, ry, front]], color: out.color },
-    { points: [[cx, 0, front], [cx, ry, front]], color: out.color },
-    { points: [[ow / 2, -oh, front], [ow / 2, -drop, front]], color: out.color },
-  ]
-  // Seen from above, the box's back edge looks higher than its front and its front lower, by about half of half its
-  // depth each way; the step keeps that much room above and below, so deep boxes don't cover their neighbours.
-  const lean = (depth / 2) * 0.5
-  return {
-    view: "product",
-    plates,
-    traces,
-    min: [0, -drop - oh - lean, back],
-    max: [ow, lean, front],
   }
 }
 
@@ -594,33 +581,63 @@ function addition(inputs: Mat[], sum: Mat): Built {
 const layerNorm = (input: Mat, weights: Mat, out: Mat, outGap = OUT_GAP) =>
   linear(W(weights, NORM), undefined, OUT(out), input, outGap)
 
-// The pooler: layers 2 to 12, each the same as layer 1 with weights of its own, drawn as one box with nothing in it;
-// then the [CLS] token's final vector into W_pool, and the pooled vector out.
-const LAYERS = 12
-const LAYERS_H = 5 // the box standing for layers 2 to 12
+// An encoder layer's eight pieces, in order, reading `input`: queries, keys and values; attention out; the add and
+// LayerNorm after it; feed-forward up and down; and the add and LayerNorm after them, which make the layer's output
+function layerPieces(L: Layer, input: Mat): Piece[] {
+  const pieces: Piece[] = [
+    () => projections(L, input),
+    // pink, the attention note's colour for attention's output, which these weights make
+    () => linear(W(L.Wo, SCORE), W(L.bo, SCORE), OUT(L.attn)),
+    () => addition([input, L.attn], L.sum1),
+    () => layerNorm(L.sum1, L.norm1, L.xMid, NORM_GAP),
+    () => linear(W(L.W1, FFN), W(L.b1, FFN), OUT(L.gelu), L.xMid),
+    () => linear(W(L.W2, FFN), W(L.b2, FFN), OUT(L.ffn), L.gelu),
+    () => addition([L.xMid, L.ffn], L.sum2),
+    () => layerNorm(L.sum2, L.norm2, L.xOut, NORM_GAP),
+  ]
+  return pieces.map((piece) => () => ({ ...piece(), layer: L.n }))
+}
+// In a step that draws a whole layer, what's made and used inside the layer is an activation; only what the layer hands
+// on, `out`, is an output
+const activations = (b: Built, out: Mat): Built => ({
+  ...b,
+  plates: b.plates.map((p) => (p.role === "output" && p.mat !== out ? { ...p, role: "act" } : p)),
+})
+
+// The pooler, standing like attention out and the feed-forward network: W_pool, its bias right under it, and the
+// pooled vector p under that, with tanh written on the line between the bias and p. What comes in, the [CLS] row of
+// the last layer's output, is marked where it lies once the pieces are placed (below).
+const TANH_GAP = 4 // from the pooler's bias down to p: room for tanh between them, and for their names, a row each
 function pooler(): Built {
-  const box = product(IN(M.cls), W(M.Wpool, POOL), OUT(M.pooled), W(M.bpool, POOL))
-  const [ow] = sizeOf(M.pooled)
-  const top = 2 + LAYERS_H + 4 // the layers' box sits this far above the pooler's
-  const moved = shift(box, [0, -top, 0])
-  const block: Block = {
-    min: [0, -2 - LAYERS_H, MID_Z - 1],
-    max: [ow, -2, MID_Z + 1],
-    label: `layers 2 to ${LAYERS}`,
-  }
-  const mid = (block.min[0] + block.max[0]) / 2
-  return {
-    ...moved,
-    blocks: [block],
-    traces: [
-      ...(moved.traces ?? []),
-      // into the layers' box from above, and out of it down onto the wall, where the [CLS] token's vector comes in
-      { points: [[mid, 0, MID_Z], [mid, block.max[1], MID_Z]], color: DATA },
-      { points: [[mid, block.min[1], MID_Z], [0, -top, MID_Z]], color: DATA },
-    ],
-    min: [0, moved.min[1], moved.min[2]],
-    max: [ow, 0, moved.max[2]],
-  }
+  const built = linear(W(M.Wpool, POOL), W(M.bpool, POOL), OUT(M.pooled), undefined, TANH_GAP)
+  const [, bias, out] = built.plates
+  const between = (bias.origin[1] + bias.rowVec[1] + out.origin[1]) / 2
+  return { ...built, signs: [{ at: [0.4, between, MID_Z], text: "tanh", side: "right" }] }
+}
+
+const [L1] = LAYER_MATS
+const LAST_LAYER = LAYER_MATS[LAYERS - 1]
+// layer 1's eight pieces, a step each
+const FIRST_PIECES = layerPieces(L1, M.xIn)
+// the per-head projections' matrices of layer 1, side by side: W_Q, W_K, W_V, and so on
+const firstProj = (k: "W" | "b" | "out") => L1.proj.map((p) => p[k])
+
+// One step for layers 2 to 12: each drawn whole, as steps 5 to 12 draw layer 1, in a column of its own, reading the
+// layer before's output and handing its own to the next, the last one's to the pooler. The data passes from one to the
+// next inside the step, so only layer 12's output is an output; the rest are activations.
+const LATER = LAYER_MATS.slice(1)
+const later: Spec = {
+  id: "layers",
+  title: `Encoder layers 2 to ${LAYERS}`,
+  layers: LATER.map((L) => L.n),
+  whole: true,
+  weights: `Weights, one of each in all ${LATER.length} layers`,
+  text: `Layers 2 to ${LAYERS} each do what layer 1 does in steps 5 to 12, with weights of their own: ${fmt(LAYER_PARAMS)} parameters a layer. One layer can only do so much, so BERT stacks ${LAYERS}, each building on what the one before it found. Each takes the layer before's output, ${P} × ${D}, and gives out the same shape, which is what lets them stack; layer ${LAYERS}'s output is each token's final vector, shaped by the whole input. Each weight below stands for ${LATER.length}, one in each layer: pick one to light them all. Layers 2 to ${LAYERS} hold ${LATER.length} × ${fmt(LAYER_PARAMS)} = ${fmt(LATER.length * LAYER_PARAMS)} parameters, and with layer 1 the ${LAYERS} layers hold ${fmt(LAYERS * LAYER_PARAMS)}.`,
+  formula: `${L1.xOut.layer!.sym} = \\operatorname{Layer}^{(\\ell)}\\big(${inLayer("X_{\\text{out}}", "\\ell-1")}\\big), \\quad \\ell = 2, \\dots, ${LAYERS}`,
+  shapes: aligned(`${L1.xOut.layer!.sym} &: ${texNum(P)} \\times ${texNum(D)}`),
+  pieces: LATER.flatMap((L, k) =>
+    layerPieces(L, LAYER_MATS[k].xOut).map((piece) => () => activations(piece(), LAST_LAYER.xOut)),
+  ),
 }
 
 const TOKENIZE_DROP = 6 // from the raw sentence down to its array of tokens
@@ -634,20 +651,22 @@ const SPECS: Spec[] = [
     shapes: String.raw`\begin{aligned} &\text{${WORDS.join(", ")}} \\ &+ ${PADS} \times \text{[PAD]} = ${P} \text{ tokens} \end{aligned}`,
     // at the lookups' depth, a little over the middle one's ids, so it sits right above the ids, pos and seg: the
     // sentence, and under it the array of tokens it's split into
-    build: () => {
-      const z = MID_Z
-      return {
-        plates: [],
-        signs: [
-          { at: [0, 0, z], text: `“${TEXT}”`, big: true, input: true },
-          { at: [0, -TOKENIZE_DROP, z], text: `[${[...WORDS, "[PAD]"].map((t) => `“${t}”`).join(", ")}, …, “[PAD]”]`, big: true, input: true },
-        ],
-        min: [-8, -TOKENIZE_DROP - 1, z],
-        max: [8, 1, z],
-        view: "front",
-        gap: 5,
-      }
-    },
+    pieces: [
+      () => {
+        const z = MID_Z
+        return {
+          plates: [],
+          signs: [
+            { at: [0, 0, z], text: `“${TEXT}”`, big: true, input: true },
+            { at: [0, -TOKENIZE_DROP, z], text: `[${[...WORDS, "[PAD]"].map((t) => `“${t}”`).join(", ")}, …, “[PAD]”]`, big: true, input: true },
+          ],
+          min: [-8, -TOKENIZE_DROP - 1, z],
+          max: [8, 1, z],
+          view: "front",
+          gap: 5,
+        }
+      },
+    ],
   },
   {
     id: "embed",
@@ -660,12 +679,14 @@ const SPECS: Spec[] = [
       "\\begin{aligned} [512] \\text{ into } [30{,}522 \\times 768] &\\to [512 \\times 768] \\\\ [512] \\text{ into } [512 \\times 768] &\\to [512 \\times 768] \\\\ [512] \\text{ into } [2 \\times 768] &\\to [512 \\times 768] \\end{aligned}",
     note: { to: "/notes/embeddings", text: "Embeddings" },
     weights: "Embeddings",
-    build: () =>
-      embeddings([
-        { ids: M.ids, table: M.Etok, out: M.eTok, color: TABLE },
-        { ids: M.posIds, table: M.Epos, out: M.ePos, color: TABLE },
-        { ids: M.segIds, table: M.Eseg, out: M.eSeg, color: TABLE },
-      ]),
+    pieces: [
+      () =>
+        embeddings([
+          { ids: M.ids, table: M.Etok, out: M.eTok, color: TABLE },
+          { ids: M.posIds, table: M.Epos, out: M.ePos, color: TABLE },
+          { ids: M.segIds, table: M.Eseg, out: M.eSeg, color: TABLE },
+        ]),
+    ],
   },
   {
     id: "add-embeddings",
@@ -673,94 +694,109 @@ const SPECS: Spec[] = [
     text: `Add each token's three rows element by element, giving one row of ${D} numbers per token. The add has no weights, so it adds no parameters.`,
     formula: String.raw`e_{\text{sum}} = e_{\text{tok}} + e_{\text{pos}} + e_{\text{seg}}`,
     shapes: String.raw`e_{\text{tok}}, e_{\text{pos}}, e_{\text{seg}}, e_{\text{sum}} : 512 \times 768`,
-    build: () => addition([M.eTok, M.ePos, M.eSeg], M.eSum),
+    pieces: [() => addition([M.eTok, M.ePos, M.eSeg], M.eSum)],
   },
   {
     id: "embedding-norm",
     title: "LayerNorm on the embeddings",
-    text: `LayerNorm rescales each token's ${D} numbers to mean 0 and variance 1, which keeps training stable, then applies a learned scale γ₁ and shift β₁, one of each for every one of the ${D} numbers, shared by all ${P} tokens: ${fmt(2 * D)} parameters.`,
-    formula: String.raw`X_{\text{in}} = \operatorname{LayerNorm}(e_{\text{sum}};\gamma_1,\beta_1)`,
-    shapes: String.raw`\begin{aligned} e_{\text{sum}}, X_{\text{in}} &: 512 \times 768 \\ \gamma_1, \beta_1 &: 2 \times 768 \end{aligned}`,
-    build: () => layerNorm(M.eSum, M.normWeights, M.xIn, NORM_GAP),
+    text: `LayerNorm rescales each token's ${D} numbers to mean 0 and variance 1, which keeps training stable, then applies a learned scale γ and shift β, one of each for every one of the ${D} numbers, shared by all ${P} tokens: ${fmt(2 * D)} parameters.`,
+    formula: `${M.xIn.sym} = \\operatorname{LayerNorm}(${M.eSum.sym};${M.normWeights.sym})`,
+    shapes: aligned(shapeLine(M.eSum, M.xIn), shapeLine(M.normWeights)),
+    pieces: [() => layerNorm(M.eSum, M.normWeights, M.xIn, NORM_GAP)],
   },
+  // encoder layer 1, a step at a time
   {
     id: "qkv",
     title: "Project queries, keys and values",
     heads: HEADS,
-    text: `Each weight block stacks ${HEADS} slices, one per head. Each slice maps all ${D} numbers of a token in the layer's input to a ${HEAD_DIM}-number query, key or value. Each head adds its own bias for each projection. That’s ${fmt(PER_HEAD)} parameters per head and ${fmt(HEADS * PER_HEAD)} for all ${HEADS} heads.`,
-    formula: String.raw`\begin{aligned}Q &= X_{\text{in}} W_Q + b_Q \\ K &= X_{\text{in}} W_K + b_K \\ V &= X_{\text{in}} W_V + b_V\end{aligned}`,
-    shapes: String.raw`\begin{aligned} X_{\text{in}} &: 512 \times 768 \\ W_Q,W_K,W_V &: 768 \times 64 \\ b_Q,b_K,b_V &: 1 \times 64 \\ Q,K,V &: 512 \times 64 \end{aligned}`,
+    layers: [1],
+    text: `Encoder layer 1 starts here, and steps 5 to 12 go through it. Each weight block stacks ${HEADS} slices, one per head. Each slice maps all ${D} numbers of a token in the layer's input to a ${HEAD_DIM}-number query, key or value. Each head adds its own bias for each projection. That’s ${fmt(PER_HEAD)} parameters per head and ${fmt(HEADS * PER_HEAD)} for all ${HEADS} heads.`,
+    formula: aligned(...L1.proj.map(({ W: w, b, out }) => `${out.sym} &= ${M.xIn.sym} ${w.sym} + ${b.sym}`)),
+    shapes: aligned(shapeLine(M.xIn), shapeLine(...firstProj("W")), shapeLine(...firstProj("b")), shapeLine(...firstProj("out"))),
     note: { to: "/notes/attention", text: "Attention, visually explained" },
-    build: projections,
+    pieces: [FIRST_PIECES[0]],
   },
   {
     id: "attn-out",
     title: "Attention out",
+    layers: [1],
     text: `Attention itself, each head weighing its values by how well its queries match its keys, gives each head ${HEAD_DIM} numbers per token; the ${HEADS} heads' outputs join end to end into Z, ${D} per token. The heads each work alone, so attention out mixes their outputs together, letting what one found combine with what the others found. Attention out's weights map the ${D} joined numbers to ${D}, with a ${D}-number bias: ${fmt(D * D + D)} parameters.`,
-    formula: String.raw`A = Z W_O + b_O`,
-    shapes: String.raw`\begin{aligned} Z, A &: 512 \times 768 \\ W_O &: 768 \times 768 \\ b_O &: 1 \times 768 \end{aligned}`,
-    // pink, the attention note's colour for attention's output, which these weights make
-    build: () => linear(W(M.Wo, SCORE), W(M.bo, SCORE), OUT(M.attn)),
+    formula: `${L1.attn.sym} = ${inLayer("Z", 1)} ${L1.Wo.sym} + ${L1.bo.sym}`,
+    // Z, the heads' outputs joined, isn't drawn, so it shares A's line
+    shapes: aligned(`${inLayer("Z", 1)}, ${shapeLine(L1.attn)}`, shapeLine(L1.Wo), shapeLine(L1.bo)),
+    pieces: [FIRST_PIECES[1]],
   },
   {
     id: "add-1",
     title: "Add attention's output",
+    layers: [1],
     text: "The residual add adds two things: each token's vector coming into the layer and attention's output for that token. It has no weights, so it adds no parameters.",
-    formula: String.raw`S_1 = X_{\text{in}} + A`,
-    shapes: String.raw`X_{\text{in}}, A, S_1 : 512 \times 768`,
-    build: () => addition([M.xIn, M.attn], M.sum1),
+    formula: `${L1.sum1.sym} = ${M.xIn.sym} + ${L1.attn.sym}`,
+    shapes: aligned(shapeLine(M.xIn, L1.attn, L1.sum1)),
+    pieces: [FIRST_PIECES[2]],
   },
   {
     id: "norm-1",
     title: "LayerNorm after attention",
-    text: `LayerNorm rescales each token's sum to mean 0 and variance 1, which keeps training stable. It has its own γ₂ and β₂ for each of the ${D} numbers: ${fmt(2 * D)} parameters.`,
-    formula: String.raw`X_{\text{mid}} = \operatorname{LayerNorm}(S_1;\gamma_2,\beta_2)`,
-    shapes: String.raw`\begin{aligned} S_1, X_{\text{mid}} &: 512 \times 768 \\ \gamma_2, \beta_2 &: 2 \times 768 \end{aligned}`,
-    build: () => layerNorm(M.sum1, M.norm1, M.xMid, NORM_GAP),
+    layers: [1],
+    text: `LayerNorm rescales each token's sum to mean 0 and variance 1, which keeps training stable. It has its own γ₁ and β₁ for each of the ${D} numbers: ${fmt(2 * D)} parameters.`,
+    formula: `${L1.xMid.sym} = \\operatorname{LayerNorm}(${L1.sum1.sym};${L1.norm1.sym})`,
+    shapes: aligned(shapeLine(L1.sum1, L1.xMid), shapeLine(L1.norm1)),
+    pieces: [FIRST_PIECES[3]],
   },
   {
     id: "ffn-up",
     title: "Feed-forward up",
+    layers: [1],
     text: `Attention shares information between tokens; the feed-forward network then works on each token alone, first widening it to make room for many features. W₁ maps each token's ${D} numbers to ${fmt(FF)}, with a ${fmt(FF)}-number bias: ${fmt(D * FF + FF)} parameters. A GELU follows.`,
-    formula: String.raw`H = \operatorname{GELU}(X_{\text{mid}} W_1 + b_1)`,
-    shapes: String.raw`\begin{aligned} X_{\text{mid}} &: 512 \times 768 \\ W_1 &: 768 \times 3{,}072 \\ b_1 &: 1 \times 3{,}072 \\ H &: 512 \times 3{,}072 \end{aligned}`,
-    build: () => linear(W(M.W1, FFN), W(M.b1, FFN), OUT(M.gelu), M.xMid),
+    formula: `${L1.gelu.sym} = \\operatorname{GELU}(${L1.xMid.sym} ${L1.W1.sym} + ${L1.b1.sym})`,
+    shapes: aligned(shapeLine(L1.xMid), shapeLine(L1.W1), shapeLine(L1.b1), shapeLine(L1.gelu)),
+    pieces: [FIRST_PIECES[4]],
   },
   {
     id: "ffn-down",
     title: "Feed-forward down",
+    layers: [1],
     text: `After the GELU, feed-forward down brings each token back to ${D} numbers, so it can be added onto the token's vector. W₂ maps the ${fmt(FF)} numbers back to ${D}, with a ${D}-number bias: ${fmt(FF * D + D)} parameters.`,
-    formula: String.raw`U = H W_2 + b_2`,
-    shapes: String.raw`\begin{aligned} H &: 512 \times 3{,}072 \\ W_2 &: 3{,}072 \times 768 \\ b_2 &: 1 \times 768 \\ U &: 512 \times 768 \end{aligned}`,
-    build: () => linear(W(M.W2, FFN), W(M.b2, FFN), OUT(M.ffn), M.gelu),
+    formula: `${L1.ffn.sym} = ${L1.gelu.sym} ${L1.W2.sym} + ${L1.b2.sym}`,
+    shapes: aligned(shapeLine(L1.gelu), shapeLine(L1.W2), shapeLine(L1.b2), shapeLine(L1.ffn)),
+    pieces: [FIRST_PIECES[5]],
   },
   {
     id: "add-2",
     title: "Add the feed-forward output",
+    layers: [1],
     text: "As after attention, the add adds two things: each token's vector going into the feed-forward network and the network's output for that token. Again it has no weights.",
-    formula: String.raw`S_2 = X_{\text{mid}} + U`,
-    shapes: String.raw`X_{\text{mid}}, U, S_2 : 512 \times 768`,
-    build: () => addition([M.xMid, M.ffn], M.sum2),
+    formula: `${L1.sum2.sym} = ${L1.xMid.sym} + ${L1.ffn.sym}`,
+    shapes: aligned(shapeLine(L1.xMid, L1.ffn, L1.sum2)),
+    pieces: [FIRST_PIECES[6]],
   },
   {
     id: "norm-2",
     title: "LayerNorm after the feed-forward network",
-    text: `LayerNorm rescales each token's sum again, ready for the next layer, with its own γ₃ and β₃: ${fmt(2 * D)} parameters. That's one encoder layer: attention, the feed-forward network and an add & LayerNorm after each, ${fmt(LAYER_PARAMS)} parameters.`,
-    formula: String.raw`X_{\text{out}} = \operatorname{LayerNorm}(S_2;\gamma_3,\beta_3)`,
-    shapes: String.raw`\begin{aligned} S_2, X_{\text{out}} &: 512 \times 768 \\ \gamma_3, \beta_3 &: 2 \times 768 \end{aligned}`,
-    build: () => layerNorm(M.sum2, M.norm2, M.xOut, NORM_GAP),
+    layers: [1],
+    text: `LayerNorm rescales each token's sum again, ready for the next layer, with its own γ₂ and β₂: ${fmt(2 * D)} parameters. That's one encoder layer: attention, the feed-forward network and an add & LayerNorm after each, ${fmt(LAYER_PARAMS)} parameters. Layers 2 to ${LAYERS} repeat it, each with weights of its own.`,
+    formula: `${L1.xOut.sym} = \\operatorname{LayerNorm}(${L1.sum2.sym};${L1.norm2.sym})`,
+    shapes: aligned(shapeLine(L1.sum2, L1.xOut), shapeLine(L1.norm2)),
+    pieces: [FIRST_PIECES[7]],
   },
+  // layers 2 to 12, in one step
+  later,
   {
     id: "pooler",
     title: "Pooler",
-    text: `BERT stacks ${LAYERS} layers, each the same shape as this one with weights of its own: ${LAYERS} × ${fmt(LAYER_PARAMS)} = ${fmt(LAYERS * LAYER_PARAMS)} parameters. Tasks about the whole input, like classifying a review, need one vector for it; the pooler makes it from the final vector of the [CLS] token BERT puts at the start of every input, the first of the ${P}. The pooler's weights map ${D} numbers to ${D}, with a ${D}-number bias: ${fmt(D * D + D)} parameters. A tanh follows, which squashes each number into −1 to 1.`,
-    formula: String.raw`p = \tanh(x_{\text{[CLS]}} W_{\text{pool}} + b_{\text{pool}})`,
-    shapes: String.raw`\begin{aligned} x_{\text{[CLS]}}, p &: 1 \times 768 \\ W_{\text{pool}} &: 768 \times 768 \\ b_{\text{pool}} &: 1 \times 768 \end{aligned}`,
-    build: pooler,
+    text: `Tasks about the whole input, like classifying a review, need one vector for it. The pooler reads just one row of layer ${LAYERS}'s output, the one marked with a bright line: the [CLS] token's, the first of the ${P}. The other ${P - 1} rows stay as BERT's vector for each token. BERT was pre-trained to tell from this row whether the input's second sentence follows its first, so it learned to gather a summary of the whole input there. The pooler's weights map the row's ${D} numbers to ${D}, and its bias adds ${D} more: ${fmt(POOLER_PARAMS)} parameters. Then tanh squashes each number into −1 to 1, giving the pooled vector p. That makes ${fmt(EMBEDDING_PARAMS + LAYERS * LAYER_PARAMS + POOLER_PARAMS)} parameters in all: ${fmt(EMBEDDING_PARAMS)} in the embeddings, ${fmt(LAYERS * LAYER_PARAMS)} in the ${LAYERS} layers and ${fmt(POOLER_PARAMS)} in the pooler.`,
+    // the row it reads, indexed from 0 as the positions are, then the pooler itself
+    formula: aligned(
+      `${M.cls.sym} &= ${LAST_LAYER.xOut.sym}[0]`,
+      `${M.pooled.sym} &= \\tanh(${M.cls.sym} ${M.Wpool.sym} + ${M.bpool.sym})`,
+    ),
+    shapes: aligned(shapeLine(LAST_LAYER.xOut), shapeLine(M.cls, M.pooled), shapeLine(M.Wpool), shapeLine(M.bpool)),
+    pieces: [pooler],
   },
 ]
 
-// move a built step by d: its plates, labels, lines, signs, blocks and extent
+// move a built piece by d: its plates, labels, lines, signs and extent
 function shift(b: Built, d: V3): Built {
   const m = (v: V3) => add(v, d)
   return {
@@ -773,7 +809,6 @@ function shift(b: Built, d: V3): Built {
     })),
     traces: b.traces?.map((t) => ({ ...t, points: t.points.map(m) })),
     signs: b.signs?.map((g) => ({ ...g, at: m(g.at) })),
-    blocks: b.blocks?.map((k) => ({ ...k, min: m(k.min), max: m(k.max) })),
     planes: b.planes?.map((k) => ({ ...k, min: m(k.min), max: m(k.max) })),
     joins: b.joins?.map((k) => ({ ...k, to: m(k.to) })),
     min: m(b.min),
@@ -781,50 +816,218 @@ function shift(b: Built, d: V3): Built {
   }
 }
 
-// stack the steps top to bottom, each one centred left to right, its top STATION_GAP below the last one's bottom
-export const STATIONS: Station[] = (() => {
+// The layers' columns: from one layer's middle to the left and right edges of its frame, which runs round its pieces,
+// and the residuals ROUND left of them, FRAME_PAD out; and from one layer's middle to the next one's
+const ROUND = 4 // how far left of the pieces between a residual's line runs
+const FRAME_PAD = 2.5
+const COLUMN_GAP = 12 // between one layer's frame and the next one's
+const WIDEST = len(FF) // H and W_1, the widest pieces
+const FRAME_LEFT = WIDEST / 2 + ROUND + FRAME_PAD
+const FRAME_RIGHT = WIDEST / 2 + FRAME_PAD
+const COLUMN_PITCH = FRAME_LEFT + FRAME_RIGHT + COLUMN_GAP
+
+// Every piece, stacked top to bottom, each one centred left to right on its column, its top its gap below the last
+// one's bottom. Layer 1 hangs under the embeddings; each later layer starts a column to the right of the last, as high
+// as layer 1 starts; the pooler hangs under layer 12.
+// `reads`: matrices made earlier that a piece reads part of, along a line of its own
+type Placed = Built & { traces: Trace[]; signs: Sign[]; reads: Mat[] }
+const PIECES: Placed[] = (() => {
+  let x = 0
   let y = 0
-  return SPECS.map(({ build, ...rest }) => {
+  let top = 0 // where layer 1 starts, and so every layer
+  let layer = 0 // the last piece's layer
+  return SPECS.flatMap(({ pieces }) => pieces).map((build) => {
     const at = build()
-    const built = shift(at, [-(at.min[0] + at.max[0]) / 2, y - at.max[1], 0])
-    y = built.min[1] - (built.gap ?? STATION_GAP)
+    if (at.layer === 1 && layer !== 1) top = y
+    if (at.layer && at.layer > 1 && at.layer !== layer) {
+      x += COLUMN_PITCH
+      y = top
+    }
+    layer = at.layer ?? layer
+    const placed = shift(at, [x - (at.min[0] + at.max[0]) / 2, y - at.max[1], 0])
+    y = placed.min[1] - (placed.gap ?? STATION_GAP)
+    return { ...placed, traces: placed.traces ?? [], signs: placed.signs ?? [], reads: [] }
+  })
+})()
+
+// An output used again later is drawn once, where it's made. A line runs from the middle of its bottom edge to where a
+// later piece uses it: the top of a box's wall, or a join's point. Drawn with the later piece. A residual skips pieces:
+// its line goes round the left of the pieces between, clear of them.
+//
+// A layer's output is used by the next layer, at the top of the next column. Its line drops under its own column's
+// frame, crosses to the middle of the gap, climbs it and comes over to land above the next column, as high over its
+// fork as X_in sits over layer 1's. From there it runs on as X_in's does: down to the fork, and round to the first add.
+const made = (p: Plate) => p.role === "output" || p.role === "act"
+const bottomOf = (p: Plate) => add(add(p.origin, p.colVec.map((v) => v / 2) as V3), p.rowVec)
+const topOf = (p: Plate) => add(p.origin, p.colVec.map((v) => v / 2) as V3)
+const UNDER = FRAME_PAD + 1.5 // how far under its column a layer's output line crosses to the gap
+const landed = new Map<string, V3>()
+PIECES.forEach((piece, k) => {
+  const uses: [string, V3][] = [
+    ...piece.plates.filter((q) => q.role === "input").map((q): [string, V3] => [q.mat.id, topOf(q)]),
+    ...(piece.joins ?? []).map((g): [string, V3] => [g.mat.id, g.to]),
+  ]
+  for (const [id, to] of uses) {
+    const j = PIECES.findIndex((t, i) => i < k && t.plates.some((q) => q.mat.id === id && made(q)))
+    if (j < 0) continue
+    let from = bottomOf(PIECES[j].plates.find((q) => q.mat.id === id && made(q))!)
+    // made lower down, in the column to the left: over to the next column first, once
+    if (to[1] > from[1]) {
+      let land = landed.get(id)
+      if (!land) {
+        land = [to[0], to[1] + STATION_GAP, MID_Z]
+        const gap = to[0] - FRAME_LEFT - COLUMN_GAP / 2
+        const under = from[1] - UNDER
+        piece.traces.push({
+          points: [from, [from[0], under, MID_Z], [gap, under, MID_Z], [gap, land[1], MID_Z], land],
+          color: DATA,
+        })
+        landed.set(id, land)
+      }
+      from = land
+    }
+    if (j === k - 1) {
+      piece.traces.push({ points: [from, to], color: DATA })
+      continue
+    }
+    const x = Math.min(to[0], ...PIECES.slice(j + 1, k).map((t) => t.min[0])) - ROUND
+    piece.traces.push({ points: [from, [x, from[1] - 1.5, MID_Z], [x, to[1] + 2.5, MID_Z], to], color: DATA })
+  }
+})
+
+// Attention itself isn't drawn. Q and K only score how much each token attends to each other one; what attention
+// passes on is V, weighed by those scores, so in every layer the line into attention out comes out of V and lands on
+// the middle of W_O's top.
+const pieceOf = (m: Mat) => PIECES.find((t) => t.plates.some((q) => q.mat === m))!
+const plateOf = (m: Mat) => pieceOf(m).plates.find((q) => q.mat === m)!
+for (const layer of LAYER_MATS) {
+  const v = layer.proj.find((p) => p.color === VALUE)!.out
+  const vBottom = bottomOf(plateOf(v))
+  const woTop = topOf(plateOf(layer.Wo))
+  const piece = pieceOf(layer.Wo)
+  piece.traces.push({ points: [vBottom, woTop], color: DATA })
+  piece.signs.push({
+    at: [(vBottom[0] + woTop[0]) / 2 + 0.4, (vBottom[1] + woTop[1]) / 2, MID_Z],
+    text: "attention, each head",
+    side: "right",
+  })
+}
+
+// The pooler reads one row of the last layer's output: [CLS]'s, the first. The row is marked where it lies, with a
+// bright line along it, and named x_[CLS] on its left; the rest of the matrix stays as faint as its step. The row's
+// line leaves its right end, comes down the right of the matrix and lands on the middle of W_pool's top.
+const ROW_OUT = 1.5 // how far right of the matrix the row's line comes down
+{
+  const out = plateOf(LAST_LAYER.xOut)
+  const pool = pieceOf(M.Wpool)
+  const [left, top] = out.origin
+  const right = left + out.colVec[0]
+  const rowY = top - len(1) / 2
+  const at = (x: number, y: number): V3 => [x, y, MID_Z]
+  pool.plates.push({
+    mat: M.cls,
+    role: "input",
+    color: DATA,
+    r: full(M.cls.rows),
+    c: full(M.cls.cols),
+    origin: out.origin,
+    colVec: out.colVec,
+    rowVec: [0, -len(1), 0],
+    label: { at: at(left - 0.3, rowY), side: "left", sym: M.cls.sym },
+  })
+  const land = topOf(plateOf(M.Wpool))
+  const turn = (bottomOf(out)[1] + land[1]) / 2 // halfway down from the matrix to W_pool
+  pool.traces.push(
+    { points: [at(left, rowY), at(right, rowY)] },
+    { points: [at(right, rowY), at(right + ROW_OUT, rowY), at(right + ROW_OUT, turn), at(land[0], turn), land], color: DATA },
+  )
+  pool.signs.push({ at: at(land[0] + 0.4, (turn + land[1]) / 2), text: "only the [CLS] row", side: "right" })
+  pool.reads.push(LAST_LAYER.xOut)
+}
+
+// the box round some boxes
+const bounds = (boxes: { min: V3; max: V3 }[]): [V3, V3] => [
+  [0, 1, 2].map((a) => Math.min(...boxes.map((b) => b.min[a]))) as V3,
+  [0, 1, 2].map((a) => Math.max(...boxes.map((b) => b.max[a]))) as V3,
+]
+// each step: its pieces, the next ones in order, drawn together
+export const STATIONS: Station[] = (() => {
+  let next = 0
+  return SPECS.map(({ pieces, ...spec }): Station => {
+    const mine = PIECES.slice(next, (next += pieces.length))
+    const madeHere = new Set(mine.flatMap((p) => p.plates.filter(made).map((q) => q.mat.id)))
+    const joins = mine.flatMap((p) => p.joins ?? [])
+    const [min, max] = bounds(mine)
     return {
-      ...rest,
-      view: built.view ?? "box",
-      plates: built.plates,
-      traces: built.traces ?? [],
-      signs: built.signs ?? [],
-      blocks: built.blocks ?? [],
-      planes: built.planes ?? [],
-      joins: built.joins ?? [],
-      // a joined matrix is one of the step's inputs, listed in the sidebar and lit with the step
-      sharedInputs: rest.sharedInputs ?? built.joins?.map((k) => k.mat),
-      min: built.min,
-      max: built.max,
+      ...spec,
+      view: mine[0].view ?? "box",
+      plates: mine.flatMap((p) => p.plates),
+      traces: mine.flatMap((p) => p.traces),
+      signs: mine.flatMap((p) => p.signs),
+      planes: mine.flatMap((p) => p.planes ?? []),
+      joins,
+      // a joined matrix made in an earlier step is one of the step's inputs, listed in the sidebar and lit with the step
+      sharedInputs: joins.map((g) => g.mat).filter((m) => !madeHere.has(m.id)),
+      reads: mine.flatMap((p) => p.reads),
+      min,
+      max,
     }
   })
 })()
 
-// the scene's extent, for the overview
-export const SCENE_MIN: V3 = [0, 1, 2].map((a) => Math.min(...STATIONS.map((s) => s.min[a]))) as V3
-export const SCENE_MAX: V3 = [0, 1, 2].map((a) => Math.max(...STATIONS.map((s) => s.max[a]))) as V3
+// each encoder layer's frame: round its pieces and the residuals left of them, a little out from both
+export const FRAMES: Frame[] = LAYER_MATS.map(({ n }) => {
+  const [lo, hi] = bounds(PIECES.filter((p) => p.layer === n))
+  const x = (lo[0] + hi[0]) / 2
+  return {
+    layer: n,
+    min: [x - FRAME_LEFT, lo[1] - FRAME_PAD, MID_Z],
+    max: [x + FRAME_RIGHT, hi[1] + FRAME_PAD, MID_Z],
+  }
+})
 
-// where each matrix in a step comes from, or goes next: an input's earlier step, or an output's later one
-export type Link = { mat: Mat; role: Role; color: string; params?: number; from?: number; to?: number }
-const madeIn = (id: string) =>
-  STATIONS.findIndex((s) => s.plates.some((p) => p.mat.id === id && (p.role === "output" || p.role === "act")))
+// the scene's extent, for the overview
+export const [SCENE_MIN, SCENE_MAX] = bounds([...STATIONS, ...FRAMES])
+
+// where each matrix in a step comes from, or goes next: an input's earlier step, or an output's later one. In a step of
+// whole layers, a weight or activation stands for one in each of `layers` layers, and `params` counts them all
+export type Link = { mat: Mat; role: Role; color: string; params?: number; from?: number; to?: number; layers?: number }
+// The id a step lists a matrix under: its own, or, in a step of whole layers, its kind's, the same in every layer, for
+// weights and activations. The layers' input and output stay themselves.
+export const listedId = (s: Station, p: Plate) =>
+  s.whole && p.mat.layer && (p.role === "weight" || p.role === "act") ? `${p.mat.layer.key}-${p.role}-every-layer` : p.mat.id
+const madeIn = (id: string) => STATIONS.findIndex((s) => s.plates.some((p) => p.mat.id === id && made(p)))
 const usedAfter = (id: string, i: number) =>
-  STATIONS.findIndex((s, j) => j > i && (s.sharedInputs?.some((m) => m.id === id) || s.plates.some((p) => p.mat.id === id && p.role === "input")))
-// the matrices of step i, once each, in the order they're drawn
+  STATIONS.findIndex(
+    (s, j) =>
+      j > i &&
+      ([...(s.sharedInputs ?? []), ...(s.reads ?? [])].some((m) => m.id === id) ||
+        s.plates.some((p) => p.mat.id === id && p.role === "input")),
+  )
+// the matrices of step i, once each, in the order they're drawn; in a step of whole layers, each kind once
 export function linksOf(i: number): Link[] {
+  const s = STATIONS[i]
   const seen = new Map<string, Link>()
-  for (const mat of STATIONS[i].sharedInputs ?? []) {
+  for (const mat of [...(s.sharedInputs ?? []), ...(s.reads ?? [])]) {
     seen.set(mat.id, { mat, role: "input", color: DATA, from: madeIn(mat.id) })
   }
-  for (const p of STATIONS[i].plates) {
-    if (seen.has(p.mat.id)) continue
-    const l: Link = { mat: p.mat, role: p.role, color: p.color }
-    if (p.role === "weight") l.params = p.mat.rows.count * p.mat.cols.count * (p.mat.heads ?? 1)
+  for (const p of s.plates) {
+    const id = listedId(s, p)
+    const params = p.role === "weight" ? p.mat.rows.count * p.mat.cols.count * (p.mat.heads ?? 1) : undefined
+    const known = seen.get(id)
+    if (known) {
+      // one more layer's copy of a kind already listed
+      if (known.layers) {
+        known.layers++
+        if (params) known.params! += params
+      }
+      continue
+    }
+    if (id !== p.mat.id) {
+      seen.set(id, { mat: { ...p.mat, id, sym: p.mat.layer!.sym }, role: p.role, color: p.color, params, layers: 1 })
+      continue
+    }
+    const l: Link = { mat: p.mat, role: p.role, color: p.color, params }
     if (p.role === "input") {
       const f = madeIn(p.mat.id)
       if (f >= 0 && f !== i) l.from = f
@@ -843,48 +1046,6 @@ export const plateCenter = (p: Plate): V3 =>
 // lookup's ids: the token ids, positions and segments
 const TEXT_STEP = STATIONS.findIndex((s) => s.id === "text")
 const EMBED_STEP = STATIONS.findIndex((s) => s.id === "embed")
-// An output used again in a later step is drawn once, where it's made. A line runs from the middle of its bottom edge
-// to where the later step uses it: the top of a box's wall, or a join's point. Drawn with the later step. A residual
-// skips steps: its line goes round the left of the steps between, clear of them.
-const bottomOf = (p: Plate) => add(add(p.origin, p.colVec.map((v) => v / 2) as V3), p.rowVec)
-const topOf = (p: Plate) => add(p.origin, p.colVec.map((v) => v / 2) as V3)
-const ROUND = 4 // how far left of the steps between a residual's line runs
-const connect = (i: number, id: string, to: V3) => {
-  const j = STATIONS.findIndex((t, k) => k < i && t.plates.some((q) => q.mat.id === id && q.role === "output"))
-  if (j < 0) return
-  const from = bottomOf(STATIONS[j].plates.find((q) => q.mat.id === id && q.role === "output")!)
-  if (j === i - 1) {
-    STATIONS[i].traces.push({ points: [from, to], color: DATA })
-    return
-  }
-  const between = STATIONS.slice(j + 1, i)
-  const x = Math.min(to[0], ...between.map((t) => t.min[0])) - ROUND
-  STATIONS[i].traces.push({ points: [from, [x, from[1] - 1.5, MID_Z], [x, to[1] + 2.5, MID_Z], to], color: DATA })
-}
-STATIONS.forEach((s, i) => {
-  for (const p of s.plates.filter((q) => q.role === "input")) connect(i, p.mat.id, topOf(p))
-  for (const k of s.joins) connect(i, k.mat.id, k.to)
-})
-
-// Attention itself isn't drawn. Q and K only score how much each token attends to each other one; what attention
-// passes on is V, weighed by those scores, so the line into attention out comes out of V and lands on the middle of
-// W_O's top.
-const QKV = STATIONS.find((s) => s.id === "qkv")!
-const ATTN_OUT = STATIONS.find((s) => s.id === "attn-out")!
-const zTop = topOf(ATTN_OUT.plates.find((p) => p.mat.id === "Wo")!)
-const vBottom = bottomOf(QKV.plates.find((p) => p.mat.id === "V")!)
-ATTN_OUT.traces.push({ points: [vBottom, zTop], color: DATA })
-ATTN_OUT.signs.push({
-  at: [(vBottom[0] + zTop[0]) / 2 + 0.4, (vBottom[1] + zTop[1]) / 2, MID_Z],
-  text: "attention, each head",
-  side: "right",
-})
-// and the first layer's output X_out on into layers 2 to 12
-const POOLER = STATIONS.find((s) => s.id === "pooler")!
-const layerOut = STATIONS.flatMap((s) => s.plates).find((p) => p.mat.id === "xOut" && p.role === "output")!
-const layersTop: V3 = [(POOLER.blocks[0].min[0] + POOLER.blocks[0].max[0]) / 2, POOLER.max[1], MID_Z]
-POOLER.traces.push({ points: [bottomOf(layerOut), layersTop], color: DATA })
-
 const [SENTENCE, ARRAY] = STATIONS[TEXT_STEP].signs.map((g) => g.at)
 export const TEXT_LINKS = {
   from: TEXT_STEP,
