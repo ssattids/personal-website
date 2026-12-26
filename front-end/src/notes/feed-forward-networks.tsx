@@ -1,5 +1,5 @@
 import { useRef, type ReactNode, type RefObject } from "react"
-import { motion, useReducedMotion } from "motion/react"
+import { motion, useInView, useReducedMotion } from "motion/react"
 
 import { Locator } from "@/components/locator"
 import { cn } from "@/lib/utils"
@@ -247,7 +247,7 @@ export function FeedForwardNetworksNote() {
             items={[
               "It assumes very little about the order or position of your data, unlike other networks (e.g. CNNs, RNNs, attention).",
               <>
-                Good for:
+                Best for:
                 <SubBullets
                   items={["Table-style data, like house size, age and price.", "Building blocks inside much bigger models."]}
                 />
@@ -255,8 +255,8 @@ export function FeedForwardNetworksNote() {
             ]}
           />
         </Locator>
-        <Locator name="good-for">
-          <GoodFor />
+        <Locator name="best-for">
+          <BestFor />
         </Locator>
         <Locator name="every-input">
           <Bullets
@@ -299,7 +299,7 @@ export function FeedForwardNetworksNote() {
                 <M>{texColor(SUM, "z")}</M> = layer 1's weighted sums, one per neuron
               </>,
               <>
-                <M>{texColor(ACT, "f")}</M> = the activation function, here ReLU, on each number on its own
+                <M>{texColor(ACT, "f")}</M> = the activation function, on each number on its own
               </>,
               <>
                 <M>{texColor(ACT, "a")}</M> = the activations, what layer 1 hands on to layer 2
@@ -323,7 +323,7 @@ export function FeedForwardNetworksNote() {
               <>
                 As a network, every number of <M>{texColor(INPUT, "x")}</M> has a line to every neuron, and each line carries
                 one weight. A neuron multiplies each number of <M>{texColor(INPUT, "x")}</M> by its line's weight, adds them
-                up with its bias, and ReLU turns that sum into its activation.
+                up with its bias, and the activation function turns that sum into its activation.
               </>,
             ]}
           />
@@ -340,7 +340,7 @@ export function FeedForwardNetworksNote() {
               <>
                 As a matrix multiplication, each neuron's weights are one row of <M>{texColor(W1, "W_1")}</M>, so{" "}
                 <M>{`${texColor(W1, "W_1")}${texColor(INPUT, "x")} + ${texColor(W1, "b_1")}`}</M> works out every neuron's
-                weighted sum at once. ReLU then runs on each sum on its own.
+                weighted sum at once. The activation function then runs on each sum on its own.
               </>,
             ]}
           />
@@ -405,8 +405,8 @@ export function FeedForwardNetworksNote() {
                         can still only draw a straight line.
                       </>,
                       <>
-                        With ReLU between the layers, it can bend. Below is a tiny network, 1 input, 3 neurons and 1
-                        output, with and without ReLU. See{" "}
+                        With an activation function between the layers, it can bend. Below is a tiny network, 1 input, 3
+                        neurons and 1 output, with and without one. See{" "}
                         <NoteLink to="/notes/activation-functions">Activation functions</NoteLink>.
                       </>,
                     ]}
@@ -629,7 +629,6 @@ const PL_X_PAST = 48 // how far the across axis runs past the plot, to hold its 
 const PL_Y_PAST = 16 // and the up axis past its top, to hold its name beside that end
 const PL_NAME_GAP = 6 // between an axis and its name
 const PL_DOT = 4
-const PL_LINE_GAP = 8 // between the line's end and its name
 // the data, across and up the plot from 0 to 1: scattered either side of a straight line, which the network's output
 // follows
 const PL_FIT = (t: number) => 0.15 + 0.7 * t
@@ -756,32 +755,19 @@ function FitsALine() {
           output <tspan fill={SUM}>y</tspan>
         </text>
 
-        {/* the network's output for every x: a straight line through the data, drawn in left to right, then named */}
+        {/* the network's output for every x: a straight line through the data, drawn in left to right */}
         {stage >= FL_LINE && (
-          <g key={`line-${cycle}`}>
-            <motion.path
-              d={`M${plx(0)},${ply(PL_FIT(0))} L${plx(1)},${ply(PL_FIT(1))}`}
-              fill="none"
-              stroke={SUM}
-              strokeWidth={2.5}
-              strokeLinecap="round"
-              initial={reduce ? false : { pathLength: 0 }}
-              animate={{ pathLength: 1 }}
-              transition={{ duration: FL_LINE_OVER, ease: "easeInOut" }}
-            />
-            <motion.text
-              x={PL_RIGHT}
-              y={ply(PL_FIT(1)) - PL_LINE_GAP}
-              textAnchor="end"
-              fill={SUM}
-              className="font-mono text-[11px]"
-              initial={reduce ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ ...FADE, delay: FL_LINE_OVER }}
-            >
-              best straight line
-            </motion.text>
-          </g>
+          <motion.path
+            key={`line-${cycle}`}
+            d={`M${plx(0)},${ply(PL_FIT(0))} L${plx(1)},${ply(PL_FIT(1))}`}
+            fill="none"
+            stroke={SUM}
+            strokeWidth={2.5}
+            strokeLinecap="round"
+            initial={reduce ? false : { pathLength: 0 }}
+            animate={{ pathLength: 1 }}
+            transition={{ duration: FL_LINE_OVER, ease: "easeInOut" }}
+          />
         )}
         {PL_DATA.map(({ t, v }) => (
           <circle key={t} cx={plx(t)} cy={ply(v)} r={PL_DOT} className="fill-foreground stroke-card" strokeWidth={1.5} />
@@ -791,47 +777,140 @@ function FitsALine() {
   )
 }
 
-// ---- good for: two plain picture cards, a table and a stack of blocks, all in the foreground colour. They rise in one
-// after the other as the figure comes into view, then stay still ----
+// ---- best for: two picture cards, a table and a wall of toy bricks, all in the foreground colour. The cards rise in one
+// after the other as the figure comes into view. The grey bricks stay still; the feed-forward brick, its name on its
+// front, keeps lifting out of its gap and dropping back in, for as long as the figure is on screen ----
 
 // viewBox units: the two cards side by side, centred, each with its picture over its name
-const GF_W = 640
-const GF_H = 196
-const GF_CARD_TOP = 12
-const GF_CARD_W = 260
-const GF_CARD_H = 172
-const GF_CARD_GAP = 24 // between the cards
-const GF_ART_MIDDLE = 86 // the pictures' middle, up and down
-const GF_NAME_Y = 160 // a card's name, or the middle of its two lines
-const GF_NAME_LINE = 14
-const GF_COLS = 3 // the table: its columns, and its rows, the first a header
-const GF_ROWS = 5
-const GF_COL_W = 64
-const GF_COL_GAP = 6
-const GF_ROW_H = 16
-const GF_ROW_PITCH = 21 // from one row's top to the next
-const GF_BLOCKS = 6 // the stack: its blocks
-const GF_BLOCK_W = 150
-const GF_BLOCK_H = 14
-const GF_BLOCK_PITCH = 18
-const GF_RISE_GAP = 0.3 // seconds between one card rising in and the next
-const gfCard = (k: number) => (GF_W - 2 * GF_CARD_W - GF_CARD_GAP) / 2 + k * (GF_CARD_W + GF_CARD_GAP)
+const BF_W = 640
+const BF_H = 196
+const BF_CARD_TOP = 12
+const BF_CARD_W = 260
+const BF_CARD_H = 172
+const BF_CARD_GAP = 24 // between the cards
+const BF_ART_MIDDLE = 86 // the table's middle, up and down
+const BF_NAME_Y = 160 // a card's name, or the middle of its two lines
+const BF_NAME_LINE = 14
+const BF_COLS = 3 // the table: its columns, and its rows, the first a header
+const BF_ROWS = 5
+const BF_COL_W = 64
+const BF_COL_GAP = 6
+const BF_ROW_H = 16
+const BF_ROW_PITCH = 21 // from one row's top to the next
+const BF_RISE_GAP = 0.3 // seconds between one card rising in and the next
+const bfCard = (k: number) => (BF_W - 2 * BF_CARD_W - BF_CARD_GAP) / 2 + k * (BF_CARD_W + BF_CARD_GAP)
 
-function GoodFor() {
+// the wall, in studs (from one stud to the next is 1) and bricks: 8 long, 2 deep and 2 high. Grey bricks, but for the
+// feed-forward brick in the middle of the top row
+const BF_WALL = { long: 8, deep: 2, high: 2 }
+type Brick = { from: number; to: number; row: number } // along the wall, and which row up, each brick the wall's depth
+const BF_GREY: Brick[] = [
+  { from: 0, to: 4, row: 0 },
+  { from: 4, to: 8, row: 0 },
+  { from: 0, to: 2, row: 1 },
+  { from: 6, to: 8, row: 1 },
+]
+const BF_FF: Brick = { from: 2, to: 6, row: 1 }
+const BF_BRICK_H = 1.2 // a brick's height, in studs
+const BF_STUD_R = 0.3 // a stud's radius and height, in studs
+const BF_STUD_H = 0.2
+const BF_PITCH = (26 * Math.PI) / 180 // the camera faces the wall straight on, tilted this far down so its tops show
+const BF_WALL_BOX = { left: 12, right: 248, top: 20, bottom: 142 } // where the wall may go, from the card's left edge
+// how much of the card's colour each face takes: the rest is the foreground, so the tops are lightest. Solid, so nothing
+// behind a brick shows through it
+const BF_GREY_SHADES = { top: 26, front: 16 }
+const BF_FF_SHADES = { top: 14, front: 9 }
+const BF_FF_NAME = "fill-foreground font-mono text-[13px]" // the feed-forward brick's name, on its front
+// the feed-forward brick's loop: it sits in its gap, lifts this far out, hangs there, drops back in and bounces once.
+// Each keyframe's height, when it's reached as a share of the loop, and how it eases into the next
+const BF_LIFT = 34
+const BF_BOUNCE = 3
+const BF_LOOP = 2.8 // seconds
+const BF_LOOP_Y = [0, 0, -BF_LIFT, -BF_LIFT, 0, -BF_BOUNCE, 0, 0]
+const BF_LOOP_TIMES = [0, 0.4, 0.56, 0.66, 0.8, 0.85, 0.9, 1]
+const EASE_IN = [0.5, 0, 0.75, 0] as const
+const BF_LOOP_EASE = ["linear", EASE, "linear", EASE_IN, EASE, EASE_IN, "linear"] as const
+
+// a point on the wall, before it's scaled to the card: along the wall, back into it and up it, in studs and bricks
+const bfView = (along: number, back: number, up: number): Spot => ({
+  x: along,
+  y: back * Math.sin(BF_PITCH) - up * BF_BRICK_H * Math.cos(BF_PITCH),
+})
+// the wall's scale, and its offset from the card's left edge, so it fills the box and sits in its middle
+const BF_FIT = (() => {
+  const corners = [0, BF_WALL.long].flatMap((a) => [0, BF_WALL.deep].flatMap((b) => [0, BF_WALL.high].map((u) => bfView(a, b, u))))
+  const xs = corners.map((c) => c.x)
+  const ys = corners.map((c) => c.y)
+  const studTop = BF_STUD_H * Math.cos(BF_PITCH) + BF_STUD_R * Math.sin(BF_PITCH) // a top stud reaches this far over the wall
+  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys) - studTop, Math.max(...ys)]
+  const boxW = BF_WALL_BOX.right - BF_WALL_BOX.left
+  const boxH = BF_WALL_BOX.bottom - BF_WALL_BOX.top
+  const scale = Math.min(boxW / (right - left), boxH / (bottom - top))
+  return {
+    scale,
+    x: BF_WALL_BOX.left + (boxW - scale * (right - left)) / 2 - scale * left,
+    y: BF_WALL_BOX.top + (boxH - scale * (bottom - top)) / 2 - scale * top,
+  }
+})()
+
+function BrickShape({ brick, left, ff }: { brick: Brick; left: number; ff: boolean }) {
+  const at = (along: number, back: number, up: number) => {
+    const p = bfView(along, back, up)
+    return { x: left + BF_FIT.x + BF_FIT.scale * p.x, y: BF_FIT.y + BF_FIT.scale * p.y }
+  }
+  const points = (...ps: Spot[]) => ps.map((p) => `${p.x},${p.y}`).join(" ")
+  const { from, to, row } = brick
+  const [back, front] = [0, BF_WALL.deep]
+  const shades = ff ? BF_FF_SHADES : BF_GREY_SHADES
+  const shade = (pct: number) => `color-mix(in oklch, var(--foreground) ${pct}%, var(--card))`
+  const stroke = ff ? "stroke-foreground/90" : "stroke-foreground/40"
+  // a stud seen from the camera: an ellipse as wide as the stud and squashed by the tilt, on a short upright side;
+  // listed back row first, so the front row covers it
+  const rx = BF_STUD_R * BF_FIT.scale
+  const ry = rx * Math.sin(BF_PITCH)
+  const studH = BF_STUD_H * BF_FIT.scale * Math.cos(BF_PITCH)
+  const studs = Array.from({ length: BF_WALL.deep }, (_, b) => Array.from({ length: to - from }, (_, a) => at(from + a + 0.5, b + 0.5, row + 1))).flat()
+  const name = at((from + to) / 2, front, row + 0.5) // the middle of its front
+
+  return (
+    <g strokeWidth={ff ? 1.2 : 0.9} strokeLinejoin="round">
+      <polygon points={points(at(from, front, row), at(to, front, row), at(to, front, row + 1), at(from, front, row + 1))} fill={shade(shades.front)} className={stroke} />
+      <polygon points={points(at(from, back, row + 1), at(to, back, row + 1), at(to, front, row + 1), at(from, front, row + 1))} fill={shade(shades.top)} className={stroke} />
+      {ff && (
+        <text {...wordAt(name.x, name.y)} className={BF_FF_NAME}>
+          feed-forward
+        </text>
+      )}
+      {studs.map((s, k) => (
+        <g key={k}>
+          <path
+            d={`M${s.x - rx},${s.y} L${s.x - rx},${s.y - studH} A${rx},${ry} 0 0 0 ${s.x + rx},${s.y - studH} L${s.x + rx},${s.y} A${rx},${ry} 0 0 1 ${s.x - rx},${s.y} Z`}
+            fill={shade(shades.front)}
+            className={stroke}
+          />
+          <ellipse cx={s.x} cy={s.y - studH} rx={rx} ry={ry} fill={shade(shades.top)} className={stroke} />
+        </g>
+      ))}
+    </g>
+  )
+}
+
+function BestFor() {
   const reduce = useReducedMotion()
-  const tableW = GF_COLS * GF_COL_W + (GF_COLS - 1) * GF_COL_GAP
-  const tableTop = GF_ART_MIDDLE - ((GF_ROWS - 1) * GF_ROW_PITCH + GF_ROW_H) / 2
-  const stackTop = GF_ART_MIDDLE - ((GF_BLOCKS - 1) * GF_BLOCK_PITCH + GF_BLOCK_H) / 2
+  const ref = useRef<SVGSVGElement>(null)
+  const looping = useInView(ref, { amount: 0.5 }) && !reduce
+  const tableW = BF_COLS * BF_COL_W + (BF_COLS - 1) * BF_COL_GAP
+  const tableTop = BF_ART_MIDDLE - ((BF_ROWS - 1) * BF_ROW_PITCH + BF_ROW_H) / 2
   const table = (
     <g>
-      {Array.from({ length: GF_ROWS }, (_, r) =>
-        Array.from({ length: GF_COLS }, (_, c) => (
+      {Array.from({ length: BF_ROWS }, (_, r) =>
+        Array.from({ length: BF_COLS }, (_, c) => (
           <rect
             key={`${r}-${c}`}
-            x={gfCard(0) + (GF_CARD_W - tableW) / 2 + c * (GF_COL_W + GF_COL_GAP)}
-            y={tableTop + r * GF_ROW_PITCH}
-            width={GF_COL_W}
-            height={GF_ROW_H}
+            x={bfCard(0) + (BF_CARD_W - tableW) / 2 + c * (BF_COL_W + BF_COL_GAP)}
+            y={tableTop + r * BF_ROW_PITCH}
+            width={BF_COL_W}
+            height={BF_ROW_H}
             rx={3}
             className={r === 0 ? "fill-foreground/25 stroke-foreground/70" : "fill-foreground/5 stroke-foreground/50"}
           />
@@ -839,44 +918,43 @@ function GoodFor() {
       )}
     </g>
   )
-  const stack = (
+  // the feed-forward brick is drawn last, so it passes in front of the wall as it lifts out; it opens sitting in its gap
+  const wall = (
     <g>
-      {Array.from({ length: GF_BLOCKS }, (_, k) => (
-        <rect
-          key={k}
-          x={gfCard(1) + (GF_CARD_W - GF_BLOCK_W) / 2}
-          y={stackTop + k * GF_BLOCK_PITCH}
-          width={GF_BLOCK_W}
-          height={GF_BLOCK_H}
-          rx={3}
-          className="fill-foreground/10 stroke-foreground/70"
-        />
+      {BF_GREY.map((b, k) => (
+        <BrickShape key={k} brick={b} left={bfCard(1)} ff={false} />
       ))}
+      <motion.g
+        animate={looping ? { y: BF_LOOP_Y } : { y: 0 }}
+        transition={looping ? { duration: BF_LOOP, times: BF_LOOP_TIMES, ease: [...BF_LOOP_EASE], repeat: Infinity } : FADE}
+      >
+        <BrickShape brick={BF_FF} left={bfCard(1)} ff />
+      </motion.g>
     </g>
   )
   const cards = [
     { art: table, lines: ["table-style data"] },
-    { art: stack, lines: ["building blocks inside", "much bigger models"] },
+    { art: wall, lines: ["building blocks inside", "much bigger models"] },
   ]
 
   return (
     <Figure>
-      <svg viewBox={`0 0 ${GF_W} ${GF_H}`} className="w-full select-none">
+      <svg ref={ref} viewBox={`0 0 ${BF_W} ${BF_H}`} className="w-full select-none">
         {cards.map(({ art, lines }, k) => (
           <motion.g
             key={k}
             initial={reduce ? false : { opacity: 0, y: RISE }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.5 }}
-            transition={{ ...FADE, delay: k * GF_RISE_GAP }}
+            transition={{ ...FADE, delay: k * BF_RISE_GAP }}
           >
-            <rect x={gfCard(k)} y={GF_CARD_TOP} width={GF_CARD_W} height={GF_CARD_H} rx={10} className="fill-card stroke-foreground/20" />
+            <rect x={bfCard(k)} y={BF_CARD_TOP} width={BF_CARD_W} height={BF_CARD_H} rx={10} className="fill-card stroke-foreground/20" />
             {art}
             {lines.map((line, i) => (
               <text
                 key={line}
-                x={gfCard(k) + GF_CARD_W / 2}
-                y={GF_NAME_Y + (i - (lines.length - 1) / 2) * GF_NAME_LINE}
+                x={bfCard(k) + BF_CARD_W / 2}
+                y={BF_NAME_Y + (i - (lines.length - 1) / 2) * BF_NAME_LINE}
                 dy="0.35em"
                 textAnchor="middle"
                 className="fill-foreground font-mono text-[11px]"
@@ -1024,7 +1102,7 @@ const NETWORK_CAPTIONS = [
   "neuron 2: its own lines and its own bias",
   "neuron 3: this one comes out negative",
   "neuron 4: negative too. Every neuron used all of x",
-  "ReLU on each sum on its own: negatives become 0, the rest pass through",
+  "the activation function on each sum: negatives become 0, the rest pass through",
 ]
 const MATRIX_CAPTIONS = [
   "W₁ holds a row of weights for each of the layer's 4 neurons",
@@ -1032,7 +1110,7 @@ const MATRIX_CAPTIONS = [
   "row 2: its own weights and its own bias",
   "row 3: this one comes out negative",
   "row 4: negative too. Every row used all of x",
-  "ReLU on each sum on its own: negatives become 0, the rest pass through",
+  "the activation function on each sum: negatives become 0, the rest pass through",
 ]
 
 // both figures, viewBox units: the calculation along the top, the parts' names under it, a row for each neuron, and the
@@ -1053,7 +1131,8 @@ const rowTop = (j: number) => LAYER_TOP + j * ROW
 // rows), its bias, its weighted sum, and ReLU and its activation
 const LM_SIGN = 48 // between two parts, holding the sign between them, and room for their names
 const LM_EQUALS = 68 // the gap holding the =, wider: the weighted sums' name is the longest
-const LM_RELU = 130 // the length of ReLU's lines, from the weighted sums to the activations
+const LM_RELU = 130 // the length of the activation function's lines, from the weighted sums to the activations
+const ACT_NAME_LINE = 13 // the activation function's name, on two lines this far apart, between the sums and activations
 // the parts' left edges, left to right, with the whole lot centred: weights, input, biases, sums and activations. The
 // sums and activations are in the same columns in the network
 const LM_W_X = (LAYER_W - (span(X.length) + 2 * LM_SIGN + 4 * CELL_W + LM_EQUALS + LM_RELU)) / 2
@@ -1254,16 +1333,19 @@ function PartName({ x, name, letter, color }: { x: number; name: string; letter:
   )
 }
 
-// what both figures end in: each neuron's weighted sum, landing on its step, and its activation, rising in on ReLU's,
-// with ReLU's name between them. Ringed: the sum being worked out, or every sum and the activations ReLU makes
+// what both figures end in: each neuron's weighted sum, landing on its step, and its activation, rising in on the
+// activation function's, with the activation function's name between them, on two lines to fit. Ringed: the sum being
+// worked out, or every sum and the activations the activation function makes
 function Outputs({ tick, now, row, working, activating }: Omit<ReturnType<typeof useLayerSteps>, "controls">) {
   return (
     <g>
       <PartName x={sumAt(0).x} name="weighted sums" letter="z" color={SUM} />
-      <PartName x={actAt(0).x} name="after ReLU" letter="a" color={ACT} />
-      <text {...wordAt((Z_X + CELL_W + A_X) / 2, LAYER_MIDDLE)} fill={ACT} className="font-mono text-[11px]">
-        ReLU
-      </text>
+      <PartName x={actAt(0).x} name="activations" letter="a" color={ACT} />
+      {["activation", "function"].map((word, k) => (
+        <text key={word} {...wordAt((Z_X + CELL_W + A_X) / 2, LAYER_MIDDLE + (k - 0.5) * ACT_NAME_LINE)} fill={ACT} className="font-mono text-[11px]">
+          {word}
+        </text>
+      ))}
       {RUN.z.map((z, j) => (
         <g key={j}>
           <EmptyCell at={sumAt(j)} />
@@ -1539,12 +1621,12 @@ const BD_Y_PAST = 6 // and the up axis this far over it
 const BD_SAMPLES = 100 // points along each line
 const BD_PANELS = [
   { title: "no activation function", bent: false },
-  { title: "ReLU between the layers", bent: true },
+  { title: "with an activation function", bent: true },
 ]
 
 function Bends() {
   return (
-    <Figure caption="The same weights, with and without ReLU between the layers. Without it, the network can only draw a straight line.">
+    <Figure caption="The same weights, with and without an activation function between the layers. Without one, the network can only draw a straight line.">
       <svg viewBox={`0 0 ${BD_W} ${BD_H}`} className="w-full select-none">
         {BD_PANELS.map(({ title, bent }, k) => {
           const left = k * (BD_PANEL_W + BD_PANEL_GAP) + BD_PAD
@@ -1676,7 +1758,7 @@ function EveryToken() {
           token in <tspan fill={INPUT}>x</tspan>
         </text>
         <text x={(ET_BOX.left + ET_BOX.right) / 2} y={ET_NAME_Y} textAnchor="middle" className={NAME}>
-          the same <tspan fill={W1}>W₁</tspan>, <tspan fill={ACT}>ReLU</tspan>, <tspan fill={W2}>W₂</tspan> for each
+          shared <tspan fill={W1}>W₁</tspan>, <tspan fill={ACT}>activation function</tspan>, <tspan fill={W2}>W₂</tspan>
         </text>
         <text x={ET_U + span(2) / 2} y={ET_NAME_Y} textAnchor="middle" className={NAME}>
           token out <tspan fill={SUM}>u</tspan>
