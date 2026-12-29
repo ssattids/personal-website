@@ -595,37 +595,46 @@ const FORMULA = [
   "\\end{aligned}",
 ].join(" ")
 
-// ---- assumes very little: a network with no numbers, every input to every neuron and every neuron to the output,
-// whose output for every input makes a straight line through the data, plotted on its right. It plays left to right:
-// x, its lines, the activations, their lines, y, the arrow into the plot, and the line through the data ----
+// ---- background: two cards with an equals sign between them, as they're the same thing. On the left the network,
+// with no numbers: x into every activation, every activation into y. On the right, what its output makes for every x:
+// a straight line through the data. Once the figure is on screen the weights' lines stream and the line draws in ----
 
-// viewBox units: on the left the network flowing right, input x, a column of activations and output y, each named over
-// it, with the weights' lines between them named under them. An arrow carries y into the plot on the right
-const AL_W = 640
-const AL_NAME_Y = 24 // the boxes' names, over them
-const AL_TOP = 40 // the first activation's box
-const AL_ROW = 38 // from one activation's box to the next
-const AL_NEURONS = 4
-const AL_END = AL_TOP + (AL_NEURONS - 1) * AL_ROW + CELL_H // the last activation's bottom
-const AL_MIDDLE = (AL_TOP + AL_END) / 2 // where x and y sit
-const AL_LINES = 84 // between one column of boxes and the next, holding the weights' lines
-const AL_X_X = 16 // the columns' left edges: x, the activations and y
-const AL_A_X = AL_X_X + CELL_W + AL_LINES
-const AL_Y_X = AL_A_X + CELL_W + AL_LINES
-const AL_WEIGHTS_Y = AL_END + 22 // the weights' names, under their lines
-const AL_H = AL_WEIGHTS_Y + 10
+// viewBox units: the two cards side by side, each titled at its top, the equals sign in the gap between them
+const FL_W = 640
+const FL_H = 222
+const FL_CARD_LEFT = [8, 344] // the cards' left edges
+const FL_CARD_W = 288
+const FL_CARD_TOP = 4
+const FL_CARD_H = 214
+const FL_TITLE_Y = 26
+const FL_TITLES = ["The network", "Learning to fit the data"]
+const FL_TITLE = "fill-foreground font-mono text-[12px]"
+const FL_EQUALS = "fill-foreground font-mono text-[32px]"
+// the network, centred in the left card: x, a column of activations and y, flowing right, with x and y named over them
+const FL_X_X = 27 // the columns' left edges: x, the activations and y
+const FL_LINES = 68 // between one column and the next, holding the weights' lines
+const FL_A_X = FL_X_X + CELL_W + FL_LINES
+const FL_Y_X = FL_A_X + CELL_W + FL_LINES
+const FL_MIDDLE = 132 // where x, y and the equals sign sit
+const FL_ROW = 32 // from one activation to the next
+const FL_NEURONS = 4
+const FL_TOP = FL_MIDDLE - ((FL_NEURONS - 1) * FL_ROW) / 2 - CELL_H / 2 // the first activation's top
+const FL_END = FL_TOP + (FL_NEURONS - 1) * FL_ROW + CELL_H // and the last one's bottom
+const FL_NAME_Y = FL_TOP - 14 // x's and y's names
 // each line's weight, only for how thick it's drawn: every line has its own
-const AL_W1 = [1, 0.4, 0.8, 0.2]
-const AL_W2 = [0.6, 1, 0.3, 0.7]
-const alActivation = (j: number) => AL_TOP + j * AL_ROW + CELL_H / 2 // an activation's row's height
+const FL_W1 = [1, 0.4, 0.8, 0.2]
+const FL_W2 = [0.6, 1, 0.3, 0.7]
+const flActivation = (j: number) => FL_TOP + j * FL_ROW + CELL_H / 2 // an activation's middle
+const FL_LINE_DELAY = 0.3 // seconds after the figure comes into view before the line draws in
+const FL_LINE_OVER = 0.6 // and how long it takes
 
-// the plot, its edges lined up with the activations' column. Its axes are its left and bottom edges, each run a little
-// past it to hold its name. No numbers on either: only the shape matters
-const PL_LEFT = 384
-const PL_RIGHT = 586
-const PL_TOP = AL_TOP
-const PL_BOTTOM = AL_END
-const PL_X_PAST = 48 // how far the across axis runs past the plot, to hold its name under that end
+// the plot, in the right card, its top and bottom level with the activations'. Its axes are its left and bottom edges,
+// each run a little past it to hold its name. No numbers on either: only the shape matters
+const PL_LEFT = 414
+const PL_RIGHT = 590
+const PL_TOP = FL_TOP
+const PL_BOTTOM = FL_END
+const PL_X_PAST = 30 // how far the across axis runs past the plot, to hold its name under that end
 const PL_Y_PAST = 16 // and the up axis past its top, to hold its name beside that end
 const PL_NAME_GAP = 6 // between an axis and its name
 const PL_DOT = 4
@@ -647,18 +656,6 @@ const PL_DATA = [
 const plx = (t: number) => PL_LEFT + t * (PL_RIGHT - PL_LEFT)
 const ply = (v: number) => PL_BOTTOM - v * (PL_BOTTOM - PL_TOP)
 
-// the progression, one stage a tick: each part lights up in turn, left to right, and stays lit; the line through the
-// data is the last
-const FL_X = 1
-const FL_W1 = 2
-const FL_A = 3
-const FL_W2 = 4
-const FL_Y = 5
-const FL_ARROW = 6
-const FL_LINE = 7
-const FL_TICK = 0.3 // seconds per stage, and for a line to draw in
-const FL_LINE_OVER = 0.6 // and for the line through the data
-
 // an empty box, outlined and tinted in the colour of what it would hold: faint until the progression reaches it, bright
 // as it does, then lit
 function Blank({ x, middle, color, at, stage }: { x: number; middle: number; color: string; at: number; stage: number }) {
@@ -678,72 +675,62 @@ function Blank({ x, middle, color, at, stage }: { x: number; middle: number; col
   )
 }
 
+// a Blank past its stage, so lit
+const LIT = { at: 0, stage: 1 }
+
 function FitsALine() {
   const ref = useRef<SVGSVGElement>(null)
-  const { cycle, shown, reduce } = useStepLoop(ref, FL_LINE, FL_TICK) // it plays on its own, with no controls
-  // with reduced motion it's simply finished, nothing bright
-  const stage = reduce ? FL_LINE + 1 : shown
-  const grow = reduce ? undefined : FL_TICK
+  const seen = useInView(ref, { once: true, amount: 0.5 })
+  const reduce = useReducedMotion()
   const names = [
-    { x: AL_X_X + CELL_W / 2, y: AL_NAME_Y, name: "input", letter: "x", color: INPUT },
-    { x: AL_A_X + CELL_W / 2, y: AL_NAME_Y, name: "activations", letter: "a", color: ACT },
-    { x: AL_Y_X + CELL_W / 2, y: AL_NAME_Y, name: "output", letter: "y", color: SUM },
-    { x: (AL_X_X + CELL_W + AL_A_X) / 2, y: AL_WEIGHTS_Y, name: "weights", letter: "W₁", color: W1 },
-    { x: (AL_A_X + CELL_W + AL_Y_X) / 2, y: AL_WEIGHTS_Y, name: "weights", letter: "W₂", color: W2 },
+    { x: FL_X_X + CELL_W / 2, name: "input", letter: "x", color: INPUT },
+    { x: FL_Y_X + CELL_W / 2, name: "output", letter: "y", color: SUM },
   ]
-  // x to every activation, every activation to y, each line as thick as its own weight, and y into the plot. Each is
-  // faint until its stage, draws in on it, and streams after
+  // x to every activation and every activation to y, each line as thick as its own weight
   const lines = [
-    ...AL_W1.map((w, j) => ({
-      from: { x: AL_X_X + CELL_W + GAP, y: AL_MIDDLE },
-      to: { x: AL_A_X - GAP, y: alActivation(j) },
+    ...FL_W1.map((w, j) => ({
+      from: { x: FL_X_X + CELL_W + GAP, y: FL_MIDDLE },
+      to: { x: FL_A_X - GAP, y: flActivation(j) },
       color: W1,
       w,
-      at: FL_W1,
     })),
-    ...AL_W2.map((w, j) => ({
-      from: { x: AL_A_X + CELL_W + GAP, y: alActivation(j) },
-      to: { x: AL_Y_X - GAP, y: AL_MIDDLE },
+    ...FL_W2.map((w, j) => ({
+      from: { x: FL_A_X + CELL_W + GAP, y: flActivation(j) },
+      to: { x: FL_Y_X - GAP, y: FL_MIDDLE },
       color: W2,
       w,
-      at: FL_W2,
     })),
   ]
-  const arrow = { from: { x: AL_Y_X + CELL_W + GAP, y: AL_MIDDLE }, to: { x: PL_LEFT - 2 * GAP, y: AL_MIDDLE } }
 
   return (
-    <Figure caption="Each input x goes in and comes out as an output y. Drawn for every x, the outputs make a straight line through the data.">
-      <svg ref={ref} viewBox={`0 0 ${AL_W} ${AL_H}`} className="w-full select-none">
-        {names.map(({ x, y, name, letter, color }) => (
-          <text key={letter} x={x} y={y} textAnchor="middle" className={NAME}>
+    <Figure caption="The network takes one x and gives one y. Drawn for every x, its outputs make a straight line through the data.">
+      <svg ref={ref} viewBox={`0 0 ${FL_W} ${FL_H}`} className="w-full select-none">
+        {FL_CARD_LEFT.map((left, k) => (
+          <g key={left}>
+            <rect x={left} y={FL_CARD_TOP} width={FL_CARD_W} height={FL_CARD_H} rx={10} className="fill-foreground/[0.03] stroke-foreground/20" />
+            <text {...wordAt(left + FL_CARD_W / 2, FL_TITLE_Y)} className={FL_TITLE}>
+              {FL_TITLES[k]}
+            </text>
+          </g>
+        ))}
+        <text {...wordAt((FL_CARD_LEFT[0] + FL_CARD_W + FL_CARD_LEFT[1]) / 2, FL_MIDDLE)} className={FL_EQUALS}>
+          =
+        </text>
+
+        {/* the network */}
+        {names.map(({ x, name, letter, color }) => (
+          <text key={letter} x={x} y={FL_NAME_Y} textAnchor="middle" className={NAME}>
             {name} <tspan style={{ fill: color }}>{letter}</tspan>
           </text>
         ))}
-
-        {lines.map(({ from, to, color, w, at }, k) => (
-          <g key={k}>
-            <FaintLine from={from} to={to} />
-            {stage >= at && (
-              <Wire
-                key={cycle}
-                from={from}
-                to={to}
-                color={color}
-                width={weightWidth(w, 1)}
-                opacity={weightOpacity(w, 1)}
-                moving={!reduce && stage > at}
-                grow={grow}
-              />
-            )}
-          </g>
+        {lines.map(({ from, to, color, w }, k) => (
+          <Wire key={k} from={from} to={to} color={color} width={weightWidth(w, 1)} opacity={weightOpacity(w, 1)} moving={seen && !reduce} />
         ))}
-        <FaintLine {...arrow} />
-        {stage >= FL_ARROW && <Wire key={`arrow-${cycle}`} {...arrow} color={SUM} arrow moving={!reduce && stage > FL_ARROW} grow={grow} />}
-        <Blank x={AL_X_X} middle={AL_MIDDLE} color={INPUT} at={FL_X} stage={stage} />
-        {AL_W1.map((_, j) => (
-          <Blank key={j} x={AL_A_X} middle={alActivation(j)} color={ACT} at={FL_A} stage={stage} />
+        <Blank x={FL_X_X} middle={FL_MIDDLE} color={INPUT} {...LIT} />
+        {FL_W1.map((_, j) => (
+          <Blank key={j} x={FL_A_X} middle={flActivation(j)} color={ACT} {...LIT} />
         ))}
-        <Blank x={AL_Y_X} middle={AL_MIDDLE} color={SUM} at={FL_Y} stage={stage} />
+        <Blank x={FL_Y_X} middle={FL_MIDDLE} color={SUM} {...LIT} />
 
         {/* the plot's axes, each named at its far end */}
         <line x1={PL_LEFT} x2={PL_RIGHT + PL_X_PAST} y1={PL_BOTTOM} y2={PL_BOTTOM} className="stroke-foreground/25" />
@@ -756,9 +743,8 @@ function FitsALine() {
         </text>
 
         {/* the network's output for every x: a straight line through the data, drawn in left to right */}
-        {stage >= FL_LINE && (
+        {(seen || reduce) && (
           <motion.path
-            key={`line-${cycle}`}
             d={`M${plx(0)},${ply(PL_FIT(0))} L${plx(1)},${ply(PL_FIT(1))}`}
             fill="none"
             stroke={SUM}
@@ -766,7 +752,7 @@ function FitsALine() {
             strokeLinecap="round"
             initial={reduce ? false : { pathLength: 0 }}
             animate={{ pathLength: 1 }}
-            transition={{ duration: FL_LINE_OVER, ease: "easeInOut" }}
+            transition={{ duration: FL_LINE_OVER, ease: "easeInOut", delay: FL_LINE_DELAY }}
           />
         )}
         {PL_DATA.map(({ t, v }) => (
