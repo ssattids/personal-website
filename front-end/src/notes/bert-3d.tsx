@@ -293,7 +293,7 @@ function Explorer() {
         >
           <div
             className={cn(
-              "relative overflow-hidden rounded-md border max-sm:pt-[76px]",
+              "relative overflow-hidden rounded-md border bg-background max-sm:pt-[76px]",
               full ? "min-h-[60dvh] flex-1" : "aspect-square max-h-[75vh] w-full sm:aspect-[16/10]",
             )}
           >

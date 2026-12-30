@@ -70,7 +70,7 @@ export function GridBackdrop({ className }: { className?: string }) {
       <svg width="100%" height="100%">
         <defs>
           <pattern id={`${uid}-grid`} width={CELL} height={CELL} patternUnits="userSpaceOnUse">
-            <rect width={CELL} height={CELL} fill="transparent" stroke="rgba(255,255,255,0.08)" />
+            <rect width={CELL} height={CELL} fill="transparent" className="stroke-white/8" />
           </pattern>
           <linearGradient id={`${uid}-lit`} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#FA9A63" stopOpacity="0.5" />

@@ -70,7 +70,7 @@ export function AgentGraphCanvas({ className }: { className?: string }) {
     const draw = () => {
       const dark = document.documentElement.classList.contains("dark")
       const signals = dark ? SIGNALS_DARK : SIGNALS_LIGHT
-      const ink = dark ? "255,255,255" : "15,23,42"
+      const ink = dark ? "233,222,211" : "17,16,15"
       ctx.clearRect(0, 0, width, height)
 
       for (const n of nodes) {

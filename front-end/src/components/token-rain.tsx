@@ -51,7 +51,7 @@ export function TokenRain() {
 
     const draw = (now: number) => {
       const t = now - start
-      ctx.fillStyle = "rgba(10, 10, 20, 0.12)"
+      ctx.fillStyle = "rgba(17, 16, 15, 0.12)"
       ctx.fillRect(0, 0, w, h)
       ctx.font = "14px ui-monospace, SFMono-Regular, Menlo, monospace"
       drops.forEach((d, i) => {

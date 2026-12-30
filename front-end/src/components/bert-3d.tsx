@@ -1229,7 +1229,7 @@ function PlateMesh({
       {/* the lines between heads */}
       {dividers && (
         <lineSegments geometry={dividers}>
-          <lineBasicMaterial ref={dividerMaterial} color="black" transparent opacity={strength} />
+          <lineBasicMaterial ref={dividerMaterial} color="#11100f" transparent opacity={strength} />
         </lineSegments>
       )}
     </group>
