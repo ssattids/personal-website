@@ -34,10 +34,11 @@ export function Panel({
   children: ReactNode
 }) {
   return (
-    <section id={id} className={cn("w-full p-2", className)}>
+    // a column, so the card grows to fill a section given a min height (min-h-svh), which h-full can't
+    <section id={id} className={cn("flex w-full flex-col p-2", className)}>
       <div
         className={cn(
-          "dark relative isolate h-full w-full overflow-hidden rounded-3xl bg-background text-foreground dark:ring-1 dark:ring-white/10",
+          "dark relative isolate w-full grow overflow-hidden rounded-3xl bg-background text-foreground dark:ring-1 dark:ring-white/10",
           innerClassName,
         )}
       >
