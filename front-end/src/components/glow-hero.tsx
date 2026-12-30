@@ -132,7 +132,7 @@ function Backdrop() {
       <div className="absolute -bottom-10 left-1/2 flex h-full w-full -translate-x-1/2 justify-center">
         <svg width="822" height="158" viewBox="0 0 822 158" fill="none" className="shrink-0">
           {STARS.map(([cx, cy, r, opacity], i) => (
-            <circle key={i} cx={cx} cy={cy} r={r} fill="white" opacity={opacity} />
+            <circle key={i} cx={cx} cy={cy} r={r} className="fill-white" opacity={opacity} />
           ))}
         </svg>
       </div>
