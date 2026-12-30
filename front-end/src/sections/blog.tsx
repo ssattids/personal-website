@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties } from "react"
 import { motion } from "motion/react"
 import { ArrowRight, ArrowUpRight, PenLine } from "lucide-react"
 import { Link, useSearchParams } from "react-router"
@@ -74,12 +75,7 @@ export function Blog({ className }: { className?: string }) {
         </SectionHeading>
 
         <Locator name="tags">
-          <div className="mb-4 flex flex-wrap gap-1.5">
-            <TagChip label="all" count={posts.length} active={!tag} onClick={() => pick(null)} />
-            {[...tagCounts].map(([t, n]) => (
-              <TagChip key={t} label={t} count={n} active={tag === t} onClick={() => pick(tag === t ? null : t)} />
-            ))}
-          </div>
+          <TagChips tag={tag} pick={pick} />
         </Locator>
 
         <Locator name="posts">
@@ -184,15 +180,130 @@ function FeaturedCard({ post, image, alt, stage, main, className }: Featured & {
   )
 }
 
-function TagChip({ label, count, active, onClick }: { label: string; count: number; active: boolean; onClick: () => void }) {
+// The tag filter. On a phone it fills two rows: as many of the most-used tags as fit, stretched to the edge,
+// then a chip that shows the rest. The picked tag always stays, so a link to a rare tag still shows its chip.
+// Wider screens show every tag, in order. An unseen copy of every chip gives their widths, so the fit is
+// worked out before any are hidden.
+function TagChips({ tag, pick }: { tag: string | null; pick: (t: string | null) => void }) {
+  const [open, setOpen] = useState(false)
+  const [fit, setFit] = useState<string[] | null>(null) // the tags a phone shows, in its order; null until measured
+  const row = useRef<HTMLDivElement>(null)
+  const copy = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      if (!row.current || !copy.current) return
+      const next = twoRows(row.current, copy.current, tag)
+      setFit((prev) => (prev?.join("\n") === next.join("\n") ? prev : next))
+    }
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(row.current!)
+    // the chips' font may land after the first measure
+    document.fonts.ready.then(measure)
+    return () => watch.disconnect()
+  }, [tag])
+
+  const rest = fit ? tagCounts.size - fit.length : 0
+  const folded = !open && fit
+  return (
+    <div className="relative mb-4">
+      <div ref={row} className="flex flex-wrap gap-1.5">
+        <TagChip label="all" count={posts.length} active={!tag} onClick={() => pick(null)} className={stretch} />
+        {[...tagCounts].map(([t, n]) => (
+          <TagChip
+            key={t}
+            label={t}
+            count={n}
+            active={tag === t}
+            onClick={() => pick(tag === t ? null : t)}
+            className={cn(stretch, folded && (fit.includes(t) ? "order-(--phone) sm:order-none" : "hidden sm:flex"))}
+            style={folded ? ({ "--phone": fit.indexOf(t) + 1 } as CSSProperties) : undefined}
+          />
+        ))}
+        {rest > 0 && (
+          <MoreChip aria-expanded={open} onClick={() => setOpen(!open)} className={cn(stretch, "order-last sm:hidden")}>
+            {open ? "fewer" : `+${rest} more`}
+          </MoreChip>
+        )}
+      </div>
+      <div ref={copy} aria-hidden className="invisible absolute inset-x-0 top-0 flex flex-wrap gap-1.5">
+        <TagChip label="all" count={posts.length} active={false} />
+        {[...tagCounts].map(([t, n]) => (
+          <TagChip key={t} label={t} count={n} active={false} />
+        ))}
+        <MoreChip>+{tagCounts.size} more</MoreChip>
+      </div>
+    </div>
+  )
+}
+
+// on a phone each row's chips grow to reach the edge
+const stretch = "grow justify-center sm:grow-0"
+
+// The tags a phone shows, row 1's then row 2's. The picked tag goes first, then the most-used. Each goes in the
+// first row with room for it, and is left out if neither has room. Row 1 starts with "all", and row 2 keeps room
+// at its end for the "more" chip.
+function twoRows(row: HTMLElement, copy: HTMLElement, picked: string | null) {
+  const width = row.clientWidth - 0.5 // a hair under, so rounding never wraps a row that just fits
+  const gap = parseFloat(getComputedStyle(row).columnGap)
+  const [all, ...widths] = Array.from(copy.children, (c) => c.getBoundingClientRect().width)
+  const more = widths.pop()!
+  const tags = [...tagCounts.keys()]
+  const byUse = [...tags].sort(
+    (a, b) => Number(b === picked) - Number(a === picked) || tagCounts.get(b)! - tagCounts.get(a)!,
+  )
+
+  const used = [all, more]
+  const rows: string[][] = [[], []]
+  for (const t of byUse) {
+    const w = widths[tags.indexOf(t)]
+    const r = used.findIndex((u) => u + gap + w <= width)
+    if (r < 0) continue
+    used[r] += gap + w
+    rows[r].push(t)
+  }
+  return rows.flat()
+}
+
+function MoreChip({ className, ...props }: ComponentProps<"button">) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        "rounded-full border border-dashed px-3 py-1 font-mono text-[11px] text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground",
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+function TagChip({
+  label,
+  count,
+  active,
+  onClick,
+  className,
+  style,
+}: {
+  label: string
+  count: number
+  active: boolean
+  onClick?: () => void
+  className?: string
+  style?: CSSProperties
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
+      style={style}
       aria-pressed={active}
       className={cn(
         "flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[11px] transition-colors",
         active ? "border-foreground bg-foreground text-background" : "text-muted-foreground hover:border-foreground/40 hover:text-foreground",
+        className,
       )}
     >
       {label}

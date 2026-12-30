@@ -4,6 +4,11 @@ export const PAGES = [
   { path: "/contact", label: "Contact" },
 ] as const
 
+// the page a path belongs to: role pages belong to About, and single notes (/notes/:slug) to the notes list
+export function activePage(pathname: string) {
+  return PAGES.find((p) => p.path !== "/" && pathname.startsWith(p.path))?.path ?? "/"
+}
+
 // sections of the About page, reachable from the command palette
 export const SECTIONS = [
   { id: "experience", label: "Experience" },
