@@ -3,7 +3,7 @@ import { motion, useScroll, useSpring } from "motion/react"
 import { Command } from "lucide-react"
 import { Link, useLocation } from "react-router"
 
-import { PAGES } from "@/lib/sections"
+import { activePage, PAGES } from "@/lib/sections"
 import { useGoToSection } from "@/hooks/use-go-to-section"
 import { cn } from "@/lib/utils"
 import { Locator } from "@/components/locator"
@@ -17,8 +17,7 @@ export function SiteHeader({ onOpenPalette }: { onOpenPalette: () => void }) {
   const progress = useSpring(scrollYProgress, { stiffness: 200, damping: 40 })
   const { pathname } = useLocation()
   const goToSection = useGoToSection()
-  // role pages belong to About; single notes (/notes/:slug) match the notes list
-  const active = PAGES.find((p) => p.path !== "/" && pathname.startsWith(p.path))?.path ?? "/"
+  const active = activePage(pathname)
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 40)
