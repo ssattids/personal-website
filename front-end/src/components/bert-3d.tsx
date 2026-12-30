@@ -604,10 +604,13 @@ function Scene({
         const on = active === i
         // in the overview no step is faint
         const faint = active !== null && !on
-        const plates = s.plates.filter((p) => (p.role === "weight" ? show.weights : show.activations))
+        const shown = (p: Plate) => (p.role === "weight" ? show.weights : show.activations)
+        const plates = s.plates.filter(shown)
         return (
           <group key={s.id}>
-            {plates.map((p, k) => (
+            {/* keyed by place in the whole list, not the filtered one, so each matrix keeps its own mesh as the other
+                kind hides and shows: a mesh handed another matrix keeps the old one's position and scale */}
+            {s.plates.map((p, k) => shown(p) && (
               <PlateMesh
                 key={k}
                 plate={p}
