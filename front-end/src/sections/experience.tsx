@@ -123,30 +123,6 @@ function TimelineItem({ role, side }: { role: Role; side: "left" | "right" }) {
                 </div>
               </div>
 
-              {role.metrics && (
-                <div className="mt-4 flex flex-wrap gap-3">
-                  {role.metrics.map((m) => (
-                    <div key={m.label} className="rounded-xl bg-neutral-900 px-3 py-2">
-                      <div className="text-xl font-semibold tracking-tight">
-                        {m.value}
-                      </div>
-                      <div className="font-mono text-[10px] text-neutral-500 uppercase">{m.label}</div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <div className="mt-4 flex flex-wrap gap-1.5">
-                {role.stack.map((s) => (
-                  <span
-                    key={s}
-                    className="rounded-full bg-neutral-900 px-2.5 py-0.5 font-mono text-[11px] text-neutral-300"
-                  >
-                    {s}
-                  </span>
-                ))}
-              </div>
-
               <div className="-mx-5 mt-5 flex justify-end border-t border-white/10 px-5 pt-4">
                 <Link
                   to={`/experience/${role.id}`}
