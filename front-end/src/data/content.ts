@@ -362,7 +362,7 @@ export type Post = {
   url?: string
 }
 
-// newest first: the notes list and the home page's latest notes show them in this order
+// newest first: the notes list shows them in this order
 export const posts: Post[] = [
   {
     slug: "feed-forward-networks",
