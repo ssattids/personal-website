@@ -5,6 +5,7 @@
 //   docker compose -f docker-compose.test.yml run --rm \
 //     -v "$PWD/e2e/scripts:/repo/e2e/scripts" -v "$PWD/front-end/src/assets:/repo/front-end/src/assets" \
 //     e2e node scripts/shoot-featured.mjs
+// Name notes after it to take only theirs, such as `node scripts/shoot-featured.mjs attention`.
 // Set BASE_URL to take them from another server, such as the dev server.
 import { chromium } from "@playwright/test"
 import { writeFile } from "node:fs/promises"
@@ -58,14 +59,20 @@ const SHOTS = [
     },
   },
   {
-    file: "featured-feed-forward-networks.webp",
-    note: "feed-forward-networks",
-    // its arrows' dashes march forever, so it's taken once its line has drawn in, not once it holds still
-    loops: true,
-    // the network, and the line its outputs draw through the data
+    file: "featured-activation-functions.webp",
+    note: "activation-functions",
+    // with reduced motion the figure opens finished, with every bent line added and none lit
+    reducedMotion: true,
+    // the four bent lines, and the curve they add up to through the data
     async prepare(page) {
-      const figure = page.locator("figure").first()
+      const figure = page.locator("figure", { hasText: "four bent lines add up" })
       await figure.scrollIntoViewIfNeeded()
+      // the row over the drawing, with its legend and hover hint, and the step's sentence at the drawing's foot
+      await figure.evaluate((el) => {
+        const drawing = el.querySelector("svg[viewBox]")
+        drawing.parentElement.previousElementSibling.style.visibility = "hidden"
+        drawing.querySelectorAll(":scope > text").values().toArray().at(-1).style.visibility = "hidden"
+      })
       await hide(figure, "figcaption")
       return figure
     },
@@ -80,8 +87,13 @@ function hide(figure, ...selectors) {
 }
 
 const browser = await chromium.launch()
-for (const { file, note, loops, prepare } of SHOTS) {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 })
+const only = process.argv.slice(2)
+for (const { file, note, reducedMotion, prepare } of SHOTS.filter((s) => !only.length || only.includes(s.note))) {
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+    deviceScaleFactor: 2,
+    reducedMotion: reducedMotion ? "reduce" : "no-preference",
+  })
   await page.goto(`${BASE_URL}/notes/${note}`)
   const target = await prepare(page)
   // the site's header floats over the page
@@ -90,11 +102,7 @@ for (const { file, note, loops, prepare } of SHOTS) {
 
   // figures fade and fly in: wait until two pictures match
   let png = await target.screenshot()
-  if (loops) {
-    await page.waitForTimeout(3000)
-    png = await target.screenshot()
-  }
-  for (let i = 0; !loops; i++) {
+  for (let i = 0; ; i++) {
     await page.waitForTimeout(500)
     const next = await target.screenshot()
     if (next.equals(png)) break
